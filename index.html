@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>帝国战争 · 古代 RTS</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: #1b1916; color: #f3ead8; user-select: none; }
+  #game { display: block; width: 100%; height: 100%; cursor: default; }
+  #game.grabbing { cursor: grabbing; }
+  #game.building { cursor: crosshair; }
+
+  /* 开始界面 */
+  #start { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at 50% 25%, #3a3228 0%, #1b1916 72%); }
+  #start h1 { font-size: 54px; letter-spacing: 14px; color: #f0d393; text-shadow: 0 4px 18px rgba(0,0,0,.7); margin-bottom: 8px; }
+  #start .sub { font-size: 14px; letter-spacing: 5px; color: #a89a82; margin-bottom: 36px; }
+  .cards { display: flex; gap: 28px; margin-bottom: 28px; }
+  .card { width: 250px; padding: 24px 22px; border-radius: 12px; cursor: pointer; border: 2px solid rgba(240,211,147,.25);
+    background: linear-gradient(160deg, rgba(255,255,255,.06), rgba(0,0,0,.25)); transition: transform .18s, border-color .18s, box-shadow .18s; }
+  .card:hover { transform: translateY(-6px); border-color: #f0d393; box-shadow: 0 14px 34px rgba(0,0,0,.5); }
+  .card.selected { border-color: #f0d393; box-shadow: 0 0 0 3px rgba(240,211,147,.25), 0 14px 34px rgba(0,0,0,.5); }
+  .crest { width: 84px; height: 84px; margin: 0 auto 14px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 25px; letter-spacing: 2px; border: 3px solid; }
+  .chu .crest { background: linear-gradient(145deg,#8f2d22,#5b1a14); border-color: #e8c37a; color: #f6dc9f; }
+  .qin  .crest { background: linear-gradient(145deg,#2c2b2a,#111112); border-color: #d8b56d; color: #e8c37a; }
+  .card h2 { text-align: center; font-size: 24px; letter-spacing: 4px; margin-bottom: 4px; }
+  .card .en { text-align: center; font-size: 11px; letter-spacing: 3px; color: #9d8f79; margin-bottom: 14px; }
+  .card ul { list-style: none; font-size: 13px; line-height: 1.9; color: #d7ccb6; }
+  .card li::before { content: "· "; color: #e8c37a; }
+  .start-note { font-size: 12px; color: #8d806c; margin-top: 16px; letter-spacing: 1px; }
+  #btnStart { padding: 13px 46px; font-size: 17px; letter-spacing: 6px; color: #241d15; font-weight: 700;
+    background: linear-gradient(180deg,#f3d89b,#d2a95c); border: none; border-radius: 6px; cursor: pointer; }
+  #btnStart:hover { filter: brightness(1.08); }
+
+  /* 顶栏 */
+  #hud { position: fixed; top: 0; left: 0; right: 0; height: 52px; z-index: 20; display: none; align-items: center; gap: 20px; padding: 0 20px;
+    background: linear-gradient(180deg, rgba(24,21,17,.96), rgba(24,21,17,.84)); border-bottom: 1px solid rgba(240,211,147,.28); font-size: 14px; }
+  #hud .badge { padding: 4px 12px; border-radius: 4px; font-weight: 700; letter-spacing: 2px; border: 1px solid; }
+  #hud .res { color: #e8d8b5; }
+  #hud .res b { color: #f3d89b; margin-left: 5px; font-variant-numeric: tabular-nums; }
+  #hud .spacer { flex: 1; }
+  .hud-btn { background: rgba(255,255,255,.05); color: #d8c49d; border: 1px solid rgba(216,196,157,.35);
+    border-radius: 4px; padding: 5px 11px; cursor: pointer; font-size: 12px; }
+  .hud-btn:hover { background: rgba(240,211,147,.16); }
+
+  /* 右侧指挥面板 */
+  #panel { position: fixed; top: 52px; right: 0; bottom: 0; width: 244px; z-index: 18; display: none; flex-direction: column;
+    background: rgba(24,21,17,.93); border-left: 1px solid rgba(240,211,147,.25); }
+  #selInfo { padding: 12px 14px; border-bottom: 1px solid rgba(240,211,147,.2); min-height: 92px; }
+  #selInfo .title { font-size: 15px; font-weight: 700; color: #f0d393; letter-spacing: 1px; }
+  #selInfo .sub { font-size: 11px; color: #9d8f79; margin: 3px 0 7px; }
+  #selInfo .desc { font-size: 12px; color: #cfc2ab; line-height: 1.5; }
+  .hpbar { height: 5px; background: #3a3329; border-radius: 3px; margin-top: 8px; overflow: hidden; }
+  .hpbar i { display: block; height: 100%; background: linear-gradient(90deg,#7cb35a,#b8d97a); }
+  .tabs { display: flex; border-bottom: 1px solid rgba(240,211,147,.2); }
+  .tab { flex: 1; text-align: center; padding: 9px 0; font-size: 12px; cursor: pointer; color: #a89a82; letter-spacing: 1px; }
+  .tab.active { color: #f0d393; background: rgba(240,211,147,.1); border-bottom: 2px solid #f0d393; }
+  #panelBody { flex: 1; overflow-y: auto; padding: 10px; }
+  #panelBody::-webkit-scrollbar { width: 5px; }
+  #panelBody::-webkit-scrollbar-thumb { background: #5a4d3a; border-radius: 3px; }
+  .section-title { font-size: 11px; letter-spacing: 2px; color: #9d8f79; margin: 4px 0 9px; }
+  .item { display: flex; align-items: center; gap: 9px; padding: 7px; margin-bottom: 6px; border-radius: 6px;
+    background: rgba(255,255,255,.045); border: 1px solid rgba(240,211,147,.13); cursor: pointer; transition: background .12s, border-color .12s; }
+  .item:hover { background: rgba(240,211,147,.13); border-color: rgba(240,211,147,.45); }
+  .item.disabled { opacity: .45; cursor: not-allowed; }
+  .item.active { border-color: #f0d393; background: rgba(240,211,147,.2); }
+  .item img { width: 36px; height: 36px; object-fit: contain; flex-shrink: 0; }
+  .item .ico { width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 15px; background: #4a3a2a; color: #f0d393; border: 1px solid #7d6546; }
+  .item .txt { flex: 1; min-width: 0; }
+  .item .nm { font-size: 12px; color: #f3ead8; }
+  .item .cost { font-size: 10px; color: #b8a887; margin-top: 2px; }
+  .item .cost span { color: #f0d393; }
+  .queue { font-size: 11px; color: #a89a82; padding: 6px 2px; }
+
+  /* 小地图与提示 */
+  #miniWrap { position: fixed; left: 14px; bottom: 14px; z-index: 18; display: none; padding: 4px;
+    background: rgba(24,21,17,.9); border: 1px solid rgba(240,211,147,.3); border-radius: 4px; }
+  #minimap { display: block; width: 208px; height: 128px; cursor: pointer; }
+  #hint { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 16; display: none;
+    font-size: 11px; color: #c8b99d; background: rgba(20,17,14,.82); padding: 6px 14px; border-radius: 20px; border: 1px solid rgba(240,211,147,.2); }
+  #toast { position: fixed; left: 50%; top: 66px; transform: translateX(-50%); z-index: 25; display: none;
+    padding: 8px 20px; border-radius: 5px; font-size: 13px; letter-spacing: 1px; background: rgba(28,23,18,.94);
+    border: 1px solid rgba(240,211,147,.45); color: #f3d89b; pointer-events: none; }
+  #loading { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 12px;
+    background: rgba(20,18,15,.9); color: #f0d393; font-size: 16px; letter-spacing: 3px; }
+  #loading small { font-size: 12px; color: #a89a82; letter-spacing: 1px; }
+
+  /* 结算 */
+  #result { position: fixed; inset: 0; z-index: 45; display: none; align-items: center; justify-content: center;
+    background: rgba(10,8,6,.78); }
+  #result .box { width: 340px; padding: 32px; text-align: center; border-radius: 10px;
+    background: linear-gradient(160deg,#332c23,#1e1a15); border: 1px solid rgba(240,211,147,.5); }
+  #result h2 { font-size: 34px; letter-spacing: 8px; color: #f0d393; margin-bottom: 10px; }
+  #result p { font-size: 13px; color: #c7b99e; line-height: 1.8; margin-bottom: 22px; }
+  #btnAgain { padding: 10px 34px; font-size: 15px; letter-spacing: 4px; color: #241d15; font-weight: 700;
+    background: linear-gradient(180deg,#f3d89b,#d2a95c); border: none; border-radius: 5px; cursor: pointer; }
+</style>
+<link rel="stylesheet" href="landscape.css">
+<link rel="stylesheet" href="command-scroll.css"></head>
+<body>
+<div id="rotate"><strong>帝 国 战 争</strong>请将手机横过来继续游戏</div>
+<div id="saved" hidden><button data-order="1">一队</button><button data-order="2">二队</button><button data-order="3">三队</button></div>
+<div id="tools" hidden><button data-order="home">回城</button><button data-order="camp">军营</button><button data-order="army">全军</button><button data-order="box">框选</button><button data-order="append">追加</button><button data-order="cancel">取消</button></div>
+<div id="loading">正在载入素材…<small id="loadPct"></small></div>
+
+<div id="start">
+  <h1>帝国战争</h1>
+  <div class="sub">双桥河谷　·　选择阵营</div>
+  <div class="cards">
+    <div class="card qin selected" data-faction="qin">
+      <canvas class="leader" data-role="elite" width="240" height="180"></canvas>
+      <h2>秦国</h2><ul><li>步兵靠拢结阵减伤</li><li>强弩破甲 · 重骑冲锋</li></ul>
+    </div>
+    <div class="card chu" data-faction="chu">
+      <canvas class="leader" data-role="phoenix" width="240" height="180"></canvas>
+      <h2>楚国</h2><ul><li>林中伏击 · 火箭烧营</li><li>骑射游击 · 凤旗护军</li></ul>
+    </div>
+  </div>
+  <div id="levels" role="group" aria-label="选择难度">
+    <button data-level="easy">初战</button><button data-level="normal" aria-pressed="true">标准</button><button data-level="hard">百战</button>
+  </div>
+  <div id="levelHint"></div>
+  <div id="modeRow"><button id="btnStart">遭遇战</button><button id="story">战役征程</button></div>
+  <div class="start-note">双桥河谷 · 点对岸自动寻桥 · 林中减速减视野 · 摧毁敌方王宫获胜</div>
+</div>
+
+<dialog id="campaign" aria-label="双桥河谷战役">
+ <header><div><strong id="storyTitle"></strong><small id="rankDetail"></small></div><button id="backStart">返回选国</button></header>
+ <div class="campaignBody"><nav id="chapters"></nav><section id="brief"></section></div>
+ <footer><select id="supplyChoice" aria-label="出征准备"></select><button id="launch">开始战役</button></footer>
+</dialog>
+<button id="objective" hidden></button>
+<div id="hud">
+  <span class="badge" id="hudFaction"></span>
+  <span class="res">金币 <b id="gold">0</b></span>
+  <span class="res">粮食 <b id="food">0</b></span>
+  <span class="res">人口 <b id="pop">0/0</b></span>
+  <span class="res">时间 <b id="clock">00:00</b></span>
+  <span id="supply"></span><span class="spacer"></span>
+  <button class="hud-btn" id="fold" aria-controls="panel" aria-expanded="true" title="收起军令栏">收起军令栏</button>
+  <button class="hud-btn" id="btnSound" title="开关音效">音效:开</button>
+  <button class="hud-btn" id="btnAgainTop" title="重开">重开</button>
+  <button class="hud-btn" id="btnPause" title="暂停">暂停</button>
+</div>
+
+<div id="panel">
+  <div id="selInfo"></div>
+  <button id="guide" hidden></button>
+  <button id="dismantle" data-order="dismantle" hidden>拆除</button>
+  <button id="workSite" data-order="workSite" hidden>派工维修</button>
+  <button id="rally" data-order="rally" hidden>集结点</button>
+  <div id="commands" hidden><button data-order="advance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21L16 8M13 6L21 3L18 11L13 6ZM3 14L8 9M10 21L15 16"/></svg>推进</button><button data-order="move"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12L21 3L13 21L11 14L3 12ZM11 14L16 9"/></svg>移动</button><button data-order="patrol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9H21L16 4M21 15H3L8 20"/></svg>巡逻</button><button data-order="hold"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L20 6V12Q20 18 12 22Q4 18 4 12V6ZM12 7V17"/></svg>警戒</button><button data-order="idle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H15L21 9V15L15 21H9L3 15V9ZM8 12H16"/></svg>停止</button><button data-order="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 22V3M5 4Q9 1 13 4T21 4V15Q17 18 13 15T5 15"/></svg>编队</button><button data-order="1">一队</button><button data-order="2">二队</button><button data-order="3">三队</button></div>
+  <div class="tabs" id="tabs">
+    <div class="tab active" data-tab="build">建造</div>
+    <div class="tab" data-tab="train">出兵</div>
+    <div class="tab" data-tab="tech">科技</div>
+  </div>
+  <div class="roller" aria-hidden="true"></div>
+  <div id="panelBody"></div>
+  <div class="roller" aria-hidden="true"></div>
+</div>
+
+<div id="miniWrap"><canvas id="minimap" width="208" height="128"></canvas><button id="explore" aria-label="探索"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="16" cy="16" r="12"/><path d="M16 1v6m0 18v6M1 16h6m18 0h6"/><path fill="#f1cd90" stroke="none" d="M24 7l-5 12-6-6Z"/><path d="M13 13l6 6-11 6Z" fill="currentColor"/></svg>探索<small id="mapCount"></small></button></div>
+<dialog id="fieldBook" aria-label="河谷探索">
+ <header><strong id="fieldCount"></strong><button id="dispatch"></button><button id="closeFields">返回</button></header>
+ <p id="fieldTip"></p>
+ <div id="fieldList"></div>
+</dialog>
+<div id="hint">左键选中/框选 · 右键移动·攻击·采集 · 中键拖动平移 · 滚轮缩放 · R 复位 · ESC 取消</div>
+<button id="alarm" data-order="alarm" hidden>遇袭 · 查看</button><div id="toast"></div>
+
+<div id="result"><div class="box">
+  <aside class="victory"><small>双 桥 河 谷</small><h2 id="resultTitle"></h2>
+    <div id="match"></div><div id="career"></div>
+    <button id="btnAgain">再来一局</button><button id="changeSide">换阵营 / 难度</button>
+  </aside>
+  <section class="reports">
+    <nav id="reportTabs"><button data-page="overview">战局复盘</button><button data-page="units">兵种贡献</button><button data-page="honors">战场荣誉</button></nav>
+    <div id="resultDesc" tabindex="0"></div>
+  </section>
+</div></div>
+
+<dialog id="breakMenu" aria-labelledby="breakTitle">
+  <h2 id="breakTitle">战局暂停</h2>
+  <p id="missionHelp">双桥河谷　·　摧毁敌方王宫获胜</p>
+  <div class="ordersHelp">选战斗兵，点移动再点小地图问号。驻留 3 秒搜遗迹、救流民，6 秒占金脉、粮仓或望楼。敌我同场停产，失守可夺回。<br>驻桥 8 秒夺补给，交战时停发。先拆关门和外围楼台，削弱王宫。投石车停稳 1.6 秒后开火。<br>秦步兵相距 74 以内减伤 10%，盾兵自动挡箭。楚步射林中增伤 25%、减伤 20%，待命 1.5 秒可伏击，出击两秒内首击增伤 60%。长矛兵用警戒拒骑，骑兵直冲射手，楚骑射推进时射后退避，弩兵破重甲。<br>单指拖动看战场，双指缩放。双击士兵选中同类，再点「推进」和目标位置，部队会沿途攻击。<br>点小地图切换视角，拖动可巡视。连点军营可轮换步、射、骑和攻城营地。选农夫点受损建筑，每修复 10 生命花 1 金。选建筑后切到建造栏可拆除。</div>
+  <label>音效音量<input type="range" id="volume" min="0" max="100" value="70"></label>
+  <label>画面模式<select id="quality"><option value="auto">均衡</option><option value="low">省电</option><option value="high">清晰</option></select></label>
+  <button id="leaveStory" hidden>退出本关，返回战役</button><button id="resume">继续战斗</button>
+</dialog>
+<canvas id="game"></canvas>
+<script src="navigation.js"></script>
+<script src="valley.js"></script>
+<script src="battle-art.js"></script>
+<script src="war-ui.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
