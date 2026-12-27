@@ -203,6 +203,9 @@ function burst(start,end,duration,gain,kind="sine",pan=0,delay=0){
 }
 function beep(freq,dur,vol,type){burst(freq,freq*.91,dur,vol,type||"sine")}
 const sounds={
+ volley:[.35,[610,110,.42,.13,"noise"],[1480,520,.21,.08,"noise",.12]],
+ charge:[.65,[92,43,.42,.12,"sine"],[180,56,.34,.11,"noise",.05],[340,100,.3,.065,"noise",.19]],
+ rally:[3.8,[135,72,.42,.095,"sine"],[196,98,.49,.077,"sine",.24],[261,131,.55,.061,"sine",.51]],
  bow:[.11,[3100,680,.21,.095,"noise"],[710,220,.08,.038,"triangle"]],
  clash:[.14,[3600,940,.14,.14,"noise"],[1720,1480,.19,.044],[830,680,.1,.035]],
  hoof:[.18,[124,58,.11,.1],[710,180,.09,.11,"noise"],[145,68,.1,.08,"sine",.085]],
@@ -222,7 +225,7 @@ function cue(key,o){
     if(x<0||x>fieldWidth||y<0||y>H||!seen(o))return;
     pan=clamp(x/Math.max(1,fieldWidth)*1.6-.8,-.8,.8);
   }
-  const [gap,...layers]=sounds[key];soundTimers.set(key,t+gap);
+  const [gap,...layers]=sounds[key]||sounds.clash;soundTimers.set(key,t+gap);
   for(const [a,b,d,v,k,delay] of layers)burst(a,b,d,v,k,pan,delay);
 }
 function toast(msg,bridge=null) {
@@ -934,12 +937,17 @@ function damage(target, amount, attackerSide,source) {
     }
   }
   if(source&&!UT[source.k]?.ranged)cue("clash",target);
+  if(source?.side==="player"&&UT[source.k]?.ranged&&target.hp>0){
+    target.hitUntil=game.time+.32;
+    cue("clash",target);
+  }
   const own=source?.side==="player"&&target.side==="enemy";
   if(own)row(source.k)[BT[target.k]?"siege":"damage"]+=Math.min(target.hp,amount);
   target.hp -= amount;
   if(UT[target.k])target.hitUntil=game.time+.32;
   if (target.hp <= 0) {
     if(target.side==="enemy"&&target.frontline)game.record.firstBreach??=game.time;
+    if(game.effects.length<200)game.effects.push({kind:"death",x:target.x,y:target.y,t:0,dur:.55,side:target.side});
     if(UT[target.k]){
       if(target.side==="player")row(target.k).lost++;
       else if(own){
@@ -1085,6 +1093,7 @@ function nearestEnemyBuilding(u,range){
 function fireProjectile(from, to, dmg, attackerSide, opts) {
   opts = opts || {};
   const stone=from.k==="siege"||opts.siege;
+ if(from.k==="siege"&&from.deployAt>game.time)return;
   if(!stone)cue("bow",from);
   const ox=from.x,oy=from.y-(BT[from.k]?30:14);
   const span=Math.hypot(to.x-ox,to.y-oy);
@@ -1092,7 +1101,7 @@ function fireProjectile(from, to, dmg, attackerSide, opts) {
     arc:Math.min(stone?125:66,span*(stone ? .4:["crossbow","heavybow","chuVolley","ballista"].includes(from.k) ? .085:.23)),
     x: from.x, y: from.y - (from.k && BT[from.k] ? 30 : 14),
     tx: to.x, ty: to.y - (to.k && BT[to.k] ? 18 : 10),
-    speed: opts.speed || 340, dmg, attackerSide, source:UT[from.k]?from:null,
+    speed: opts.speed || 340, dmg, attackerSide, source:UT[from.k]?from:null,release:game.time,
     splash: opts.splash || 0, siege: !!opts.siege, slow: opts.slow || 0,
     color: opts.color || "#f0d393", target: to });
 }
@@ -1105,12 +1114,14 @@ function applyHit(p) {
   }
   if(p.stone)cue("stone",p);
   if(p.stone&&seen(p)&&game.effects.length<230){
-    game.effects.push({kind:"crash",x:p.tx,y:p.ty,t:0,dur:.48});
+    game.effects.push({kind:"crash",x:p.tx,y:p.ty,t:0,dur:.72});
+    game.effects.push({kind:"boom",x:p.tx,y:p.ty-8,r:8,max:29,t:0,dur:.24});
   }
   const mainDmg = (p.siege && t.k && BT[t.k]) ? p.dmg * 2.3 : p.dmg;
   if (t && t.hp > 0 && Math.hypot(t.x - p.x, t.y - p.y) < 90){
     const block=shield(t)&&!p.stone&&!p.pierce&&!p.splash&&!["crossbow","heavybow","chuVolley"].includes(p.source?.k);
     if(block){t.shieldUntil=game.time+.4;t.blockDir=p.ox<t.x?-1:1}
+    if(block){t.shieldUntil=game.time+.45;t.blockDir=p.ox<t.x?-1:1;game.effects.push({kind:"impact",x:t.x,y:t.y-18,t:0,dur:.22,shield:true,angle:p.ox<t.x?Math.PI:0})}
     damage(t,mainDmg*(block?(t.line ? .5 : .65):1),p.attackerSide,p.source);ignite(t,p);
     if(p.pierce){
       const dx=p.tx-p.ox,dy=p.ty-p.oy,d=Math.hypot(dx,dy)||1;
@@ -1141,7 +1152,7 @@ function moveUnit(u,x,y,dt){
     if(game.effects.length<125&&seen(u)&&terrain.type(u.x,u.y)!=="bridge")
       game.effects.push({kind:"dust",x:u.x-10*u.vx,y:u.y-8*u.vy,t:0,dur:.48,vx:u.vx,vy:u.vy,phase:u.id+game.time*9});
   }
-  if(u.k==="siege"&&(oldX!==u.x||oldY!==u.y))u.deployAt=game.time+1.6;
+  if(u.k==="siege"&&(oldX!==u.x||oldY!==u.y)){u.deployAt=game.time+1.6;u.siegeDustAt=0;u.movingSiege=true}
   if(!done)u.walkUntil=game.time+.08;return done;
 }
 function reach(def,t){return def.range+(BT[t.k]?.block?60:BT[t.k]?34:0)}
@@ -2312,10 +2323,10 @@ function drawUnit(u) {
     if(u.shieldUntil>game.time){
       ctx.save();ctx.scale(u.blockDir,1);ctx.translate(13,-26);
       ctx.fillStyle="#47362a";ctx.strokeStyle="#ffe091";ctx.lineWidth=2;
-      ctx.beginPath();ctx.moveTo(-6,-12);ctx.lineTo(6,-10);ctx.lineTo(5,8);ctx.lineTo(0,14);ctx.lineTo(-6,8);ctx.closePath();ctx.fill();ctx.stroke();
+      ctx.globalAlpha=.8;ctx.beginPath();ctx.moveTo(-6,-12);ctx.lineTo(6,-10);ctx.lineTo(5,8);ctx.lineTo(0,14);ctx.lineTo(-6,8);ctx.closePath();ctx.fill();ctx.stroke();
       ctx.fillStyle="#ffdc73";ctx.fillRect(-2,-3,5,6);ctx.restore();
     }
-    if(u.braced){
+    if(u.braced&&u.task==="hold"){
       ctx.save();ctx.scale(u.face||1,1);ctx.strokeStyle="#805128";ctx.lineWidth=3;
       ctx.beginPath();ctx.moveTo(-9,-9);ctx.lineTo(29,-24);ctx.stroke();
       ctx.fillStyle="#f5efd2";ctx.beginPath();ctx.moveTo(25,-27);ctx.lineTo(39,-28);ctx.lineTo(27,-20);ctx.fill();ctx.restore();
@@ -2365,6 +2376,9 @@ function drawEffects() {
         ctx.moveTo(Math.cos(a)*d,Math.sin(a)*d+9*p*p);
         ctx.lineTo(Math.cos(a)*(d+8),Math.sin(a)*(d+8)+9*p*p);ctx.stroke();
       }
+    }else if(e.kind==="boom"){
+      ctx.translate(x,y);ctx.scale(cam.zoom,cam.zoom);ctx.globalAlpha=(1-p)*.7;
+      ctx.fillStyle="#e9b66c";ctx.beginPath();ctx.ellipse(0,4,7+e.max*p,3+e.max*p*.32,0,0,Math.PI*2);ctx.fill();
     }else if (e.kind === "ring") {
       ctx.strokeStyle = e.color; ctx.globalAlpha = 1-p; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(x, y, (e.r+(e.max-e.r)*p)*cam.zoom, (e.r+(e.max-e.r)*p)*0.6*cam.zoom, 0, 0, Math.PI*2); ctx.stroke();
@@ -2464,6 +2478,12 @@ function drawSelectionBox() {
   ctx.strokeRect(drag.sx, drag.sy, drag.ex-drag.sx, drag.ey-drag.sy);
   ctx.restore();
 }
+function drawVolleyWakes(){
+ const recent=game.projectiles.filter(p=>!p.stone&&p.release!=null&&game.time-p.release<.11);
+ if(!recent.length)return;ctx.save();ctx.lineCap="round";
+ for(const p of recent){if(!seen(p))continue;const k=Math.min(1,(game.time-p.release)/.11),x=cam.x+p.ox*cam.zoom,y=cam.y+(p.oy-8)*cam.zoom;
+  ctx.globalAlpha=.26*(1-k);ctx.strokeStyle=p.fire?"#ffba68":"#f5edd7";ctx.lineWidth=1.2*cam.zoom;ctx.beginPath();ctx.moveTo(x-6*cam.zoom,y);ctx.lineTo(x+(p.tx-p.ox)*.035,y+(p.ty-p.oy)*.035);ctx.stroke()}ctx.restore();
+}
 function render() {
   ctx.clearRect(0, 0, W, H);
   drawGround();drawFields();
@@ -2485,7 +2505,7 @@ function render() {
   for(const list of [game.fallen,game.units])for(const u of list)if(inView(u)&&seen(u))items.push(u);
   items.sort((a,b)=>a.y-b.y);
   for(const o of items)BT[o.k]?drawBuilding(o):drawUnit(o);
-  if(!gameOver){drawOrders();drawProjectiles();drawEffects()}ctx.drawImage(game.vision.layer,cam.x,cam.y,WORLD_W*cam.zoom,WORLD_H*cam.zoom); drawBuildPreview(); drawSelectionBox();
+  if(!gameOver){drawOrders();drawVolleyWakes();drawProjectiles();drawEffects()}ctx.drawImage(game.vision.layer,cam.x,cam.y,WORLD_W*cam.zoom,WORLD_H*cam.zoom); drawBuildPreview(); drawSelectionBox();
   if(!game.nextMini||game.time>=game.nextMini||miniDrag||drag.active||pinch&&pointers.size>1){
     drawMini();game.nextMini=game.time+(quality==="low" ? .15:.08);
   }
