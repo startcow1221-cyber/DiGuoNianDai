@@ -1,29 +1,46 @@
-// 初唐至盛唐 · 试画。先用翻耳兜鍪；三级可在头饰栏改选宝焰兜鍪。
+// 初唐至盛唐 · 软脚幞头、翻耳兜鍪、明光圆护与三花马。
 (()=>{
-const roles={infantry:"长安盾兵",xuanjia:"玄甲骑",modao:"陌刀手",worker:"关中田夫"};
-types.xuanjia=roles.xuanjia;
-types.modao=roles.modao;
+const roles={infantry:"长安盾兵",xuanjia:"玄甲骑",modao:"陌刀手",worker:"关中田夫",
+ tiaodang:"跳荡",swordsman:"横刀手",pike:"长枪手",ge:"钩戟手",guard:"执钺卫",
+ archer:"长弓手",crossbow:"伏远弩手",scout:"安西候骑",cavalry:"陇右轻骑",rider:"飞骑射手",medic:"随军医工",drummer:"军鼓手"};
+for(const id of ["xuanjia","modao","tiaodang"])types[id]=roles[id];
 formations.xuanjia=[roles.xuanjia,"lance","挺槊",{charge:["冲阵",.66,true]}];
-formations.modao=[roles.modao,"modao","劈斩",{cleave:["截马",1.12,false]}];
-const helmFor=u=>u.role==="worker"?"futou":["ear","lotus","wing"][u.tier-1];
+formations.modao=[roles.modao,"modao","劈斩",{cleave:["横截",1.12,false]}];
+formations.tiaodang=[roles.tiaodang,"sword","抢攻",{rush:["跃进突击",.82,false]}];
+const soft=r=>["worker","medic","scout","drummer"].includes(r);
+const helmFor=u=>soft(u.role)?"futou":["ear","lotus","fold"][u.tier-1];
+const pole=w=>["spear","ge","halberd"].includes(w);
+// 同一弦扣位置控制副手和弩弦。先伸手取弦，再沿槽牵至机牙，最后托住弩臂。
+function crossState(u,id,f){
+ const tip=45+u.tier*5,load=id==="load",shot=id==="attack"&&f>=.55;
+ const clamp=n=>Math.max(0,Math.min(1,n));
+ const hold=load?clamp(Math.min(f/.22,(.91-f)/.18)):0;
+ const notch=load?tip-(tip-12)*clamp((f-.22)/.47):shot?tip:12;
+ return {tip,notch,grip:36+(notch-36)*hold,offset:-10*hold,arrow:!shot&&(!load||f>=.82)}
+}
 function gripFor(u,id,f){
+ if(u.weapon==="cross"){const v=crossState(u,id,f);return [v.grip,v.offset]}
  if(u.weapon==="hoe")return [id==="carry"?36:31,0];
- if(u.weapon==="modao")return [39,0];
- if(u.weapon==="lance")return [41,0]
+ if(u.weapon==="modao")return [46,0];
+ if(u.weapon==="lance")return [41,0];
+ if(pole(u.weapon))return [u.horse?38:43,0]
 }
 registerNation("TANG",{name:"唐军",roles,defaultRole:"infantry",helmFor,helm:"ear",coat:"mirror",
- helms:{futou:"软脚幞头",ear:"折耳胄",lotus:"莲瓣胄",wing:"翻耳兜鍪 A",flame:"宝焰兜鍪 B"},
- coats:{robe:"圆领袍",mirror:"明光甲"},weapons:{sword:"横刀",lance:"马槊",modao:"陌刀",hoe:"长锄",none:"空手"},
- twoHanded:["lance","modao","hoe"],catalogScale:u=>u.horse?.36:u.weapon==="modao"?.405:.46,
- catalogX:u=>u.horse?59:u.weapon==="modao"?49:63,scale:u=>u.horse?.85:.92,
+ helms:{futou:"软脚幞头",ear:"小折耳胄",lotus:"镶边折耳胄",fold:"翻耳兜鍪"},
+ coats:{robe:"圆领袍",mirror:"明光甲"},weapons:{sword:"横刀",lance:"马槊",modao:"陌刀",hoe:"长锄",
+  spear:"漆枪",ge:"钩戟",halberd:"长钺",bow:"角弓",cross:"伏远弩",knife:"短刀",herb:"药草",mallet:"鼓槌",none:"空手"},
+ twoHanded:["lance","modao","hoe","ge","halberd","spear"],catalogScale:u=>u.horse?.34:pole(u.weapon)||u.weapon==="modao"?.38:.45,
+ catalogX:u=>u.horse?56:pole(u.weapon)||u.weapon==="modao"?50:61,scale:u=>u.horse?.85:.92,
  previewOffset:(u,id)=>id==="death"?[0,-42]:[0,0],art,pose,gripFor});
 for(const [role,label] of Object.entries(roles))for(let tier=1;tier<=3;tier++){
- const farm=role==="worker",horse=role==="xuanjia";
+ const farm=role==="worker",heavy=role==="xuanjia",horse=heavy||["scout","cavalry","rider"].includes(role);
+ const light=soft(role)||role==="tiaodang"||role==="swordsman"&&tier<3;
  roster.push({id:"TANG_"+role+"_L"+tier,side:"TANG",name:"唐 · "+label+" L"+tier,role,tier,horse,
-  weapon:formations[role][1],helm:helmFor({role,tier}),shield:role==="infantry"?"round":"none",
-  coat:farm?"robe":"mirror",cape:!farm,beard:false,bones:{},frames:{},
-  skin:farm?"#eeb173":"#ffca91",cloth:farm?"#c86332":"#ea5023",armor:farm?"#83502d":["#384659","#24344b","#19253b"][tier-1],
-  horseColor:["#b4532e","#82382b","#502832"][tier-1]})
+  weapon:formations[role][1],helm:helmFor({role,tier}),shield:["infantry","tiaodang"].includes(role)?"round":"none",
+  coat:light?"robe":"mirror",cape:horse||!light||role==="swordsman",beard:role==="medic"&&tier===3,bones:{},frames:{},
+  skin:farm?"#eeb173":"#ffca91",cloth:farm?"#c86332":"#ea5023",
+  armor:heavy?"#16191e":farm?"#83502d":["#384659","#24344b","#19253b"][tier-1],
+  horseColor:({xuanjia:"#2c2529",rider:"#bd592b",scout:"#dbac72",cavalry:"#923627"})[role]||"#98402d"})
 }
 function pose(p,u,id,f){
  const s=Math.sin(f*2*Math.PI),run=running(id),hurt=id==="hit"?Math.sin(f*Math.PI):0;
@@ -52,8 +69,52 @@ function pose(p,u,id,f){
   const power=id==="cleave",cut=power?peak(.61,.18):strike,wind=power?peak(.29,.19):id==="attack"?peak(.23,.16):0;
   p.chest[2]=4+3*s-10*wind+17*cut-12*hurt;
   p.arm[2]=-16-12*cut-34*wind;p.elbow[2]=-62+11*wind-10*cut;
-  p.gear[2]=(run?43:48)+3*s-21*wind+(power?71:56)*cut;
+  p.gear[2]=(run?43:48)+3*s-21*wind+(power?53:47)*cut;
   if(power){p.root[0]+=16*cut;p.root[1]+=8*cut;p.far[2]-=13*cut}
+ }
+ if(u.weapon==="sword"&&u.shield==="none"||u.role==="tiaodang"||u.weapon==="knife"){
+  const rush=u.role==="tiaodang",hit=id==="rush"||id==="stab"?peak(.56,.15):strike;
+  const jump=id==="rush"?Math.sin(Math.PI*f):0,look=id==="look"?Math.sin(Math.PI*f):0;
+  p.chest[2]=(rush?17:u.horse?14:4)+2*s+11*hit-16*hurt-16*look;
+  p.head[2]-=rush?12:5;
+  p.arm[2]=-11+4*s-52*hit;p.elbow[2]=-56+16*hit;
+  p.gear[2]=(rush?108:u.horse?58:42)+4*s+(rush?-23:53)*hit;
+  p.back[2]=(rush?-70:-24)-106*look-17*hit;p.wrist[2]=-25-31*look;
+  if(rush){
+   p.root[1]-=jump*18;p.root[0]+=jump*23;
+   if(!run){p.leg[2]=41+28*jump;p.far[2]=-39-19*jump;p.shin[2]=32+21*jump}
+  }
+ }
+ if(pole(u.weapon)){
+  const strikePole=["hook","breach"].includes(id)?peak(.53,.16):strike,brace=id==="brace";
+  const hit=id==="dash"?.85+.1*s:strikePole;
+  p.chest[2]=(u.horse?14:6)+10*hit-13*hurt+s*3;
+  p.arm[2]=-9-22*hit;p.elbow[2]=-68-9*hit;
+  p.gear[2]=(brace?80:u.horse?61:u.weapon==="spear"?58:40)+3*s+(u.weapon==="spear"?(u.horse?21:31):69)*hit;
+  if(brace){p.far[2]=-44;p.leg[2]=36;p.root[1]+=6}
+ }
+ if(u.weapon==="bow"){
+  const draw=id==="aim"?f:id==="nock"?-.5*Math.sin(Math.PI*f):firing(id)&&f<.55?Math.min(1,f*2.3):0;
+  p.chest[2]=(u.horse?-6:2)+2*s-10*hurt;p.head[2]=u.horse?9:-4;
+  p.arm[2]=-24+48*draw;p.elbow[2]=-82-69*draw;
+  p.back[2]=-75-7*draw;p.wrist[2]=-22-6*draw
+ }
+ if(u.weapon==="cross"){
+  const load=id==="load"?Math.sin(Math.PI*f):0,aim=id==="sight"?1:strike;
+  p.chest[2]=5+2*s-8*hurt;p.head[2]+=9*load;
+  p.arm[2]=-16+18*load-8*aim;p.elbow[2]=-68-21*load-13*aim;
+  p.gear[2]=75+14*aim+16*load+2*s
+ }
+ if(u.weapon==="herb"){
+  const reach=id==="dress"?Math.sin(Math.PI*f):strike;
+  p.chest[2]=11+14*reach-9*hurt;p.head[2]-=6;
+  p.arm[2]=-24-24*reach;p.elbow[2]=-54-11*reach;p.gear[2]=47+44*reach+3*s;
+  p.back[2]=-43-14*reach;p.wrist[2]=-19-20*reach
+ }
+ if(u.weapon==="mallet"){
+  const hit=id==="roll"?(1-Math.cos(f*4*Math.PI))/2:strike;
+  p.chest[2]=2+5*hit-10*hurt;p.arm[2]=-13-9*hit;p.elbow[2]=-95+20*hit;
+  p.gear[2]=38+48*hit+2*s;p.back[2]=-30;p.wrist[2]=-39
  }
  if(u.weapon==="hoe"){
   const work=["attack","build","mine","reap","repair"].includes(id),v=id==="repair"?Math.sin(4*Math.PI*f):s;
@@ -65,14 +126,16 @@ function pose(p,u,id,f){
 
 function art(g,u,act,f,{path,line,oval,local,grad}){
  const L=u.tier,cloth=u.uniform||u.cloth,iron=u.armor,armored=u.coat==="mirror",run=running(act);
- const ink="#271e29",night="#1b2030",jade="#36928d",copper="#9f4c24",gold="#efa638",glint="#ffe79a",white="#fff6d1",edge="#95b3bd";
+ const heavy=u.role==="xuanjia",rush=u.role==="tiaodang";
+ const ink="#271e29",night="#1b2030",jade="#36928d",copper="#9f4c24",gold=heavy?"#72716e":"#efa638",glint=heavy?"#b6b4a9":"#ffe79a",white="#fff6d1",edge=heavy?"#626975":"#95b3bd";
  const beat=f*2*Math.PI,s=Math.sin(beat);
  const band=(d,col,w=5)=>{line(d,ink,w+3);line(d,col,w)};
  const stud=(x,y,r=3)=>{oval(x,y,r,r,gold,ink,1.4);oval(x-.5,y-.9,.53*r,.44*r,glint,null)};
  function mirror(x,y,r){
-  oval(x,y,r,r+1,copper,ink,1.8);oval(x,y-1,r-.7,r,gold,null);
-  oval(x,y-1,r-2,r-2,grad(white,"#e38a20",x-r+2,x+r),copper,1.2);
-  oval(x-.29*r,y-.49*r,.36*r,.18*r,"#fffdec",null)
+  const metal=heavy?"#343940":L===1?"#7d8787":"#b28336";
+  oval(x,y,r,r,metal,ink,2);
+  oval(x,y,r-2.6,r-2.6,metal,heavy?"#727980":L===1?"#505761":"#624423",1.6);
+  for(const dir of [-1,1])oval(x+dir*(r-2),y,1,1,ink,null)
  }
  function head(){
   const h=u.helm;
@@ -89,41 +152,25 @@ function art(g,u,act,f,{path,line,oval,local,grad}){
    if(L>1){path("M-37-14Q-54-8-52-25L-42-32L-32-22Z",night);stud(-40,-20)}
    return
   }
-  const flame=h==="flame",high=h==="wing";
-  // 颈甲压在鬓后。翻耳用两面相背的阔叶，顶饰案改垂颊，大幅收窄横向。
-  path("M-40-17L-47 24L-33 35L-12 23L-19-17Z",iron);
-  line("M-41-3L-42 20L-32 26L-19 20M-33-3L-34 16",gold,2.6);
-  if(!flame)local(28,-16,12,()=>{g.scale(-.75,1);ear()});
-  path("M-42-11Q-41-43-17-48L-6-55L8-50Q30-46 39-15Z",grad("#5c7781",iron));
+  // 盔沿向外反折，再沿鬓侧向后上方收圆；不从盔顶出翅或长缨。
+  const k=h==="ear"?.68:h==="lotus"?.85:1;
+  path("M-40-17L-46 22L-32 33L-14 20L-19-17Z",iron);
+  line("M-40-3L-41 19L-31 26L-19 19M-33-3L-34 16",gold,2.3);
+  local(34,-11,0,()=>{g.scale(-.57,.84);fold()});
+  path("M-42-11Q-41-43-17-48L-6-53L8-50Q30-46 39-15Z",grad(heavy?"#45464a":"#5c7781",iron));
   path("M-36-19Q-33-43-9-48Q-21-36-16-19ZM-10-24Q-15-43-6-50Q4-44 7-26Z",iron,night);
   line("M-30-26Q-25-39-15-42M-10-26Q-12-39-6-45M0-44Q13-37 16-26",edge,2.4);
-  if(flame){
-   path("M-23-44Q-34-60-20-74Q-21-63-15-62Q-19-76-4-91Q-5-76 4-70L9-79Q23-62 12-45L-4-36Z",gold,ink,2.8);
-   path("M-14-46Q-22-54-15-61L-10-56L-6-74Q6-64 7-51L-4-42Z",copper);
-   path("M-11-48L-5-63L1-49Z",glint,null);
-   line("M-23-66Q-24-56-17-51M-7-83L-8-76M12-69Q15-60 10-55",glint,2.4);
-   band("M-25-46Q-4-39 15-46",gold,6);
-   path("M-14-46L-5-58L4-46L-5-39Z",jade);stud(-5,-48,2.7)
-  }else{
-   path("M-18-47L-22-56L-11-54L-6-63L0-54L9-57L6-47Z",gold);
-   stud(-6,-51,4)
-  }
-  path("M-42-20Q-14-24 3-21L17-35L29-22L40-20L43-11Q26-15 17-6Q7-16-37-8Z",gold,ink,2.3);
+  band("M-14-49H4",gold,4);stud(-5,-55,4+2*k);
+  path("M-42-20Q-14-24 3-21L17-32L29-22L40-20L43-11Q26-15 17-7Q7-16-37-8Z",gold,ink,2.3);
   line("M-33-16L2-18L16-28L32-17",glint,2);
   path("M10-18L17-28L24-18L17-11Z",jade);
-  if(!flame)local(-23,-11,-5,ear);
-  else{
-   path("M-42-21L-13-15Q-19 12-7 23L-19 39L-35 28Z",gold);
-   path("M-38-14L-19-11Q-23 10-14 23L-20 30L-30 23Z",iron);
-   line("M-29 2L-24 19L-19 21",edge,2);mirror(-29,-9,9)
-  }
-  function ear(){
-   g.scale(high?1:h==="lotus"?.8:.66,high?1:h==="lotus"?.82:.65);
-   path("M-1 12Q-25 9-36-11Q-45-30-38-55Q-27-38-13-36Q4-31 5-15Z",gold,ink,2.8);
-   path("M-3 5Q-34-4-35-43Q-30-33-17-31Q2-27-3 5Z",iron);
-   line("M-30-31Q-27-18-14-11M-19-26L-10-16",edge,2.6);
-   if(high)line("M-38-44Q-40-16-23-6",glint,2.5);
-   if(h!=="ear")mirror(-8,-4,10);else stud(-8,-5,6)
+  local(-25,-9,0,fold);
+  function fold(){
+   g.scale(k,k);
+   path("M3-7Q-14-8-22-23Q-28-32-31-22Q-36-5-22 2Q-13 7-1 5Z",h==="ear"?edge:gold,ink,2.6);
+   path("M-2-4Q-19-6-27-21Q-29 0-9 1H-3Z",iron,night,1.4);
+   if(h==="fold")line("M-24-12Q-22-5-14-4",edge,2);
+   stud(-4,-2,h==="fold"?6:4)
   }
  }
  function cape(){
@@ -139,14 +186,17 @@ function art(g,u,act,f,{path,line,oval,local,grad}){
   line("M-36 17L-13 25L0 7M13 25L31 20",glint,2.7);
   path("M-25-53Q1-34 22-53L25-44Q5-23-28-45Z",white);
   if(armored){
-   path("M-23-42Q2-50 25-43L26-6Q0 1-22-7Z",iron);
+   path("M-26-45Q2-52 30-44L29-6Q0 1-24-7Z",iron);
    line("M-18-15L0-11L22-15M7-40L6-13",edge,2);
    if(L>1)for(const [x,flip] of [[-7,1],[12,-1]])local(x,-4,0,()=>{
     g.scale(flip,L===3?1:.76);
     path("M-13-4L6 0L1 28L-25 20Z",iron);
     line("M-16 6L3 12M-19 13L1 19",edge,1.6);line("M-21 18L-2 24",gold,3)
    });
-   mirror(-4,-30,L===1?9:11);mirror(17,-31,L===1?8:10);
+   // 两扇平护片分居甲绊左右，束带横过腹甲。
+   band("M5-49V-10",heavy?"#494949":"#8f482b",4);
+   line("M-21-13Q4-9 27-14",heavy?edge:gold,3);
+   mirror(-9,-29,10+L*.7);mirror(19,-29,10+L*.7);
   }else{
    line("M18-41L6 3M-21-31L-9-21",copper,2.4);
    if(L===3)band("M-22-47L18-7",night,7)
@@ -156,7 +206,14 @@ function art(g,u,act,f,{path,line,oval,local,grad}){
  }
  function shoulder(){
   path("M-13-3Q-1-21 13-3L14 19L-15 22Z",cloth);
-  if(!armored){line("M-12 15L12 13",white,4);return}
+  if(!armored){
+   line("M-12 15L12 13",white,4);
+   if(rush&&L>1){
+    path("M-18 2Q-14-14 1-12L9-5L8 4L-4 9Z","#83371f");line("M-15 1L-4 6L7 2",gold,2.6);
+    if(L===3){path("M-17 6L-21 12L-5 18L9 11L6 5L-5 11Z","#973f24");stud(-4,-4,4)}
+   }
+   return
+  }
   path("M-19 10Q-17-17-1-13Q11-12 11 7L-1 14Z",iron);line("M-16 7L-3 10L8 6",gold,2.8);
   if(L>=2){path("M-16-4L-24 14L-10 21L8 15L8 7L-6 10Z",iron);line("M-20 12L-9 17L4 13",gold,2.5)}
   if(L===3){
@@ -177,6 +234,12 @@ function art(g,u,act,f,{path,line,oval,local,grad}){
   if(u.horse&&!far)band("M-10 12L-13 36Q1 42 21 36L15 25",gold,3)
  }
  function shield(){
+  if(rush){
+   g.scale(.75+L*.13,.75+L*.13);
+   oval(0,0,22,23,night,ink,3);oval(0,0,18,19,"#903321",gold,2);
+   for(let j=0;j<4;j++)local(0,0,j*90,()=>line("M0-16V-9",gold,3));
+   stud(0,0,7);return
+  }
   g.scale(.76+.1*L,.77+.1*L);
   oval(0,0,38,46,copper,ink,3);oval(0,-1,34,42,gold);oval(0,-1,30,38,night);
   g.scale(.82,1);
@@ -188,6 +251,45 @@ function art(g,u,act,f,{path,line,oval,local,grad}){
   mirror(0,0,13)
  }
  function backKit(){
+  if(["cross","bow"].includes(u.weapon))local(-37,-19,u.horse?-39:-30,()=>{
+   const w=9+L*2;
+   for(let i=0;i<L+2;i++)local(-w+4+i*5,0,i*3-5,()=>{
+    band("M0-27V-78",glint,2.5);
+    path("M0-69L-5-75V-87L0-82L4-86V-75Z",white,ink,1.4)
+   });
+   path("M-"+w+"-56h"+(w*2)+"l-2 63h-"+(2*w-4)+"Z","#8a3923");
+   band("M-"+w+"-53h"+w*2,gold,5);line("M-5-43V-4",glint,2.3);
+   if(L===3)band("M-10-35H10",jade,5)
+  });
+  if(u.role==="swordsman"||rush)local(-21,-3,-68,()=>{
+   band("M0 4V-74",night,10);band("M0-67V-75M0-6V-13",gold,10);
+   if(L>1)line("M-4-56H4M-4-49H4",gold,3)
+  });
+  if(u.role==="scout")local(-47,-40,-43,()=>{
+   band("M0 12V-80",copper,6);stud(0,-80,5);
+   g.scale(1+.12*(L-1),1);
+   path("M-3-77Q-24-73-43-81L-34-61L-53-46Q-16-39-3-50Z",cloth);
+   if(L===3)path("M-3-42L-37-30L-3-16Z",cloth);
+   line("M-8-69Q-20-65-34-71",glint,3);
+   if(L>1)band("M-11-38L-11 2",night,10);
+   if(L===3)band("M-11-35V-29M-11-6V0",gold,11)
+  });
+  if(u.role==="medic")local(-44,-5,-15,()=>{
+   band("M10-44L39-29M8-4L30 0",copper,6);
+   for(let i=0;i<L+2;i++)local(-24+i*8,-41,i*15-48,()=>{
+    path("M0 0Q-16-19-4-32Q13-20 0 0Z",i%2?"#779944":"#476941");
+    line("M0-2L-3-21","#cad26e",1.6)
+   });
+   path("M-31-51H15V6H-31Z","#874624");band("M-34-46H18",gold,6);
+   for(let j=0;j<L;j++){line("M-28 "+(-34+14*j)+"h39",glint,2);stud(-10,-29+14*j)}
+   if(L===3){oval(-35,-13,9,11,jade);oval(-35,-25,6,7,jade);band("M-39-30H-31",gold,3)}
+  });
+  if(u.role==="drummer")local(-30,-35,-45,()=>{
+   for(let i=0;i<L;i++)local(-i*10,0,i*-9,()=>{
+    band("M0 31V-59",copper,4);
+    path("M-2-58L-22-50L-4-36Z",cloth);stud(0,-59)
+   })
+  });
   if(u.role!=="worker")return;
   local(-31,-12,-12,()=>{
    if(L===1){oval(-7,-2,14,18,"#c4883f");band("M-17-14L1-14",night,4);return}
@@ -200,9 +302,117 @@ function art(g,u,act,f,{path,line,oval,local,grad}){
    band("M-52-33Q-21-28 5-33",glint,5);line("M-37-30L-31 9M-13-28L-15 10",glint,3)
   })
  }
+ function bow(){
+  const arc="M-16-75Q-17-61-6-57Q17-45 0 0Q17 45-6 57Q-17 61-16 75";
+  const k=(u.horse?.86:1)*(.78+.1*L);
+  g.save();g.scale(1,k);band(arc,"#733620",8);line(arc,gold,2);
+  band("M-16-75L-11-61M-16 75L-11 61",glint,5);
+  if(L>=2)band("M1-48L4-39M1 48L4 39",jade,7);
+  if(L===3)band("M4-29L4-22M4 29L4 22",gold,7);
+  g.restore()
+ }
+ function string(x,y,loose){
+  const tip=75*(u.horse?.86:1)*(.78+.1*L);
+  line("M-16 "+(-tip)+"L"+(loose?"-16 0":x+" "+y)+"L-16 "+tip,ink,2);
+  if(!loose){
+   // 箭尾取拉弦手的真实位置，轴线过持弓手上沿。
+   local(0,-6,Math.atan2(-6-y,-x)/rad,()=>{
+    band("M-"+Math.hypot(x,6+y)+" 0H42",glint,2.5);
+    path("M38-6L56 0L38 6Z",edge)
+   })
+  }
+ }
+ function kit(){
+  if(u.weapon!=="mallet")return;
+  local(43,-3,0,()=>{
+   g.scale(.78+L*.1,.74+.12*L);
+   path("M-27-19Q-34-4-27 17Q0 32 27 17Q34-4 27-19Z","#952e20");
+   for(let i=-2;i<=2;i++)line("M"+(i*11)+"-12l5 29l5-30",gold,1.8);
+   oval(0,-19,27,11,"#dfba79",ink,2.6);
+   line("M-25 15Q0 26 25 15",gold,4);
+   if(L>1)for(let j=-2;j<=2;j++)stud(j*11,-5-j*j,2.6);
+   if(L===3)path("M-8 5L0-3L8 5L0 14Z",jade)
+  })
+ }
  function weapon(){
   const kind=u.weapon;
   if(kind==="none")return true;
+  if(kind==="bow")return false;
+  if(kind==="mallet"){
+   band("M0 10V-39",copper,6);oval(0,-40,7,8,gold);return true
+  }
+  if(kind==="herb"){
+   if(act==="dress"){band("M0 5V-30",white,13);line("M-6-20H6M-6-15H6",copper,2)}
+   else for(let j=-1;j<=1;j++)local(0,0,j*22,()=>{
+    band("M0 0V-24","#618745",3);
+    path("M0-17Q-13-35 0-40Q13-31 0-17Z","#7a9f47");
+    if(L>1)oval(0,-38,4,5,"#e99829")
+   });
+   return true
+  }
+  if(kind==="cross"){
+   const {tip,notch,arrow}=crossState(u,act,f),span=54+L*9,end=tip+30;
+   band("M-3 29V-"+end,"#a2512b",13);line("M-7 22V-"+end,gold,2);
+   path("M-10-21H3L8-13L5-4L-12-5Z",gold);stud(-3,-12);
+   band("M4-15Q17-8 9 2",copper,3);
+   line("M"+(-span-10)+"-"+tip+"L-10-"+notch+"L"+(span-10)+"-"+tip,night,2.5);
+   local(-10,-end,0,()=>{
+    g.scale(span/70,1);
+    for(const sign of [-1,1])local(0,0,0,()=>{
+     g.scale(sign,1);
+     path("M0-4Q37-10 51 13Q59 24 71 29L63 34Q37 9 0 8Z",iron);
+     line("M3 0Q33-4 49 16",gold,3);band("M59 25L69 30",white,5);
+     if(L>1)band("M24-1L22 9",gold,4);
+     if(L===3)band("M38 4L35 13",jade,5)
+    })
+   });
+   if(arrow){
+    band("M-10-12V-"+(end+16),glint,3);
+    local(-10,-end-12,0,()=>path("M-6 1L0-18L6 1Z",edge));
+    path("M-10-12L-16-20V-30L-10-23Z",white)
+   }
+   return true
+  }
+  if(pole(kind)){
+   const axe=kind==="halberd",hook=kind==="ge";
+   band("M0 75V-120","#782c20",8);line("M-2 70V-114",gold,2);
+   local(0,-111,0,()=>{
+    g.scale(.72+.14*L,.72+.12*L);
+    if(axe){
+     path("M-7-39Q9-24 32-44Q51-16 39 14Q19-3-6-8Z",edge);
+     path("M-3-33Q10-20 29-36Q42-14 34 4Q16-7-3-9Z",iron);
+     line("M33-37Q44-17 37 8",white,2.6);
+     band("M0 1V-40",gold,7);stud(12,-16,5)
+    }else{
+     path("M0 2L-10-15L0-58L10-15Z","#d2e2df");
+     path("M0-51L8-15L0-3Z","#72858f",null);
+     if(hook){
+      path("M-10-19L17-16L32-31Q40-1 15-3H-10Z",edge);
+      line("M3-14L21-11L29-21",white,2);stud(0,-11,4)
+     }
+    }
+    if(L>1)path("M-3 8L-15 39L-4 33L1 45L7 9Z","#bd321e");
+    if(L===3)band("M-6 15H6",gold,5);
+    band("M-5 4H5",gold,6)
+   });
+   band("M0 65V75",gold,8);return true
+  }
+  if(kind==="modao"){
+   // 首尾长度随等级同步增长。根部只有包箍，双手分别落在 0 与 -46。
+   const len=96+L*10;
+   band("M0 "+(len-72)+"V-77","#612825",10);
+   line("M-2 "+(len-77)+"V-72","#d18c49",2);
+   for(let y=-60;y<=20;y+=10)line("M-4 "+y+"l8-3",night,3);
+   band("M0 "+(len-79)+"v9",gold,10);
+   local(0,-72,0,()=>{
+    g.scale(.79+.1*L,len/120);
+    path("M-10 0L-11-99L0-120L11-99L10 0Z","#e0e9e6",ink,2.6);
+    path("M-6-3L-7-96L0-112L7-96L6-3Z","#81949d",null);
+    line("M0-110V-6","#455361",1.6);
+    if(L===3)line("M-4-19V-84",white,1.6);
+    band("M-7-1H7",gold,6)
+   });return true
+  }
   if(kind==="hoe"){
    if(act==="carry"){
     path("M-15 12V-49L11-52L15 12Z","#be7435");
@@ -230,19 +440,20 @@ function art(g,u,act,f,{path,line,oval,local,grad}){
    });
    band("M0 79V90M0-60V-66",gold,8);return true
   }
-  const long=kind==="modao",guard=long?56:18;
-  band("M0 "+(long?43:21)+"V-"+guard,night,long?10:8);
-  for(let y=long?35:15;y>-guard;y-=9)line("M-4 "+y+"l8-4",copper,2);
-  band(long?"M0 39V45":"M0 16V21",gold,10);
-  local(0,-guard,0,()=>{
-   g.scale((long?1.45:.85)*(.68+.16*L),(long?1.22:.92)*(.7+.13*L));
+  if(kind==="knife")g.scale(.83,.58);
+  if(rush)g.scale(.95,.79);
+  band("M0 21V-18",night,8);
+  for(let y=15;y>-18;y-=9)line("M-4 "+y+"l8-4",copper,2);
+  band("M0 16V21",gold,10);
+  local(0,-18,0,()=>{
+   g.scale(.85*(.68+.16*L),.92*(.7+.13*L));
    path("M-8-3L-8-111L6-89L8-3Z","#e8f8f4",ink,2.4);
    path("M-6-103L2-88L2-4H-6Z","#7591a5",null);
    line("M-4-92V-12","#c4dfe1",1.7);
    if(L===3){path("M-7-2V-23L0-16L7-23V-2Z",gold);stud(0,-9,2.6)}
   });
-  local(0,-guard,0,()=>{
-   path(long?"M-20-8Q0-1 20-8L15 4H-15Z":"M-13-5H13L10 4H-10Z",gold);
+  local(0,-18,0,()=>{
+   path("M-13-5H13L10 4H-10Z",gold);
    line("M-9-2H9",glint,2)
   });
   return true
@@ -252,7 +463,7 @@ function art(g,u,act,f,{path,line,oval,local,grad}){
   line("M-4-6V-1M1-7V-2","#a45136",1.6)
  }
  function horse(){
-  const hide=u.horseColor,shadow="#4b2830";
+  const hide=u.horseColor,shadow=heavy?"#1b1c23":"#4b2830";
   local(0,-96,0,()=>{
    if(act==="death")g.globalAlpha=Math.max(0,1-f/.72);
    local(-78,-10,run?14+9*s:5*s,()=>{
@@ -278,6 +489,7 @@ function art(g,u,act,f,{path,line,oval,local,grad}){
     path("M-10 3L-10-12Q-3-19 9-15L10 4Z",night);line("M-6-10L-5-4M0-12V-4","#785561",2)
    });
    hoof(-62,Math.PI,25,-21,false);hoof(50,0,-36,60,false);
+   if(heavy){
    path("M33-44L64-57L84-29L87 9L66 34L35 27L21-12Z",iron);
    for(let i=0;i<4;i++)line("M37 "+(-36+i*15)+"q24 13 44 5",edge,2);
    band("M34-40Q46-8 80 14",gold,5);mirror(66,4,9);
@@ -290,12 +502,19 @@ function art(g,u,act,f,{path,line,oval,local,grad}){
     path("M31-37Q51-68 81-73L86-39L63-16Z",iron);
     line("M45-44L68-28M56-55L79-39M68-63L83-51",edge,3);band("M33-37Q53-65 80-69",gold,4)
    }
+   }else{
+    band("M43-40Q65-7 78 10L50 30",copper,8);stud(66,0,7);
+    if(L===3)band("M39-31L66-8L82-12",gold,4);
+    if(L>1)for(let j=0;j<L;j++)local(71-9*j,13+5*j,10,()=>{
+     path("M-4 0L-6 13L0 18L6 12L4 0Z",gold);line("M-3 3L3 3",copper,2)
+    })
+   }
    local(91,-59,run?7*s:4*s,()=>{
     path("M-18-7L-19-32L-5-21L6-33L8-15Q28-10 43 24L38 36L22 37L3 21Q-24 25-18-7Z",hide);
     path("M18 30L36 14Q51 24 37 36L27 38Z","#e2ad77");
     oval(36,24,3,2,ink);line("M29 33L38 31",ink,2);
     band("M-12-12L15 27L35 14",copper,5);stud(16,27,5);
-    if(L===3){
+    if(heavy&&L===3){
      path("M-12-18L12-16L32 10L20 18L10 6L-10 8Z",iron);
      line("M-5-10L8-9L24 10",gold,3)
     }
@@ -303,12 +522,12 @@ function art(g,u,act,f,{path,line,oval,local,grad}){
     oval(10,0,6,5,night,ink,1);oval(12,-1,2,2,white,null)
    });
    line("M107-32Q67 1 27-35",night,4);
-   path("M-54-31L28-35L45 18Q29 36 2 29Q-33 43-58 19Z","#973825");
+   path("M-54-31L28-35L45 18Q29 36 2 29Q-33 43-58 19Z",heavy?"#23262c":"#973825");
    line("M-52 16Q-29 34 0 23Q26 30 39 15",gold,4);
    for(const x of [-42,29])mirror(x,11,7);
    band("M-44-34Q-18-23 22-39",night,12);band("M-42-37Q-14-28 21-42",gold,4)
   })
  }
- return {head,cape,robe,shoulder,bracer,leg,shield,backKit,weapon,horse,fingers:gripFor(u,act,f)?fingers:null}
+ return {head,bow,string,kit,cape,robe,shoulder,bracer,leg,shield,backKit,weapon,horse,fingers:gripFor(u,act,f)?fingers:null}
 }
 })();
