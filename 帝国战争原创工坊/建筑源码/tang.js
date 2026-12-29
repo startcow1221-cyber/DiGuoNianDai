@@ -1,7 +1,7 @@
 // 长安 · 含元殿双阁、深灰瓦、厚脊鱼尾与朱柱。
 (()=>{
 const room="roof wall wood rise body window orn",shed="roof wood rise body orn";
-registerRealm("tang",{name:"唐",colors:["#404440","#eed6ac","#ad3723"],draw,ownStages:true,siege,siegeName:"抛车",
+registerRealm("tang",{name:"唐",colors:["#3e3e40","#eed6ac","#ad3723"],draw,ownStages:true,siege,siegeName:"抛车",
  labels:{hq:"大明宫",house:"长安坊宅",grainvault:"含嘉仓",goldvault:"通宝库",vault:"郑白渠水碾",logistics:"关中驿",
   barracks:"折冲府营",rangeCamp:"弓弩教场",stable:"陇右马厩",workshop:"军器监",guild:"西市绢行",academy:"国子监",
   wall:"长安城垣",gate:"明德门",tower:"戍楼",ballista:"伏远弩台",beacon:"安西烽堠",barricade:"连桩拒马",trap:"覆席陷坑"},
@@ -81,16 +81,16 @@ function draw(key,time){
    }
    for(let i=1;i<5;i++){
     const a=i/5,x=r+(w-r)*a*.86;
-    line(-x,-z*(1-a),x,-z*(1-a),"#13253244",.85)
+    line(-x,-z*(1-a),x,-z*(1-a),"#20202244",.85)
    }
    both(()=>{
     const e=[[r,-z],[r+(w-r)*.44,-z*.48],[w,-lift]];
-    path(e,null,dark,7);path(e,null,tint(roof,24),4);path(e,null,"#c2c5b4",1.2)
+    path(e,null,dark,7);path(e,null,tint(roof,24),4);path(e,null,"#c4c3c2",1.2)
    });
    path(edge,null,dark,8*k+3);path(edge,null,grand&&orn?jade:tint(roof,-10),5*k+2);
    for(let i=-n;i<=n;i++){
     const x=i*w/n;
-    dot(x,lip(x)+2,2.6*k+1,dark);dot(x,lip(x)+1.6,1.8*k+.5,grand&&orn?"#76b7a1":"#a0b2b2")
+    dot(x,lip(x)+2,2.6*k+1,dark);dot(x,lip(x)+1.6,1.8*k+.5,grand&&orn?"#76b7a1":"#a8a8aa")
    }
    beam(-r-4,-z,r+4,-z,6,tint(roof,12));
    if(grand&&orn)both(()=>local(r,-z,Math.max(.52,k),tail))
@@ -113,11 +113,29 @@ function draw(key,time){
    beam(-w,0,w,-h*.77,4,stone);beam(-w,-h*.77,w,0,4,stone)
   })
  }
+ // 按建筑、状态与每堆的位置固定散落形态，重画同一帧时不抖动。
+ let pile=0;
  function debris(x,y,v){
+  pile++;
+  let seed=(key.charCodeAt(0)*813+key.length*2731+Math.round(x*19+y*31)+pile*437+(lost?167:0))>>>0;
+  const pick=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  const n=(lost?5:7)+Math.floor(pick()*6),span=21+pick()*21,center=12*pick()-6;
   local(x,y,v,()=>{
-   for(let j=-5;j<=5;j++)local(j*7,Math.sin(j*5)*6,1,()=>{
-    c.rotate(j*4);box(-10,-4,20,8,j%3?roof:wood);line(-9,-2,8,-2,j%3?edgeTone:sun,1.2)
-   })
+   dot(center,4,span+5,"#3b202954",4+pick()*4);
+   for(let j=0;j<n;j++){
+    const dx=center+(pick()+pick()-1)*span,dy=pick()*9-4,stick=j===1||pick()<.17;
+    const len=stick?13+pick()*13:4+pick()*8,h=stick?2.7:2+pick()*3;
+    local(dx,dy,.68+pick()*.57,()=>{
+     c.rotate((pick()-.5)*(stick?.78:2.6));
+     if(stick){
+      path([[-len,-h],[len-5,-h],[len,0],[len-3,h],[-len,h]],j===1?wood:pine);
+      line(1-len,-1,len-4,-1,sun,1.4)
+     }else{
+      path([[-len,-h],[len-3,-h],[len,h-2],[2,h+1],[-len+1,h]],pick()<.3?slate:roof);
+      line(2-len,1-h,len-4,1-h,edgeTone,1.6)
+     }
+    })
+   }
   })
  }
  const edgeTone=tint(roof,43);
@@ -131,7 +149,7 @@ function draw(key,time){
      beam(p,0,p+(j%3-1)*5,-(lost?4:11+(j%3)*10),6)
     }
     if(down)local(-w*.09,-9,.71,()=>{c.rotate(-.07);tiles(0,w,r*.61,false)});
-    for(let j=-1;j<=1;j++)debris(j*w*.48,-2,w/154);
+    debris(-w*.52,-4,w/161);debris(w*.06,1,w/193);debris(w*.46,-7,w/145);
     return
    }
    if(!build){
@@ -273,7 +291,7 @@ function draw(key,time){
   jar(-132,-10,1.27);jar(-99,-8,.86);
   if(!fire)local(41,-4,.96,camel)
  }
- const pine="#98512a",straw="#dda64d",slate="#5b6260";
+ const pine="#98512a",straw="#dda64d",slate="#5e5e61";
  function ring(x,y,r,col,h=r){
   dot(x,y,r+1.6,dark,h+1.6);dot(x,y,r,col,h)
  }
@@ -496,7 +514,7 @@ function draw(key,time){
   }
   c.restore();
   if(wreck){
-   for(let i=-2;i<=2;i++)debris(i*60,-h+4,.85);
+   for(const [x,v] of [[-129,.79],[-67,.92],[-13,.57],[26,1.13],[112,.87]])debris(x,-h+4,v);
    if(down)beam(-88,-100,58,-87,10,pine);
    return
   }
@@ -524,13 +542,16 @@ function draw(key,time){
  }
  function crossEngine(x,y,v){
   local(x,y,v,()=>{
-   beam(-91,0,87,0,17,pine);beam(-79,-8,64,-8,6,slate);
-   path([[-77,-56],[-22,0],[-77,56]],null,shadow,4);
-   curve("M-79-57Q-53-66 8-42Q71-16 73 0Q71 16 8 42Q-53 66-79 57",null,shadow,12);
-   curve("M-79-57Q-53-66 8-42Q71-16 73 0Q71 16 8 42Q-53 66-79 57",null,wood,7);
-   for(const dir of [-1,1])beam(-71,dir*57,-56,dir*56,6,stone);
-   beam(-25,-3,101,-3,4,sun);
-   path([[98,-11],[123,-3],[98,6]],"#a6b5b3");
+   // 机牙在左，弩臂横向承矢。弦向后扣在机牙，两端系在右侧弓梢。
+   beam(-101,1,69,1,17,pine);beam(-87,-7,63,-7,5,slate);
+   beam(-73,7,-85,28,9,pine);
+   ring(-71,0,8,slate);beam(-71,-1,-71,-12,4,slate);
+   const limb="M22-64Q39-65 56-32Q69-8 65 0Q69 8 56 32Q39 65 22 64";
+   curve(limb,null,shadow,12);curve(limb,null,wood,7);
+   for(const dir of [-1,1])beam(21,dir*64,31,dir*62,5,stone);
+   path([[21,-64],[-71,-9],[21,64]],null,shadow,3.5);
+   beam(-70,-9,101,-9,4,sun);
+   path([[98,-17],[123,-9],[98,0]],"#a6b5b3");
    if(orn)ring(63,0,8,gold)
   })
  }
@@ -543,7 +564,7 @@ function draw(key,time){
    beam(0,-height-33,0,-height-70,21,pine);
    beam(-18,-height-45,18,-height-45,7,slate);
    beam(-28,-height-64,28,-height-64,9,wood);
-   if(!build)crossEngine(0,-height-72,1.2);
+   if(!build)crossEngine(0,-height-72,1.16);
    fracture(-64,-height,.86)
   }else{
    both(()=>{
@@ -582,9 +603,12 @@ function draw(key,time){
  }
  function barrier(){
   if(wreck){
-   for(let j=-2;j<=2;j++)local(j*60,-7,1,()=>{
-    beam(-21,0,23,down?-32:-7,10,pine);beam(-18,down?-29:-7,21,0,8,wood)
-   });
+   for(const [x,r,a] of [[-125,.94,-.14],[-58,.7,.24],[-13,1.08,-.19],[47,.88,.08],[123,1.2,.24]]){
+    local(x,-9,r,()=>{
+     c.rotate(a);beam(-29,0,24,down?-33:-7,10,pine);
+     if(x!==-58)beam(-16,down?-28:-9,26,0,8,wood)
+    })
+   }
    return
   }
   for(let j=-2;j<=2;j++){
@@ -608,11 +632,12 @@ function draw(key,time){
   path([[-143,-50],[-95,-95],[95,-95],[143,-50],[102,0],[-97,0]],wall);
   path([[-130,-50],[-90,-83],[90,-83],[130,-50],[94,-11],[-92,-11]],shadow);
   if(wreck){
-   for(let j=-2;j<=2;j++){
-    ring(j*41,-42,26,tint(wall,-72),15);
-    if(down)stake(j*41,-37,.36,.36);
-    beam(j*41-18,-34+j%2*7,j*41+12,-52,7,pine)
+   for(const [x,y,r,a] of [[-79,-43,30,.42],[-32,-50,19,-.54],[3,-39,25,.25],[56,-55,34,-.19],[89,-36,18,.69]]){
+    ring(x,y,r,tint(wall,-72),r*.59);
+    if(down)stake(x,y+7,a,r/82);
+    beam(x-r*.78,y+a*18,x+r*.7,y-a*18,6,pine)
    }
+   debris(-38,-36,.72);debris(52,-49,.91)
    return
   }
   for(let j=-3;j<=3;j++)stake(j*28,-37,.05*j,.5);
@@ -656,7 +681,7 @@ function draw(key,time){
   for(const p of sources[key])blaze(...p)
  }
 }
-// 人力抛车：右端长梢悬石窠，左端短梢分系曳索，缩短车身以容纳在工坊紧裁画幅。
+// 人力抛车：左后长梢悬石窠，右前短梢分系曳索，缩短车身以容纳在工坊紧裁画幅。
 function siege(){
  const timber="#95522d",dark="#35232a",light="#ffdfa2";
  const beam=(x,y,X,Y,w,col=timber)=>{
@@ -667,18 +692,18 @@ function siege(){
   for(let j=0;j<8;j++)line(x,y,x+25*Math.sin(j*.7854),y+25*Math.cos(j*.7854),gold,4);
   dot(x,y,11,o.wood);dot(x,y,6,gold)
  }
- beam(-126,-48,107,-48,15);beam(-96,-47,-27,-137,13);beam(58,-48,-27,-137,12);
- beam(-102,-91,134,-214,14);
- for(let i=0;i<5;i++)beam(-102+4*i,-91-i*2,-145+i*9,-24,3,"#c2894b");
- for(const x of [-93,-82,78,88,118,126])beam(x-3,-95-(x+102)*.52,x+3,-85-(x+102)*.52,4,o.wood);
- beam(-101,-34,-27,-141,14);beam(69,-34,-27,-141,14);
- beam(-27,-41,-27,-145,11);beam(-121,-33,109,-33,19);
- beam(-75,-74,42,-74,8,o.wood);
- dot(-27,-134,14,dark);dot(-27,-134,11,gold);dot(-27,-134,6,o.wood);
- wheel(-76,-34);wheel(66,-34);
- line(127,-209,91,-130,dark,4);line(136,-213,144,-131,dark,4);
- dot(118,-134,20,dark);dot(118,-134,17,"#6d6c62");dot(113,-141,7,"#a39c86",4);
- path([[89,-134],[111,-127],[147,-135],[137,-114],[111,-111],[96,-116]],o.wood);
- line(99,-121,135,-120,gold,3)
+ beam(-107,-48,126,-48,15);beam(96,-47,27,-137,13);beam(-58,-48,27,-137,12);
+ beam(-134,-214,102,-91,14);
+ for(let i=0;i<5;i++)beam(102-4*i,-91-i*2,145-i*9,-24,3,"#c2894b");
+ for(const x of [-126,-118,-88,-78,82,93])beam(x+3,-95-(102-x)*.52,x-3,-85-(102-x)*.52,4,o.wood);
+ beam(101,-34,27,-141,14);beam(-69,-34,27,-141,14);
+ beam(27,-41,27,-145,11);beam(-109,-33,121,-33,19);
+ beam(-42,-74,75,-74,8,o.wood);
+ dot(27,-134,14,dark);dot(27,-134,11,gold);dot(27,-134,6,o.wood);
+ wheel(-66,-34);wheel(76,-34);
+ line(-127,-209,-91,-130,dark,4);line(-136,-213,-144,-131,dark,4);
+ dot(-118,-134,20,dark);dot(-118,-134,17,"#6d6c68");dot(-123,-141,7,"#a39c86",4);
+ path([[-89,-134],[-111,-127],[-147,-135],[-137,-114],[-111,-111],[-96,-116]],"#854127");
+ line(-99,-121,-135,-120,gold,3)
 }
 })();

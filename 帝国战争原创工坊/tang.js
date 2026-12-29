@@ -152,44 +152,56 @@ function art(g,u,act,f,{path,line,oval,local,grad}){
    if(L>1){path("M-37-14Q-54-8-52-25L-42-32L-32-22Z",night);stud(-40,-20)}
    return
   }
-  // 盔沿向外反折，再沿鬓侧向后上方收圆；不从盔顶出翅或长缨。
-  const k=h==="ear"?.68:h==="lotus"?.85:1;
-  path("M-40-17L-46 22L-32 33L-14 20L-19-17Z",iron);
+  // 近侧护耳翻缘。铁叶接满护耳上口，远侧被盔体挡住。
+  const k=h==="ear"?0:h==="lotus"?1:2;
+  path("M-41-17L-46 22L-32 33L-14 20L-18-17Z",iron);
   line("M-40-3L-41 19L-31 26L-19 19M-33-3L-34 16",gold,2.3);
-  local(34,-11,0,()=>{g.scale(-.57,.84);fold()});
   path("M-42-11Q-41-43-17-48L-6-53L8-50Q30-46 39-15Z",grad(heavy?"#45464a":"#5c7781",iron));
   path("M-36-19Q-33-43-9-48Q-21-36-16-19ZM-10-24Q-15-43-6-50Q4-44 7-26Z",iron,night);
   line("M-30-26Q-25-39-15-42M-10-26Q-12-39-6-45M0-44Q13-37 16-26",edge,2.4);
-  band("M-14-49H4",gold,4);stud(-5,-55,4+2*k);
-  path("M-42-20Q-14-24 3-21L17-32L29-22L40-20L43-11Q26-15 17-7Q7-16-37-8Z",gold,ink,2.3);
-  line("M-33-16L2-18L16-28L32-17",glint,2);
-  path("M10-18L17-28L24-18L17-11Z",jade);
-  local(-25,-9,0,fold);
-  function fold(){
-   g.scale(k,k);
-   path("M3-7Q-14-8-22-23Q-28-32-31-22Q-36-5-22 2Q-13 7-1 5Z",h==="ear"?edge:gold,ink,2.6);
-   path("M-2-4Q-19-6-27-21Q-29 0-9 1H-3Z",iron,night,1.4);
-   if(h==="fold")line("M-24-12Q-22-5-14-4",edge,2);
-   stud(-4,-2,h==="fold"?6:4)
-  }
+  band("M-14-49H4",gold,4);stud(-5,-53-k*1.6,3.4+1.5*k);
+  path("M-42-20Q-14-24 3-21L17-29L29-22L38-19Q42-17 39-12Q26-15 17-7Q7-16-37-8Z",gold,ink,2.3);
+  line("M-33-16L2-18L16-26L32-17",glint,2);
+  if(k>0)path("M10-18L17-26L24-18L17-11Z",jade);
+  if(k===2)for(const x of [-8,1,31])stud(x,-18,2.3);
+  local(-15,-4,0,()=>{
+   g.scale(.87+k*.119,.68+k*.18);
+   const rim=heavy?"#524540":"#98502e";
+   path("M-29 1Q-39-8-40-20Q-41-28-32-26L-7-20Q1-18 0-9L-1 1Q-12 6-29 1Z",rim,ink,2.4);
+   path("M-27-2Q-34-9-35-22L-7-16Q-4-16-4-10L-5-2Q-15 1-27-2Z",iron,night,1.6);
+   line("M-32-16L-6-11M-30-10L-7-6",edge,2.1);
+   if(k>0)line("M-26-19L-23-3",night,2);
+   stud(-9,-3,2+k*.5);if(k===2)stud(-25,-5,2.5)
+  })
  }
+ // 工坊的外衣层用作腰下后襟，步战垂到膝弯，骑战铺在鞍侧。
  function cape(){
-  local(-19,-43,run?9+4*s:3*s,()=>{
-   if(act==="death")g.scale(.82,.95);else if(u.horse)g.scale(1.36,1.08);else g.scale(.74+L*.1,.89+L*.06);
-   path("M9 4Q-17-8-37 19Q-52 41-85 40L-74 48L-94 58Q-55 73-36 60L-43 72Q-10 61 9 37Z",cloth,ink,2.7);
-   path("M-84 57Q-41 65-13 28L-38 56Q-58 66-84 57ZM-70 43Q-48 45-22 16Q-43 47-70 43Z","#48152f56",null);
-   line("M-80 56Q-61 64-39 55M-36 64Q-18 59-5 46",glint,2.4)
+  local(-10,-6,(run?4:1)*s,()=>{
+   if(u.horse){
+    path("M-6-4Q-38 0-56 18L-66 52Q-28 75 16 49L23 4Z",cloth);
+    path("M-14 6L-54 47L-26 31L-44 57L2 46Z","#56183150",null);
+    line("M-60 49Q-31 64-1 52M-44 45L-25 26",glint,2.5)
+   }else{
+    path("M-11 0L-52 37Q-35 48-7 47L7 6Z",cloth);
+    path("M-26 21L-38 38L-14 40L0 18Z","#48152f52",null);
+    line("M-45 36Q-31 42-15 43",glint,2.4)
+   }
   })
  }
  function robe(){
-  path("M-15-61H14L26-47L24-8L38 24L9 32L1 15L-10 33L-44 21L-25-10L-28-47Z",cloth);
-  line("M-36 17L-13 25L0 7M13 25L31 20",glint,2.7);
+  if(u.cape){
+   path("M-15-61H14L26-47L24-8L43 29L10 42L1 20L-12 43L-51 29L-25-10L-28-47Z",cloth);
+   line("M-44 25L-14 36L0 10M13 35L36 26",glint,2.7)
+  }else{
+   path("M-15-61H14L26-47L24-8L38 24L9 32L1 15L-10 33L-44 21L-25-10L-28-47Z",cloth);
+   line("M-36 17L-13 25L0 7M13 25L31 20",glint,2.7)
+  }
   path("M-25-53Q1-34 22-53L25-44Q5-23-28-45Z",white);
   if(armored){
    path("M-26-45Q2-52 30-44L29-6Q0 1-24-7Z",iron);
    line("M-18-15L0-11L22-15M7-40L6-13",edge,2);
    if(L>1)for(const [x,flip] of [[-7,1],[12,-1]])local(x,-4,0,()=>{
-    g.scale(flip,L===3?1:.76);
+    g.scale(flip,L===3?.89:.72);
     path("M-13-4L6 0L1 28L-25 20Z",iron);
     line("M-16 6L3 12M-19 13L1 19",edge,1.6);line("M-21 18L-2 24",gold,3)
    });
@@ -214,16 +226,33 @@ function art(g,u,act,f,{path,line,oval,local,grad}){
    }
    return
   }
-  path("M-19 10Q-17-17-1-13Q11-12 11 7L-1 14Z",iron);line("M-16 7L-3 10L8 6",gold,2.8);
-  if(L>=2){path("M-16-4L-24 14L-10 21L8 15L8 7L-6 10Z",iron);line("M-20 12L-9 17L4 13",gold,2.5)}
-  if(L===3){
-   path("M-21 0L-25-15L-15-11Q-6-20 2-12L10-15L8 0L0 10L-13 9Z",gold);
-   path("M-20-8L-9-3L-14 0ZM-4-3L5-8L1 0Z",night);
-   oval(-7,2,5,3,copper);line("M-12 4L-14 8M-2 4L-1 7",white,2.6)
+  if(L<3){
+   path("M-19 10Q-17-17-1-13Q11-12 11 7L-1 14Z",iron);
+   line("M-16 7L-3 10L8 6",gold,2.8);
+   if(L===2){path("M-16-4L-24 14L-10 21L8 15L8 7L-6 10Z",iron);line("M-20 12L-9 17L4 13",gold,2.5)}
+   return
   }
+  // 虎口含臂。圆耳退到额后，袖管从上下颌之间露出。
+  const bronze=heavy?"#444449":"#bf7024";
+  path("M-21 0Q-26 12-15 20Q-7 24 12 15L13-2Z",iron);
+  line("M-18 13Q-11 20 9 12",gold,2.4);
+  for(const x of [-17,8]){
+   oval(x,-11,6.7,7.3,gold,ink,2);
+   oval(x,-11.8,3.6,3.8,bronze,null)
+  }
+  path("M-22 3Q-23-16-6-17Q12-18 14 2Q14 15-3 16Q-20 16-22 3Z",gold,ink,2);
+  oval(-3,8,13,8,night,ink,1.4);
+  path("M-12 21L-12 12Q-5 5 7 10L10 21Z",cloth,ink,1.6);
+  line("M-10 17Q-4 14 8 16",glint,2);
+  path("M-18-7Q-12-7-7-2Q-14 2-18-7ZM1-2Q7-8 11-6Q8 2 1-2Z",night,null);
+  line("M-9-12L-1-12M-5-11L-5-6M-10-8L0-8",bronze,2);
+  oval(-9,4,7,4.7,glint,bronze,1.3);oval(2,4,7,4.7,glint,bronze,1.3);
+  path("M-10 0Q-5-3 3 0Q3 4-4 5Q-9 4-10 0Z",night,ink,1);
+  path("M-15 6L-11 13L-10 7ZM4 7L6 13L9 5Z",white,ink,1)
  }
  function bracer(){
-  path("M-11-4L11-3L9 18L-9 20Z",armored?iron:cloth);
+  path(armored?"M-13-5L13-3L10 18L-10 20Z":"M-11-4L11-3L9 18L-9 20Z",cloth);
+  if(armored)path("M-12 6L11 4L10 18L-10 20Z",iron);
   line("M-8 15L8 14",armored?gold:white,3.5);
   if(L===3)line("M-6 1L1 9L7 0",armored?edge:copper,2)
  }
@@ -252,6 +281,8 @@ function art(g,u,act,f,{path,line,oval,local,grad}){
  }
  function backKit(){
   if(["cross","bow"].includes(u.weapon))local(-37,-19,u.horse?-39:-30,()=>{
+   // 箭箙系在腰间，转体拉弦时仍由皮带相连。
+   band("M0-8L21 28",copper,6);
    const w=9+L*2;
    for(let i=0;i<L+2;i++)local(-w+4+i*5,0,i*3-5,()=>{
     band("M0-27V-78",glint,2.5);
@@ -266,7 +297,8 @@ function art(g,u,act,f,{path,line,oval,local,grad}){
    if(L>1)line("M-4-56H4M-4-49H4",gold,3)
   });
   if(u.role==="scout")local(-47,-40,-43,()=>{
-   band("M0 12V-80",copper,6);stud(0,-80,5);
+   band("M0 53V-80",copper,6);stud(0,-80,5);
+   if(L>1)band("M-13-32H1M-13-5H1",gold,3);
    g.scale(1+.12*(L-1),1);
    path("M-3-77Q-24-73-43-81L-34-61L-53-46Q-16-39-3-50Z",cloth);
    if(L===3)path("M-3-42L-37-30L-3-16Z",cloth);
@@ -398,19 +430,21 @@ function art(g,u,act,f,{path,line,oval,local,grad}){
    band("M0 65V75",gold,8);return true
   }
   if(kind==="modao"){
-   // 首尾长度随等级同步增长。根部只有包箍，双手分别落在 0 与 -46。
-   const len=96+L*10;
-   band("M0 "+(len-72)+"V-77","#612825",10);
-   line("M-2 "+(len-77)+"V-72","#d18c49",2);
-   for(let y=-60;y<=20;y+=10)line("M-4 "+y+"l8-3",night,3);
-   band("M0 "+(len-79)+"v9",gold,10);
-   local(0,-72,0,()=>{
-    g.scale(.79+.1*L,len/120);
-    path("M-10 0L-11-99L0-120L11-99L10 0Z","#e0e9e6",ink,2.6);
-    path("M-6-3L-7-96L0-112L7-96L6-3Z","#81949d",null);
-    line("M0-110V-6","#455361",1.6);
-    if(L===3)line("M-4-19V-84",white,1.6);
-    band("M-7-1H7",gold,6)
+   // 主手为原点，副手在前方 46。木柄贯入铁銎，銎下缚红缨。
+   const haft=136+L*6,blade=89+L*6,neck=94+L*3;
+   band("M0 "+(haft-neck)+"V-"+neck,"#693029",8);
+   line("M-2 "+(haft-neck-2)+"V-"+(neck-3),"#c47c41",1.8);
+   for(let y=-62;y<=17;y+=9)line("M-3 "+y+"l6-2",night,2.4);
+   band("M0 "+(haft-neck-6)+"v7",iron,8);
+   local(0,-neck,0,()=>{
+    g.scale(.83+.08*L,blade/104);
+    path("M-6 0L-6-87L0-104L6-87L6 0Z","#edf1e9",ink,2.2);
+    path("M0-100L4-86V0H0Z","#6f858e",null);
+    line("M0-98V-1","#47555e",1.2);
+    path("M-6 0H6L5 14H-5Z","#55616b",ink,1.8);
+    line("M-3 2V12",edge,1.9);
+    path("M-4 14Q-3 25-13 37L-5 32L-6 42Q5 30 4 14Z","#ac2118",ink,1.5);
+    line("M-4 16H4M0 20Q0 27-5 33","#f14824",3)
    });return true
   }
   if(kind==="hoe"){
