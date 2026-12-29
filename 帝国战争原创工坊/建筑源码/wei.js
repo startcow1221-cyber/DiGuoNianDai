@@ -616,7 +616,7 @@
    beacon:watch,barricade:obstacles,trap:obstacles};
   draw[key]()
  }
- // 四轮抛石车。远轴偏右上，长臂指向行进方向，保留悬索和石兜。
+ // 四轮抛石车。远轴偏右上，长臂朝后，保留悬索和石兜。
  function siege(){
   const oak='#9e5730',light='#e3a45c',dark='#442524';
   function spar(x,y,X,Y,w,col=oak){
@@ -629,7 +629,7 @@
     dot(0,0,11,ink);dot(0,0,8,gold);dot(0,0,4,oak)
    })
   }
-  c.scale(1.105,1.02);
+  c.scale(-1.105,1.02); // 朝右发射：石兜在左后
   for(const x of [-53,99])wheel(x,-55,29);
   spar(-100,-61,133,-61,15);
   for(const x of [-113,95])spar(x,-43,x+36,-62,14);

@@ -1,6 +1,6 @@
-troop("yulin","羽林骑","精锐冲锋 · 破射手",[330,54,50,142,20,2,262,106,1.2],{horse:true,charge:1.7,dash:["charge",.83],hunter:true,relic:"spear"});
-troop("dahuang","大黄弩手","远射 · 破重甲",[116,60,304,54,6,2,234,92,1.85],{antiArmor:1.45,breaksShield:true,flat:true,post:true,relic:"arrows"});
-troop("tuntian","屯田卒","驻守时每秒产 0.25 粮",[172,21,50,80,9,1,84,32,1],{farm:.25,act:["till",1.4],rush:true,post:true,relic:"spear"});
+troop("yulin","羽林骑","精锐冲锋 · 破射手",[344,57,50,142,21,2,258,102,1.2],{horse:true,charge:1.7,dash:["charge",.83],hunter:true,relic:"spear"});
+troop("dahuang","大黄弩手","远射 · 破重甲",[118,66,304,54,6,2,232,90,1.8],{antiArmor:1.45,breaksShield:true,flat:true,post:true,relic:"arrows"});
+troop("tuntian","屯田卒","驻守时每秒产 0.25 粮",[182,24,50,80,10,1,84,32,1],{farm:.25,act:["till",1.4],rush:true,post:true,relic:"spear"});
 
 nation("hanchao",{
  name:"汉朝",crest:"汉",era:"王朝",leader:"yulin",

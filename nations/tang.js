@@ -1,5 +1,5 @@
-troop("xuanjia","玄甲骑","具装重骑 · 冲锋最重",[350,46,50,126,24,3,306,126,1.3],{horse:true,charge:1.8,dash:["charge",.66],relic:"spear"});
-troop("modao","陌刀手","横扫一片 · 克骑兵",[186,33,60,60,12,2,216,92,1.6],{vsHorse:1.6,sweep:[50,.5],stopsCharge:true,rush:true,post:true,relic:"blade"});
+troop("xuanjia","玄甲骑","具装重骑 · 冲锋最重",[344,44,50,126,23,3,306,126,1.3],{horse:true,charge:1.8,dash:["charge",.66],relic:"spear"});
+troop("modao","陌刀手","横扫一片 · 克骑兵",[184,31,60,60,12,2,216,92,1.6],{vsHorse:1.6,sweep:[50,.5],stopsCharge:true,rush:true,post:true,relic:"blade"});
 troop("tiaodang","跳荡","每 8 秒一次先登重击",[146,29,40,100,6,1,130,52,.9],{strike:{every:8,x:2,clip:["rush",.82],text:"先登"},relic:"blade"});
 
 nation("tang",{

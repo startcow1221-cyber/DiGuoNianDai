@@ -1570,8 +1570,9 @@ function fireProjectile(from, to, dmg, attackerSide, opts) {
   // 火器：铳和炮有硝烟，弹道平直；震天雷抛出去炸开。
   const type=UT[from.k]||spec(from.k,attackerSide)||{},cannon=stone&&nationOf(attackerSide).cannon,gun=type.gun||cannon,bomb=type.bomb,bolt=stone&&nationOf(attackerSide).bolts;
   if(gun||!stone)cue(gun?"gun":"bow",from);
-  const lift=gun&&!stone&&BT[from.k]?70:0; // 炮台的炮口高出地面，只影响画面
-  if(gun&&game.effects.length<200)game.effects.push({kind:"smoke",x:lift?ox+44:ox+(to.x-ox)/(span||1)*20,y:lift?oy-lift:oy+(to.y-oy)/(span||1)*14,vx:(to.x-ox)/(span||1),vy:(to.y-oy)/(span||1),max:cannon||BT[from.k]?2:1,t:0,dur:.6});
+  const muzzle=gun&&!stone&&BT[from.k]&&(type.muzzle||[44,70]),lift=muzzle?muzzle[1]:0; // 炮台的炮口高出地面，只影响画面
+  if(from.k==="ballista")from.aim=to.x<from.x?-1:1;
+  if(gun&&game.effects.length<200)game.effects.push({kind:"smoke",x:muzzle?ox+muzzle[0]*from.aim:ox+(to.x-ox)/(span||1)*20,y:muzzle?oy-lift:oy+(to.y-oy)/(span||1)*14,vx:(to.x-ox)/(span||1),vy:(to.y-oy)/(span||1),max:cannon||BT[from.k]?2:1,t:0,dur:.6});
   if(cannon)opts.speed=520;
   if(bolt)opts.speed=430;
   game.projectiles.push({ox,oy,stone,gun,bomb,bolt,lift,fire:type.burns||type.incendiary,pierce:type.pierce||type.piercing,
@@ -3426,6 +3427,8 @@ function drawDeposit(b,r){
   if(!dry)ctx.fillRect(-w/2+4,8,(w-8)*b.stock/d.stock,2);
   ctx.restore();
 }
+// 弩台、炮台朝最近一次射击的方向。没开过火就朝战场中间。
+function aimSide(b){return b.aim||(b.x>WORLD_W/2?-1:1)}
 function drawBuilding(b) {
   const r = buildingRect(b), im = structureArt(b);
   ctx.save();
@@ -3459,7 +3462,8 @@ function drawBuilding(b) {
   if(!b.built)drawSite(b,r,im);
   else if (im && im.width) {
     if(b.node&&b.stock===0)ctx.globalAlpha=.42;
-    ctx.drawImage(im, r.x, r.y, r.w, r.h);
+    if(b.k==="ballista"&&aimSide(b)<0){ctx.save();ctx.translate(r.x*2+r.w,0);ctx.scale(-1,1);ctx.drawImage(im, r.x, r.y, r.w, r.h);ctx.restore()}
+    else ctx.drawImage(im, r.x, r.y, r.w, r.h);
     ctx.globalAlpha = 1;
   } else { ctx.fillStyle = "#c8b28a"; ctx.fillRect(r.x, r.y, r.w, r.h); }
   courtyard(b,r);drawGateLights(b,r);
@@ -3546,7 +3550,7 @@ function drawUnit(u) {
   }
   if(u.k==="siege"){
     const im = structureArt({side:u.side,k:"catapult",nation:u.nation});
-    if (im && im.width) { const h = 44*s, w = h*im.width/im.height; ctx.drawImage(im, x-w/2, y-h, w, h); }
+    if (im && im.width) { const h = 44*s, w = h*im.width/im.height; ctx.save();ctx.translate(x,y);ctx.scale(u.face||1,1);ctx.drawImage(im, -w/2, -h, w, h);ctx.restore(); }
   } else {
     const recoil=Math.max(0,(u.hitUntil||0)-game.time-.18)/.14;
     drawSoldier(u,x-(u.face||1)*recoil*4*s,y,s);

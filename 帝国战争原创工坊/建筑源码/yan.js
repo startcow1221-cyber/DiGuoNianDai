@@ -632,6 +632,7 @@
   }
  }
  function siege(){
+  c.scale(-1,1); // 朝右发射：皮兜在左后，拽索在右前
   const oak='#aa6036',iron='#34313a',rope='#e1ae66';
   function beam(x,y,X,Y,w=12,color=oak){
    line(x,y,X,Y,ink,w+4);line(x,y,X,Y,color,w);line(x,y-3,X,Y-3,tint(color,50),2)
