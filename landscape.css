@@ -287,10 +287,11 @@ body:has(#objective:not([hidden])) #saved:not([hidden]){top:98px}
 #start h1{left:6%;top:14%;color:#251e17;font:900 min(8.55vw,17vh)/1.14 var(--brush);letter-spacing:.025em;transform:skew(-6deg) rotate(-4deg);text-shadow:1px 2px #fff2c38f;-webkit-text-stroke:.025em}
 #start h1:after{content:"征\A战";white-space:pre;display:inline-block;vertical-align:middle;font:700 .19em/1.05 var(--brush);text-shadow:none;letter-spacing:0;background:#a23220;color:#ffdfad;border:1px solid;outline:2px solid #a23220;margin-left:.3em;padding:.15em;-webkit-text-stroke:0}
 #start .sub{display:block;top:38%;left:5%;width:39%;color:#32251c;font:700 clamp(12px,3.6vh,21px) var(--brush);text-align:center;text-shadow:0 1px 3px #ffebbf;letter-spacing:.17em}
-#start .cards{right:max(4%,env(safe-area-inset-right));top:0;width:48%;height:94%;justify-content:center;gap:2vw;filter:drop-shadow(0 8px 8px #12131470)}
+#start .cards{right:max(4%,env(safe-area-inset-right));top:0;width:48%;height:94%;justify-content:center;gap:1.1vw;filter:drop-shadow(0 8px 8px #12131470)}
 #start .card{--cloth:#284049;--dark:#0d171e;position:relative;width:47%;height:92%;padding:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1.3vh;border:0;border-radius:0;clip-path:polygon(0 0,100% 0,100% 89%,50% 100%,0 89%);background:linear-gradient(90deg,#0005,transparent 18%,#fff1 31%,transparent 43%,#0002 65%,transparent 80%,#0004),repeating-linear-gradient(0deg,#fff1 0,transparent 1px,transparent 4px),linear-gradient(var(--dark),var(--cloth) 31%,var(--dark) 80%);box-shadow:inset 0 0 0 2px #bc9557;transition:height .2s,filter .2s;filter:saturate(.72) brightness(.86);color:#fce5ac}
 #start .chu{--cloth:#a33b26;--dark:#421416}
 #start .qi{--cloth:#1f7470;--dark:#0b3036}
+#start .zhao{--cloth:#743a6b;--dark:#2b1630}
 #start .card:before{content:"";position:absolute;inset:0 5% 10%;border-inline:3px double #dfb56e88;pointer-events:none;background:radial-gradient(circle at 50% 50%,#ffd58a2b 0 33%,#cf9d584d 33.5% 34%,transparent 34.4% 36%,#cf9d5844 36.5% 37%,transparent 37.5%)}
 #start .card.selected{height:100%;filter:none;box-shadow:inset 0 0 0 3px #f6d799}
 #start .card.selected:after{content:"◆";top:auto;bottom:4%;right:50%;transform:translateX(50%);font-size:clamp(11px,3.5vh,20px);padding:0;color:#ffdf86;background:none;text-shadow:0 0 9px #ffac42}

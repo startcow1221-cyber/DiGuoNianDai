@@ -1,6 +1,6 @@
 # GitHub 使用说明（写给第一次用的人）
 
-不用全部看完。**只想拿到齐国的东西，看第一节就够了。**
+不用全部看完。**只想下载游戏，看第一节就够了。**
 
 ## 先认识四个词
 
@@ -12,19 +12,19 @@
 | 合并 Merge | 把一个分支的改动并进另一个分支 |
 
 现在有三个分支：
-- **`main`**：你的正式版，没有动过。
-- **`qi-nation`**：在正式版的基础上，加了做好的齐国，游戏里已经能玩。
-- **`zhao-nation`**：赵国的人物和建筑，还没有放进游戏。
+- **`main`**：正式版。
+- **`qi-nation`**：加了齐国，游戏里已经能玩。
+- **`zhao-nation`**：最新，秦、楚、齐、赵四国都能玩。
 
 ## 一、最简单：直接下载
 
 1. 点这个链接，会自动下载压缩包：
-   <https://github.com/startcow1221-cyber/DiGuoNianDai/archive/refs/heads/qi-nation.zip>
+   <https://github.com/startcow1221-cyber/DiGuoNianDai/archive/refs/heads/zhao-nation.zip>
 2. 解压。
 3. 打开里面的 `帝国战争原创工坊` 文件夹，双击：
    - `帝国战争原创人物工坊.html`：看人物、动作，换军服颜色
    - `建筑工作台.html`：看建筑和七种状态
-4. 想玩齐国，双击最外层的 `index.html`。规则和数值见 `帝国战争原创工坊/齐国接入/接入说明.md`。
+4. 想玩游戏，双击最外层的 `index.html`。规则和数值见 `帝国战争原创工坊` 里 `齐国接入` 和 `赵国接入` 两个文件夹的 `接入说明.md`。
 
 > **重要**：如果你电脑上的游戏比 GitHub 上的新，不要用下载的文件整个覆盖。先备份，只把 `帝国战争原创工坊` 这个文件夹拿过去。如果你自己也改过工坊，让 AI 帮你合并，不要直接替换。
 
@@ -36,12 +36,14 @@
 
 ## 三、满意了，合并到正式版
 
-合并后正式版游戏里就有齐国。先在 `qi-nation` 里试玩满意，再做这一步。
+正式版加了保护：每次合并都要另一个人先点同意。齐国的合并申请已经提好，仓库主人这样做：
 
-1. 登录你的 GitHub 账号，打开 <https://github.com/startcow1221-cyber/DiGuoNianDai/compare/main...qi-nation>
-2. 点绿色按钮 **Create pull request**，标题写“加入齐国”，再点一次 **Create pull request**。
-3. 看到 **Merge pull request** 就点它，再点 **Confirm merge**。
-4. 出现紫色的 **Merged** 就成功了。
+1. 登录你的 GitHub 账号，打开 <https://github.com/startcow1221-cyber/DiGuoNianDai/pull/1>
+2. 点上方的 **Files changed**，再点右上角绿色的 **Review changes**（有的页面写 **Submit review**）。
+3. 选 **Approve**，点 **Submit review**。
+4. 回到第一页，点 **Merge pull request**，再点 **Confirm merge**。出现紫色的 **Merged** 就成功了。
+
+以后加别的国家，先提一个新的合并申请，再按同样的步骤做。
 
 如果提示 **This branch has conflicts**，说明两边改了同一个地方。先别点，把页面截图发给协作者或 AI 处理。
 
@@ -89,7 +91,7 @@
 网页和电脑是分开的，要下载，或者在 GitHub Desktop 里点 Pull origin。
 
 **双击 html 看不到齐国？**
-多半打开的是旧文件夹。确认文件来自 `qi-nation` 分支。人物工坊要在兵种册里点“齐军”，建筑工作台里每个类别都有齐国那一座。
+多半打开的是旧文件夹。确认文件来自 `qi-nation` 或 `zhao-nation` 分支。人物工坊要在兵种册里点“齐军”，建筑工作台里每个类别都有齐国那一座。
 
-**游戏里为什么没有齐国？**
-打开的可能是 `main` 主版本，那里还没有合并齐国。下载 `qi-nation` 分支，双击最外层的 `index.html` 就能选齐国。
+**游戏里为什么没有齐国、赵国？**
+打开的可能是旧版本。按第一节下载 `zhao-nation` 分支，双击最外层的 `index.html`，四国都能选。
