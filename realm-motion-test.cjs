@@ -1,0 +1,94 @@
+'use strict';
+// 先生成 mobile 包。只在回环地址提供测试页面，采样代码不写入游戏。
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),http=require('node:http');
+const {chromium}=require('playwright');
+const {WebSocketServer}=require(require.resolve('ws',{paths:[__dirname+'/realtime']}));
+const realm=require('./realtime/realm.cjs');
+const root=__dirname+'/mobile';
+const server=http.createServer((req,res)=>{
+ const file=req.url==='/'?'index.html':req.url.slice(1);
+ if(!/^(index\.html|static\/[a-z0-9.-]+)$/.test(file)||!fs.existsSync(root+'/'+file)){
+  res.writeHead(404);res.end();return;
+ }
+ let data=fs.readFileSync(root+'/'+file);
+ if(file.endsWith('.js')){
+  data=Buffer.from(data.toString().replace('paintTime=performance.now();',`paintTime=performance.now();
+  if(networkBattle?.ready){
+   const u=game.units.find(u=>u.side==='player'&&u.k==='infantry');
+   const b=game.buildings.find(b=>b.side==='player'&&b.k==='house'&&!b.built);
+   (window.trace??=[]).push([paintTime,u?unitBlendXY(u,paintTime):null,b?(typeof siteProgress==='function'?siteProgress(b):b.progress):null,game.time]);
+  }`));
+ }
+ res.setHeader('Content-Type',({html:'text/html',js:'text/javascript',css:'text/css'})[file.split('.').pop()]||'application/octet-stream');
+ res.end(data);
+});
+const sockets=new WebSocketServer({server,path:'/duo/live'});
+let bytes=0,frames=0;
+sockets.on('connection',ws=>{
+ const send=ws.send.bind(ws);
+ let n=0,until=0;
+ ws.send=body=>{
+  if(body.includes('"frame"')){bytes+=Buffer.byteLength(body);frames++}
+  // 为每个窗口模拟 35–100 ms 下行抖动，保持原始消息顺序。
+  const delay=[35,35,45,100,35,55,35,80][n++%8];
+  until=Math.max(until,Date.now()+delay);
+  setTimeout(()=>{if(ws.readyState===1)send(body)},until-Date.now());
+ };
+ realm.attach(ws);
+});
+function metrics(trace,column){
+ const end=trace.at(-1)[0]-600;
+ const samples=trace.filter(row=>row[column]!=null&&row[0]>end-3000&&row[0]<end);
+ assert(samples.length>60);
+ const gaps=[];
+ let last=samples[0];
+ for(const row of samples.slice(1)){
+  if(JSON.stringify(row[column])===JSON.stringify(last[column]))continue;
+  gaps.push(row[0]-last[0]);last=row;
+ }
+ return {samples:samples.length,changes:gaps.length,largestGapMs:Math.round(Math.max(...gaps,end-last[0]))};
+}
+async function test(browser){
+ const errors=[];
+ async function page(){
+  const p=await browser.newPage({viewport:{width:844,height:390},deviceScaleFactor:1,isMobile:true,hasTouch:true});
+  p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(12000);return p;
+ }
+ const a=await page(),b=await page();
+ await a.goto('http://127.0.0.1:'+server.address().port+'/');
+ await a.tap('#ally');await a.waitForSelector('.rHall');
+ await a.selectOption('[data-op=spot][data-i="0"]','1');
+ await a.waitForSelector('[data-op=spot] option[value="1"][selected]',{state:'attached'});
+ await b.goto(a.url());await b.fill('#rName','Guest');await b.tap('#rEnter');
+ await b.tap('[data-act=ready]');await a.getByText('全员就绪',{exact:true}).waitFor();
+ await a.tap('[data-act=start]');
+ await Promise.all([a,b].map(p=>p.waitForSelector('#btnPause:visible')));
+ const room=[...realm.rooms.values()][0],me=room.people[0],{x,y}=me.hq;
+ realm.act(room,me,{op:'build',ids:[me.units[0].id],x:x+128,y,k:'barracks'});
+ await a.waitForTimeout(6200);
+ const camp=me.base.find(b=>b.k==='barracks'&&!b.site);
+ assert(camp);realm.act(room,me,{op:'train',id:camp.id,k:'infantry'});
+ await a.waitForTimeout(5800);
+ const unit=me.units.find(u=>u.k==='infantry');
+ assert(unit);
+ frames=bytes=0;
+ realm.act(room,me,{op:'build',ids:[me.units[0].id],x:x+128,y:y+160,k:'house'});
+ realm.act(room,me,{op:'move',k:'move',ids:[unit.id],x:x+750,y:y+100});
+ await a.waitForTimeout(6000);
+ const trace=await a.evaluate(()=>window.trace);
+ const movement=metrics(trace,1),construction=metrics(trace,2);
+ const backwards=trace.filter((v,i)=>i&&v[3]<trace[i-1][3]).length;
+ console.log({movement,construction,backwards,framesPerPlayer:frames/2,rawBytesPerPlayer:bytes/2});
+ assert.deepEqual(errors,[]);
+ assert.equal(backwards,0);
+ for(const m of [movement,construction])assert(m.changes>m.samples*.85);
+}
+server.listen(0,'127.0.0.1',async()=>{
+ let browser;
+ try{
+  browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-background-timer-throttling','--disable-renderer-backgrounding']});
+  await test(browser);
+ }catch(error){console.error(error);process.exitCode=1}
+ finally{await browser?.close();sockets.close();server.close()}
+});

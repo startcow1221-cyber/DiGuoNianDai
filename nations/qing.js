@@ -7,7 +7,7 @@ nation("qing",{
  colors:{color:"#c4860f",light:"#fff4cf",cloth:"#c78c18",dark:"#14203a",hud:"#a8720c"},
  points:["护军进击","鸟枪破甲","索伦远射","红衣巨炮"],
  help:"清弓手和骑射手伤害多 12%。巴牙喇披重甲，每隔几秒打出一次重击，鸟枪手射得远，专破重甲，索伦骑射比一般骑射手射得更远，射完就退。攻城用火炮，弹道平直。",
- foe:"qin",cannon:true,
+ foe:"qin",online:true,cannon:true,
  bonus:{hit:{who:["archer","rider","suolun"],x:1.12}},
  without:["crossbow"],troops:["lancer","bayala","niaoqiang","suolun"],
  units:{worker:"关外庄户",scout:"巡边哨骑",infantry:"旗营刀牌兵",swordsman:"腰刀手",pike:"长枪兵",ge:"长柄刀兵",guard:"披甲斧兵",cavalry:"轻装刀骑",lancer:"披甲枪骑",rider:"八旗弓骑",archer:"步射手",medic:"随营医士",drummer:"营鼓手",siege:"红衣炮"},

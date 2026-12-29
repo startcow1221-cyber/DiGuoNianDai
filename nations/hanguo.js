@@ -7,7 +7,7 @@ nation("hanguo",{
  colors:{color:"#5b6b2f",light:"#ffe3a0",cloth:"#6a7c3a",dark:"#28351a",hud:"#56682e"},
  points:["溪子远射","蹶张穿甲","冶匠砺兵","阳翟通商"],
  help:"韩弩兵增伤 8%。溪子弩手射得最远，蹶张士一箭能穿透两人，冶匠让周围步兵和弩兵增伤 10%。",
- foe:"qin",
+ foe:"qin",online:true,
  bonus:{hit:{who:"bolt",x:1.08}},
  bolts:true,
  troops:["xizi","juezhang","smith"],

@@ -56,6 +56,12 @@ structure("trap","def",100,{gold:60},"敌军触发后造成 60 伤害",{trap:tru
 // 只有建成后才生效、对全国起作用的建筑效果。游戏按名称找到是哪座建筑带来的。
 const perkNames=["siegeHit","merit","bounty","burn","drill","forge","march","cheap","veteran","mend"];
 
+// 单机训练栏和联机规则导出共用同一套兵营分配。
+function trainingCamp(k){
+ const d=Troops[k];
+ return k==="worker"?"hq":d.camp||(d.horse?"stable":d.ranged?"rangeCamp":"barracks");
+}
+
 function nation(id,data){
  const need=(ok,text)=>{if(!ok)throw Error("nations/"+id+".js："+text)};
  need(!Nations[id],"代号重复");

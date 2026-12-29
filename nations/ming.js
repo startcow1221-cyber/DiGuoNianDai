@@ -8,7 +8,7 @@ nation("ming",{
  colors:{color:"#b3231f",light:"#ffe39a",cloth:"#a8262a",dark:"#101c33",hud:"#a3211f"},
  points:["鸟铳齐射","三眼连放","狼筅拒骑","鸳鸯结阵"],
  help:"明军近战步兵靠拢时受伤减少 8%。鸟铳手远射破重甲，三眼铳骑骑马连放三响，狼筅手打中会让敌人减速，藤牌手挡箭最好。攻城用火炮，弹道平直。",
- foe:"qin",cannon:true,
+ foe:"qin",online:true,cannon:true,
  formation:.92,
  without:["crossbow"],troops:["shenji","sanyan","langxian","tengpai"],
  units:{worker:"京畿农夫",scout:"夜不收",infantry:"长牌兵",swordsman:"腰刀手",pike:"长枪手",ge:"镋钯手",guard:"长刀卫",cavalry:"蓟镇刀骑",rider:"弓马手",archer:"步弓手",medic:"随营医士",drummer:"金鼓手",siege:"将军炮"},

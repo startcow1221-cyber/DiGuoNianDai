@@ -7,7 +7,7 @@ nation("hanchao",{
  colors:{color:"#8c1c2a",light:"#ffe4ab",cloth:"#86202e",dark:"#1f080e",hud:"#8c1c2a"},
  points:["羽林突骑","大黄远射","屯田戍边","平准通马"],
  help:"汉骑兵生命多 10%。羽林骑冲锋最狠，大黄弩手远射破重甲，屯田卒驻守时会耕作产粮，产量计入有限储备。",
- foe:"qin",
+ foe:"qin",online:true,
  bonus:{hp:{who:"horse",x:1.1}},
  troops:["yulin","dahuang","tuntian"],
  units:{worker:"关中田夫",scout:"边郡候骑",infantry:"长安盾卒",swordsman:"环刀卒",pike:"长矛卒",ge:"钩戟卒",guard:"执戟卫",cavalry:"河西轻骑",rider:"六郡骑射",archer:"材官弓手",crossbow:"材官弩手",medic:"军医",drummer:"军鼓卒",siege:"抛石机"},

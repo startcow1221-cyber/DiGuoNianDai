@@ -7,7 +7,7 @@ nation("song",{
  colors:{color:"#3c5566",light:"#e2f1f2",cloth:"#5c7f88",dark:"#16252c",hud:"#3c5566"},
  points:["神臂破甲","突火喷焰","震雷轰击","砖城交子"],
  help:"宋城防生命多 15%。神臂弩手远射破重甲，突火枪手近距喷火会烧伤一片，对木构建筑伤害加倍，震天雷手投雷炸伤周围敌人。",
- foe:"qin",
+ foe:"qin",online:true,
  bonus:{fort:1.15},
  troops:["shenbi","tuhuo","zhentian"],
  units:{worker:"汴郊田夫",scout:"探马",infantry:"禁军刀牌手",swordsman:"手刀兵",pike:"素木枪手",ge:"棹刀手",guard:"步人甲士",cavalry:"钩枪轻骑",rider:"弓骑",archer:"步弓手",crossbow:"黄桦弩手",medic:"随军医者",drummer:"军鼓手",siege:"旋风炮"},

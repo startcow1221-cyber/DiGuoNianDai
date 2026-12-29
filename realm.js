@@ -1,5 +1,24 @@
 'use strict';
-function mountRealm({controls,valley,whenReady,imgs,deposits,nations:roster,faction,openPair}){
+// 每个套接字独立重建可见对象。丢基准时重新连接，不能沿用上一局的数据。
+function realmDecoder(){
+ let previous,rows;
+ return packet=>{
+  if(packet.base==null){
+   rows=new Map(packet.objects.map(row=>[row[0],row]));
+   return previous=packet;
+  }
+  if(previous?.t!==packet.base)return null;
+  for(const id of packet.removed||[])rows.delete(id);
+  for(const row of packet.objects){
+   if(row.length!==3){rows.set(row[0],row);continue}
+   const old=rows.get(row[0]);if(!old)return null;
+   const next=old.slice();next[3]=row[1];next[4]=row[2];rows.set(row[0],next);
+  }
+  return previous={...previous,...packet,objects:Array.from(rows.values()),effects:packet.effects||[]};
+ };
+}
+
+function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,nations:roster,faction,openPair}){
  const $=id=>document.getElementById(id);
  const colors=['#52caff','#ff645e','#ffdf36','#7fee75','#c59aff','#ff9940','#ff85ce','#edfafa'];
  const root=document.createElement('dialog');root.id='realm';
@@ -53,7 +72,7 @@ function mountRealm({controls,valley,whenReady,imgs,deposits,nations:roster,fact
   if(reason)note(reason);
  }
  function clear(){
-  quitting=true;clearTimeout(retryTimer);if(root.classList.contains('playing')){controls.end();root.classList.remove('playing')}
+  quitting=true;loading=false;clearTimeout(preload);clearTimeout(retryTimer);if(root.classList.contains('playing')){controls.end();root.classList.remove('playing')}
   if(sock){sock.onclose=sock.onmessage=null;sock.close();sock=null}
   if(room)write('realm-'+room.code,'');
   room=frame=null;seat=null;panel='';confirmExit=false;view.replaceChildren();
@@ -61,6 +80,10 @@ function mountRealm({controls,valley,whenReady,imgs,deposits,nations:roster,fact
   if(root.open)root.close();
  }
  function leave(){
+  if(room?.started&&!room.result&&!mine().dead&&!confirmExit&&!$('rBattle')){
+   if(!confirm('退出本局将视为投降，确认退出？'))return;
+   confirmExit=true;
+  }
   if(room?.started&&!room.result&&!mine().dead&&!confirmExit){confirmExit=true;panel='exit';menu(true);return}
   if(sock?.readyState===1)send({op:'leave'});clear();
  }
@@ -70,7 +93,9 @@ function mountRealm({controls,valley,whenReady,imgs,deposits,nations:roster,fact
   if(!root.open)root.showModal();
   if(!room)view.innerHTML='<div class="rEntry"><h2>正在入营…</h2><button data-act="back">取消</button></div>';
   const ws=sock=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/duo/live','kingdoms-v1');
-  ws.onopen=()=>ws.send(JSON.stringify({op:'enter',code,token,name,nation}));
+  loading=false;
+  const decode=realmDecoder();
+  ws.onopen=()=>ws.send(JSON.stringify({op:'enter',code,token,name,nation,stream:1}));
   ws.onmessage=e=>{
    if(sock!==ws)return;
    const m=JSON.parse(e.data);
@@ -84,13 +109,18 @@ function mountRealm({controls,valley,whenReady,imgs,deposits,nations:roster,fact
     room=m.lobby;
 
     if(room.people[seat]?.name)write('realmName',room.people[seat].name,true);
-    if(!room.started)lobby();
+    if(!room.started){
+     lobby();
+     clearTimeout(preload);
+     preload=setTimeout(()=>{if(room&&!room.started)prepareArt([...new Set(room.people.filter(p=>p.name||p.kind!=='human').map(p=>p.nation))])},180);
+    }
     else if(!frame&&!$('rBattle'))view.innerHTML='<div class="rEntry">等待战况…</div>';
     else if($('rBattle'))menu(true);
    }
    if(m.frame){
-    frame=m.frame;
-    if(!$('rBattle'))begin();controls.sync(frame,room);menu(false);
+    frame=decode(m.frame);if(!frame){ws.close();return}
+    if(!$('rBattle'))return enterBattle();
+    controls.sync(frame,room);menu(false);
    }
   };
   ws.onclose=()=>{
@@ -101,7 +131,7 @@ function mountRealm({controls,valley,whenReady,imgs,deposits,nations:roster,fact
   };
  }
  setInterval(()=>{if(sock?.readyState===1)send({op:'ping'})},1800);
- let previewKey='',previewMap,mapOpen=false;
+ let preload,loading=false,previewKey='',previewMap,mapOpen=false;
  function lobby(){
   const r=room,host=!seat,me=r.people[seat],human=r.people.filter(p=>p.kind==='human').length;
   const old=view.querySelector('.rList')?.scrollTop||0,aside=view.querySelector('aside')?.scrollTop||0;
@@ -167,6 +197,23 @@ function mountRealm({controls,valley,whenReady,imgs,deposits,nations:roster,fact
  };
  const mine=()=>room.people[seat],ally=p=>p.i===seat||p.team!=='N'&&p.team===mine().team;
  const button=(a,t,id='')=>'<button data-act="'+a+'" data-id="'+id+'">'+t+'</button>';
+ // 进入房间或刷新恢复时优先准备自己的建筑。下载期间继续解包，只绘制最新状态。
+ async function enterBattle(){
+  if(loading)return;
+  const current=sock,own=[mine().nation];
+  if(!artFor(own)){
+   loading=true;
+   view.innerHTML='<div class="rEntry">正在整备本国建筑…<button data-act="back">退出</button></div>';
+   await prepareArt(own);
+   if(current!==sock)return;
+   if(!artFor(own)){
+    view.innerHTML='<div class="rEntry">建筑加载失败<button data-act="retry">重试</button><button data-act="back">退出</button></div>';
+    return;
+   }
+   loading=false;
+  }
+  begin();controls.sync(frame,room);menu(false);
+ }
  function begin(){
   root.close();root.classList.add('playing');root.show();
   view.innerHTML='<div id="rBattle"><div id="rPanel" hidden></div></div>';
@@ -181,8 +228,9 @@ function mountRealm({controls,valley,whenReady,imgs,deposits,nations:roster,fact
  function menu(force){
   if(!frame||!$('rBattle'))return;
   const me=mine();let html='';
-  $('btnPause').textContent=frame.offers.length?'邀'+frame.offers.length:'外交';
-  if(!isRiver())$('supply').textContent=title(me)+' · '+teamName(me.team);
+  const dip=frame.offers.length?'邀'+frame.offers.length:'外交';
+  if($('btnPause').textContent!==dip)$('btnPause').textContent=dip;
+  if(!isRiver()){const supply=title(me)+' · '+teamName(me.team);if($('supply').textContent!==supply)$('supply').textContent=supply}
   if(room.result||me.dead){
    const win=room.result?.includes(seat);
    html='<h3>'+(win?'大获全胜':'王宫失守')+'</h3><p>击破 '+frame.kills+' 个目标</p>'+
@@ -206,6 +254,7 @@ function mountRealm({controls,valley,whenReady,imgs,deposits,nations:roster,fact
   if(b.dataset.tile!=null){send({op:'tile',i:+b.dataset.tile});return}
   const act=b.dataset.act,id=b.dataset.id;
   if(!act)return;
+  if(act==='retry'){loading=false;enterBattle();return}
   if(act==='join'){
    const code=prompt('输入好友房间口令')?.trim().toLowerCase();
    if(!code)return;
@@ -236,7 +285,7 @@ function mountRealm({controls,valley,whenReady,imgs,deposits,nations:roster,fact
   if(act==='yes'||act==='no')send({op:'reply',i:+id,yes:act==='yes'});
   menu(true);
  };
- $('ally').onclick=()=>whenReady(hall);
+ $('ally').onclick=()=>whenReady(hall,[faction()]);
  $('realmOpen').onclick=()=>{$('pact').close();whenReady(()=>enter())};
  const oldJoin=$('joinRoom').onclick;
  $('joinRoom').onclick=()=>{const code=$('joinCode').value.trim();if(/^K[0-9a-f]{10}$/.test(code)){$('pact').close();whenReady(()=>enter(code))}else oldJoin()};
@@ -245,5 +294,5 @@ function mountRealm({controls,valley,whenReady,imgs,deposits,nations:roster,fact
  if(code)whenReady(()=>{
   token=read('realm-'+code);
   if(token)connect(code,safeName(read('realmName',true)),faction());else enter(code);
- });
+ },[]);
 }
