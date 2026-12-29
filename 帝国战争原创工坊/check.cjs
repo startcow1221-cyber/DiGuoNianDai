@@ -5,6 +5,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
  const p=await b.newPage({viewport:{width:1370,height:810}});p.setDefaultTimeout(4000);
  const errors=[];p.on('pageerror',e=>{if(!errors.length)console.log(e);errors.push(e)});
  await p.goto(require('url').pathToFileURL(process.cwd()+'/帝国战争原创人物工坊.html').href);
+ await p.click('[data-n=ALL]');const total=await p.locator('#roster button').count();
  await p.click('[data-n=QIN]');assert.equal(await p.locator('#roster button').count(),48);
  await p.selectOption('#kind','heavybow');await p.click('#roster button:nth-child(2)');await p.click('#levels button:last-child');
  await p.selectOption('#motion','attack');await p.click('#time');await p.waitForTimeout(90);
@@ -15,7 +16,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
  await p.click('#undo');await p.click('#redo');
  async function save(id){
  const [d]=await Promise.all([p.waitForEvent('download'),p.click('#'+id)]);return fs.readFileSync(await d.path())}
- const json=await save('save');assert.equal(JSON.parse(json).list.length,105);
+ const json=await save('save');assert.equal(JSON.parse(json).list.length,total+1);
  await p.reload();await p.setInputFiles('#file',{name:'test.json',mimeType:'application/json',buffer:json});
  await p.evaluate(()=>localStorage.clear());await p.reload();await p.click("[data-n=QIN]");await p.click('[data-t=bind]');await p.setViewportSize({width:844,height:390});
  await p.click('#roster button');await p.waitForTimeout(120);await p.screenshot({path:'横屏检查.png'});

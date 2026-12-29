@@ -6,10 +6,14 @@ function section(a,b){
  if(i<0||j<i)throw Error(a);
  return src.slice(i,j);
 }
-const rules=Function(section('const names=','function spec(')+section('const UT =','// 初始基地布局')+
- section('const deposits=','const RESOURCE_NODES=')+section('const troopStats=','const rankPower=')+
- section('const armyTypes=','const factionOf=')+
- 'return {UT,buildingsByNation,deposits,armyTypes,specialist};')();
+// 兵种、建筑和国家效果直接取自 nations 文件夹。服务器只收录标了 online 的国家。
+const vm=require('node:vm'),path=require('node:path');
+const files=[...fs.readFileSync('index.html','utf8').matchAll(/<script src="(nations\/[\w-]+\.js)"/g)].map(m=>m[1]);
+const {Troops,Nations,common}=vm.runInNewContext(files.map(f=>fs.readFileSync(f,'utf8')).join('\n')+'\n;({Troops,Nations,common:commonTroops})');
+const online=Object.values(Nations).filter(n=>n.online);
+const deposits=Function(section('const deposits=','const RESOURCE_NODES=')+'return deposits')();
+const rules={UT:Troops,buildingsByNation:Object.fromEntries(online.map(n=>[n.id,n.buildings])),deposits,armyTypes:common,
+ specialist:Object.fromEntries(online.map(n=>[n.id,n.troops.filter(k=>k!=='siege'&&!common.includes(k))])),nations:online.map(n=>n.id)};
 fs.writeFileSync('realtime/realm-rules.json',JSON.stringify(rules));
 
 

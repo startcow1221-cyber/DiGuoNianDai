@@ -12,12 +12,7 @@ body{-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:non
 #panelBody{touch-action:pan-y;overscroll-behavior:contain}
 @media(max-height:600px),(pointer:coarse){
  #start h1{font-size:clamp(22px,7vh,36px);margin-bottom:2px}
- #start .sub,.card .en,.card li:last-child,#selInfo .desc,#hud .res:nth-of-type(5){display:none}
- .cards{gap:16px;margin:2vh 0}
- .card{width:min(36vw,245px);padding:2vh 12px}
- .card h2{font-size:18px;margin:0}
- .crest{width:13vh;height:13vh;margin:0 auto 4px;font-size:13px}
- .card ul{font-size:12px;line-height:1.5}
+ #start .sub,#selInfo .desc,#hud .res:nth-of-type(5){display:none}
  .start-note{margin-top:5px;font-size:11px}
  #btnStart{font-size:15px;padding:10px 32px}
  #hud{height:40px;font-size:12px;gap:1.4vw;padding:0 max(5px,env(safe-area-inset-left))}
@@ -46,9 +41,6 @@ body{-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:non
 #saved button{width:47px}
 @media(max-height:340px){#commands svg{display:none}#saved:not([hidden]){top:44px}}
 #commands svg{pointer-events:none}
-.leader{display:block;margin:auto;height:min(26vh,164px);max-width:100%;object-fit:contain}
-.card li:last-child{display:list-item}
-.card ul{font-size:clamp(10px,1.6vw,13px)}
 .soldier{width:42px;height:42px;flex:none}
 .skill{font-size:11px;color:#dfc28d}
 
@@ -75,12 +67,6 @@ body{-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:non
 #start:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,#15201b85,#0c1515ed);z-index:-1}
 #start h1{font-family:STKaiti,KaiTi,serif;color:#ffe6ad;text-shadow:0 3px 8px #000}
 #start .sub,.start-note{color:#efe1c1;text-shadow:0 1px 3px #000}
-.card{position:relative;overflow:hidden;background:linear-gradient(145deg,#25353af7,#121c20f7);border-radius:6px;border-color:#ddba774f;transition:transform .15s,border-color .15s}
-.card.chu{background:linear-gradient(145deg,#5e3029fa,#281a19fa)}
-.card.selected{border-color:#ffda8a;box-shadow:inset 0 0 0 3px #e5c28429,0 10px 24px #0006}
-.card.selected:after{content:"已选";position:absolute;top:6px;right:6px;font-size:11px;letter-spacing:2px;color:#302112;background:#ebcf90;padding:3px 6px;border-radius:2px}
-.card ul{color:#f4e6cb;text-align:center}
-.card li:before{content:none}
 #btnStart,#resume{background:linear-gradient(#ffe6aa,#c69a52);color:#302010;border:1px solid #ffe7aa;border-radius:5px;box-shadow:0 4px 14px #0005;font-weight:bold;letter-spacing:3px;min-height:42px}
 #hud,#tools:not([hidden]),#miniWrap{background:linear-gradient(#25302df7,#111918f7);border-color:var(--line);box-shadow:0 3px 12px #0004}
 #hud{border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
@@ -125,7 +111,6 @@ body{-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:non
  #tools button,.tab{min-height:42px}
  .tab{display:grid;place-items:center;padding:0}
  #hint{display:none!important}
- #start .card:hover{transform:none}
  #panel .item{min-height:51px}
  #panelBody{min-height:0}
  #breakMenu{padding:10px 18px}
@@ -139,7 +124,6 @@ body{-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:non
  #hud{font-size:11px;gap:5px}
  #hud .badge{letter-spacing:0}
  #toast{max-width:44vw}
- .card ul{font-size:10px}
 }
 @media(max-height:345px){#breakMenu h2{font-size:17px}#breakMenu label{min-height:34px}#resume{margin-top:3px}}
 @media(min-height:601px) and (pointer:fine){#hint{display:none!important}}
@@ -193,8 +177,6 @@ body{-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:non
 .medal em{float:right;font-style:normal;font-size:12px}
 @media(max-height:600px),(pointer:coarse){
  #start h1{font-size:clamp(20px,6.5vh,34px)}
- #start .cards{margin:1.5vh 0}
- #start .leader{height:min(21vh,140px)}
  #levelHint{margin:4px auto 6px;font-size:11px}
  #levels button{min-height:37px}
  #start .start-note{display:none}
@@ -212,7 +194,6 @@ body{-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:non
  #career{margin:7px 0}
  #resultDesc,#reportTabs button,.advice{font-size:12px}
  #result .victory small{letter-spacing:2px}
- #start .leader{height:18vh}
 }
 .honorList{display:flex;flex-direction:column}
 .collection{font-size:12px;color:#c5ddbf;padding:4px 5px}
@@ -283,20 +264,32 @@ body:has(#objective:not([hidden])) #saved:not([hidden]){top:98px}
 #start>canvas{object-fit:fill}
 #start:before{background:linear-gradient(90deg,transparent 40%,#18201e33 55%,#0c171a5c),linear-gradient(0deg,#0d1719 0%,transparent 41%)}
 #start .start-note{display:none}
-#start h1,#start .sub,#start .cards,#start #levels,#start #modeRow,#start #levelHint{position:absolute;margin:0}
+#start h1,#start .sub,#start #picker,#start #levels,#start #modeRow,#start #levelHint{position:absolute;margin:0}
 #start h1{left:6%;top:14%;color:#251e17;font:900 min(8.55vw,17vh)/1.14 var(--brush);letter-spacing:.025em;transform:skew(-6deg) rotate(-4deg);text-shadow:1px 2px #fff2c38f;-webkit-text-stroke:.025em}
 #start h1:after{content:"征\A战";white-space:pre;display:inline-block;vertical-align:middle;font:700 .19em/1.05 var(--brush);text-shadow:none;letter-spacing:0;background:#a23220;color:#ffdfad;border:1px solid;outline:2px solid #a23220;margin-left:.3em;padding:.15em;-webkit-text-stroke:0}
 #start .sub{display:block;top:38%;left:5%;width:39%;color:#32251c;font:700 clamp(12px,3.6vh,21px) var(--brush);text-align:center;text-shadow:0 1px 3px #ffebbf;letter-spacing:.17em}
-#start .cards{right:max(4%,env(safe-area-inset-right));top:0;width:48%;height:94%;justify-content:center;gap:2vw;filter:drop-shadow(0 8px 8px #12131470)}
-#start .card{--cloth:#284049;--dark:#0d171e;position:relative;width:47%;height:92%;padding:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1.3vh;border:0;border-radius:0;clip-path:polygon(0 0,100% 0,100% 89%,50% 100%,0 89%);background:linear-gradient(90deg,#0005,transparent 18%,#fff1 31%,transparent 43%,#0002 65%,transparent 80%,#0004),repeating-linear-gradient(0deg,#fff1 0,transparent 1px,transparent 4px),linear-gradient(var(--dark),var(--cloth) 31%,var(--dark) 80%);box-shadow:inset 0 0 0 2px #bc9557;transition:height .2s,filter .2s;filter:saturate(.72) brightness(.86);color:#fce5ac}
-#start .chu{--cloth:#a33b26;--dark:#421416}
-#start .card:before{content:"";position:absolute;inset:0 5% 10%;border-inline:3px double #dfb56e88;pointer-events:none;background:radial-gradient(circle at 50% 50%,#ffd58a2b 0 33%,#cf9d584d 33.5% 34%,transparent 34.4% 36%,#cf9d5844 36.5% 37%,transparent 37.5%)}
-#start .card.selected{height:100%;filter:none;box-shadow:inset 0 0 0 3px #f6d799}
-#start .card.selected:after{content:"◆";top:auto;bottom:4%;right:50%;transform:translateX(50%);font-size:clamp(11px,3.5vh,20px);padding:0;color:#ffdf86;background:none;text-shadow:0 0 9px #ffac42}
-#start .card h2{order:-1;font:700 clamp(22px,7vh,56px) var(--brush);letter-spacing:.16em;margin:0;text-shadow:0 3px 2px #1009}
-#start .leader{margin:0;height:36vh;width:100%;filter:drop-shadow(2px 5px 4px #0007)}
-#start .card ul{font:500 clamp(10px,1.42vw,17px)/1.7 system-ui;color:#fff1d4;padding:0 6%;z-index:1}
 #start #levels,#start #levelHint,#start #modeRow{left:max(4%,env(safe-area-inset-left));width:42%;text-align:center}
+/* 选国：上面两面旗是我方和对手，下面是各国印章。国家再多也只在印章区上下滑动。 */
+#start #picker{right:max(4%,env(safe-area-inset-right));top:0;bottom:max(3%,env(safe-area-inset-bottom));width:48%;display:flex;flex-direction:column;gap:1.6vh}
+#duel{flex:0 1 66%;min-height:0;display:flex;gap:1.6vw;padding:0 5%;filter:drop-shadow(0 8px 8px #12131470)}
+#duel .banner{--cloth:#284049;--dark:#0d171e;position:relative;flex:1;min-width:0;height:94%;padding:0 4% 7%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.8vh;border:0;cursor:pointer;color:#fce5ac;font:inherit;clip-path:polygon(0 0,100% 0,100% 89%,50% 100%,0 89%);background:linear-gradient(90deg,#0005,transparent 18%,#fff1 31%,transparent 43%,#0002 65%,transparent 80%,#0004),repeating-linear-gradient(0deg,#fff1 0,transparent 1px,transparent 4px),linear-gradient(var(--dark),var(--cloth) 31%,var(--dark) 88%);box-shadow:inset 0 0 0 2px #bc9557;filter:saturate(.75) brightness(.84);transition:height .2s,filter .2s}
+#duel .banner:before{content:"";position:absolute;inset:0 5% 10%;border-inline:3px double #dfb56e88;pointer-events:none;background:radial-gradient(circle at 50% 50%,#ffd58a2b 0 33%,#cf9d584d 33.5% 34%,transparent 34.4% 36%,#cf9d5844 36.5% 37%,transparent 37.5%)}
+#duel .banner[aria-pressed=true]{height:100%;filter:none;box-shadow:inset 0 0 0 3px #f6d799}
+#duel small{font:600 clamp(11px,2.9vh,17px) var(--brush);letter-spacing:.2em;color:#ffe9b8;background:#120c08a8;padding:.1em .7em;z-index:1}
+#duel [data-slot=foe] small{background:#7c2417d9}
+#duel [aria-pressed=false] small:after{content:"·点此更换";letter-spacing:.05em}
+#duel strong{font:700 clamp(22px,7vh,54px)/1.1 var(--brush);letter-spacing:.14em;text-indent:.14em;text-shadow:0 3px 2px #1009;z-index:1}
+#duel .leader{flex:0 1 auto;min-height:0;height:27vh;max-width:100%;object-fit:contain;filter:drop-shadow(2px 5px 4px #0007)}
+#duel [data-slot=foe] .leader{transform:scaleX(-1)}
+#duel ul{list-style:none;display:grid;grid-template-columns:auto auto;gap:0 .9em;font:500 clamp(10px,1.36vw,17px)/1.6 system-ui;color:#fff1d4;white-space:nowrap;z-index:1}
+#realms{flex:1 1 0;min-height:0;padding:7px 5px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#bc9557 transparent;display:flex;flex-direction:column;justify-content:safe center;gap:1vh}
+#realms .era{display:grid;grid-template-columns:1.5em repeat(7,minmax(0,62px));justify-content:center;align-items:center;gap:clamp(3px,.6vw,8px)}
+#realms i{font:600 clamp(11px,2.7vh,16px)/1.1 var(--brush);color:#f3dcae;text-shadow:0 1px 3px #000;writing-mode:vertical-rl;letter-spacing:.1em;justify-self:center;grid-column:1}
+#realms button{position:relative;aspect-ratio:1;min-width:0;padding:0;border:1px solid #d4a964;border-radius:3px;cursor:pointer;color:#ffe9b8;background:linear-gradient(var(--cloth),var(--dark));font:700 clamp(18px,2.7vw,32px)/1 var(--brush);text-shadow:0 2px 2px #0009;box-shadow:inset 0 0 0 2px #0003,0 2px 4px #0007}
+#realms button.me,#realms button.foe{box-shadow:0 0 0 2px #ffe08f,0 0 10px #ffcf6a88}
+#realms button.foe{box-shadow:0 0 0 2px #ef6a4c,0 0 10px #ef6a4c77}
+#realms button:is(.me,.foe):after{content:"我";position:absolute;right:-4px;top:-5px;font:700 11px/16px system-ui;width:16px;height:16px;border-radius:50%;background:#ffe08f;color:#3a2012;text-shadow:none}
+#realms button.foe:after{content:"敌";background:#d3482b;color:#fff}
 #start #levels{bottom:calc(7% + clamp(44px,12vh,64px) + 7vh);background:none;border:none;overflow:visible}
 #start #levels button{font:700 clamp(14px,3.8vh,24px) var(--brush);color:#ede0c0;border:none;text-shadow:0 2px 4px #000;letter-spacing:.14em;background:none}
 #start #levels [aria-pressed=true]{color:#fff2b8;background:linear-gradient(100deg,transparent,#9c3522 20% 80%,transparent);clip-path:polygon(3% 14%,100% 3%,96% 82%,0 96%,10% 70%)}

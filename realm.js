@@ -1,5 +1,5 @@
 'use strict';
-function mountRealm({controls,valley,whenReady,imgs,UT,names,deposits,buildingsByNation:BT,armyTypes,specialist,faction,openPair}){
+function mountRealm({controls,valley,whenReady,imgs,deposits,nations:roster,faction,openPair}){
  const $=id=>document.getElementById(id);
  const colors=['#52caff','#ff645e','#ffdf36','#7fee75','#c59aff','#ff9940','#ff85ce','#edfafa'];
  const root=document.createElement('dialog');root.id='realm';
@@ -7,7 +7,7 @@ function mountRealm({controls,valley,whenReady,imgs,UT,names,deposits,buildingsB
  document.body.append(root);
  const view=$('rView'),col=i=>colors[i],marker=i=>'<i style="background:'+col(i)+'"></i>';
  const types={human:'真人',easy:'初战',normal:'标准',hard:'百战'};
- const nations={qin:'秦国',chu:'楚国'},teamName=t=>t==='N'?'独立':t==='A'||t==='B'?t+'队':t;
+ const nations=Object.fromEntries(Object.values(roster).map(f=>[f.id,f.name])),teamName=t=>t==='N'?'独立':t==='A'||t==='B'?t+'队':t;
  const safeName=n=>/^[a-zA-Z]{1,16}$/.test(n||'')?n:'';
  const title=p=>p.name||(p.kind==='human'?'等候加入':'电脑'+(p.i+1));
  let sock,seat=null,room,frame,token,noticeTimer,retryTimer,retries=0,quitting=false;
@@ -140,11 +140,11 @@ function mountRealm({controls,valley,whenReady,imgs,UT,names,deposits,buildingsB
      </div>
     </aside>
    </div>
-   <footer><small>${host?'切换席位可增减电脑，改配置后需重新准备':'可选择秦楚，队伍由房主安排'}<br>独立可协商结盟 · 每方上限 120 人口</small>
+   <footer><small>${host?'切换席位可增减电脑，改配置后需重新准备':'可自选国家，队伍由房主安排'}<br>独立可协商结盟 · 每方上限 120 人口</small>
     <button data-act="copy">复制邀请</button><button class="rGold" data-act="${host?'start':'ready'}">${host?'开战':me.ready?'取消准备':'准备'}</button></footer></div>`;
   view.querySelectorAll('[data-portrait]').forEach(canvas=>{
    const f=canvas.dataset.portrait;
-   BattleArt.icon(canvas,f,f==='qin'?'elite':'phoenix',3,+canvas.closest('.rSeat').querySelector('[data-op=spot]').dataset.i);
+   BattleArt.icon(canvas,f,roster[f].leader,3,+canvas.closest('.rSeat').querySelector('[data-op=spot]').dataset.i);
   });
   const art=view.querySelector('.rGrid canvas'),g=art.getContext('2d');
   const sig=mapW()+":"+count+":"+r.opts.tiles.join('');
@@ -171,7 +171,7 @@ function mountRealm({controls,valley,whenReady,imgs,UT,names,deposits,buildingsB
   root.close();root.classList.add('playing');root.show();
   view.innerHTML='<div id="rBattle"><div id="rPanel" hidden></div></div>';
   const terrain=isRiver()?valley.terrain:realmLandscape(room.opts);
-  controls.begin({seat,send,leave,col,terrain,width:mapW(),height:mapH(),nation:mine().nation,
+  controls.begin({seat,send,leave,col,terrain,width:mapW(),height:mapH(),nation:mine().nation,nations:[...new Set(room.people.map(p=>p.nation))],
    dip(){confirmExit=false;panel=panel==='dip'?'':'dip';menu(true)}});
  }
  function showPanel(html,force){

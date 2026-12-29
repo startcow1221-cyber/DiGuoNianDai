@@ -91,3 +91,184 @@ function specialize(p,u,id,f){
   p.chest[2]=18*arc;p.arm[2]=-24-32*arc;p.elbow[2]=-65+cycle*24;p.back[2]=-56;p.wrist[2]=-34-26*cycle;p.gear[2]=55+cycle*18;
  }
 }
+
+const basicHelms={qin:"秦式冠髻",rome:"赤翎铜盔",knot:"束发"};
+const basicCoats={scale:"编缀札甲",plate:"叠片铜甲",fabric:"交领布衣"};
+const basicWeapons={...weapons};
+registerNation("QIN",{name:"秦军",roles:{...types},helms:basicHelms,coats:basicCoats,
+ weapons:basicWeapons,helm:"qin",coat:"scale",art:qinArt});
+registerNation("ROME",{name:"罗马",sample:true,roles:{...types},helms:basicHelms,coats:basicCoats,
+ weapons:basicWeapons,helm:"rome",coat:"plate"});
+function qinArt(g,u,act,f,{path,line,oval,local,grad,backKit,kit,specialWeapon}){
+ const level=u.tier||1,ink="#302126",gold="#eab869",light="#ffe7a1",bronze="#99603a",hair="#302333",red=u.cloth,steel=u.armor,shine="#ffffff50";
+ function crest(){
+  if(u.helm==="knot"){
+   if(u.role==="worker"){
+    for(let i=0;i<4;i++)oval(-35,-9+6*i,5,5,hair,bronze,1);
+    path("M-41-23Q-29-50-5-51Q23-44 44-24L52-16Q3-10-54-14Z","#c79450");
+    line("M-49-18Q4-15 48-20",bronze,3);
+    for(let i=-2;i<=2;i++)line("M-5-48L"+(i*17)+"-21","#976335");
+    if(level>1)path("M-36-30Q0-25 35-29L41-23L-43-24Z",red);
+    if(level===3)line("M-47-16L48-18",light,3);
+   }else if(["drummer","medic"].includes(u.role)){
+    path("M-38-18Q0-25 38-17L39-8Q0-13-39-8Z",red);
+    if(level>1)path("M-36-17L-68-28L-57-18L-76-10L-37-10Z",red);
+    if(level===3)path("M-37-23L-25-45L6-42L15-21Z",steel);
+    if(u.role==="medic")path("M-7-13Q-5-31 8-28Q8-16-7-13","#47956d")
+   }
+   return
+  }
+ }
+ // 秦俑造型。偏髻、盘辫、骑士系带圆帽、分片缀甲与交领战袍。
+ function qinHead(){
+  const cord="#bd4028",charcoal="#24232b";
+  path("M-38 9Q-53-27-23-40Q10-55 35-24L39-13Q20-18 6-19L-13-15L-20 12L-26 7L-29-3Z",charcoal);
+  for(let i=0;i<6;i++)line("M"+(32-i*8)+" "+(-18+i*.35)+"Q"+(8-i*5)+" -36 -24 -36","#64504a",1.6);
+  if(u.horse){
+   path("M-40-13Q-42-49-6-51Q27-53 39-19L38-14Q10-23-40-9Z",grad("#211f24","#665347"));
+   line("M-5-49Q14-42 19-19M-6-49Q-23-36-22-15",charcoal,2);
+   path("M-41-18Q-9-28 39-20L41-12Q9-19-42-8Z",level===1?bronze:steel);
+   path("M-39-12L-21-17L-23 8L-36 15L-42 7Z",charcoal);
+   line("M-30 7Q-12 36 17 35",charcoal,4);
+   line("M-30 7Q-12 36 17 35",level===1?bronze:cord,1.5);
+   oval(-31,1,5,5,bronze);oval(-31,1,2,2,light,null);
+   if(level>1)line("M-40-12Q-8-21 39-15",cord,3);
+   if(level===3)for(let i=-2;i<=2;i++)oval(i*14,-20+i*i*.7,2,2,gold,null);
+   return
+  }
+  const cap=["guard","elite"].includes(u.role);
+  if(cap){
+   path("M-36-10L-46-52L-40-63L-18-57L-6-37L28-28L37-16L-6-20Z",grad("#171d27",steel));
+   line("M-38-15L-40-54L-21-49L-13-31",cord,3);
+   path("M-40-11Q-13-25 36-20L40-12Q2-17-39-3Z",charcoal);
+   if(level>=2)line("M-40-8Q-12-20 36-15",cord,3);
+   if(level===3)path("M-39-38L-29-48L-20-38L-29-28Z",gold);
+   if(u.role==="guard"){
+    path("M-37-4L-20-10L-22 16L-36 19Z",steel);
+    line("M-35 3L-23 1M-35 12L-23 9",cord,2);
+   }
+  }else{
+   // 高束发结，两道辫股反向盘绕。
+   const bx=u.helm==="knot"?-18:-24;
+   local(bx,-45,-14,()=>{
+    path("M-14 8Q-24-8-13-22Q-3-29 11-23Q23-11 10 9Z",charcoal);
+    for(let i=0;i<4;i++)line("M-14 "+(-15+5*i)+"q14 8 28-1","#74594b",2);
+    path("M-16 4L13 0L14 7L-16 11Z",cord);
+    line("M-9-21Q1-13 9-23",bronze,2);
+    if(level>1){line("M-23-6L22-14",bronze,3);oval(-22,-6,3,3,gold)}
+   });
+   if(level===3)path("M-34-39L-69-53L-50-39L-75-33L-39-30Z",cord);
+   if(u.helm==="qin")path("M-42-19Q-1-30 36-18L38-12Q0-17-40-7Z",level===3?cord:steel);
+  }
+  for(let i=0;i<6;i++)local(-37-i*.7,-30+6*i,28*(i%2?1:-1),()=>oval(0,0,6,4,charcoal,"#80604b",1.4));
+  oval(-40,6,4,4,cord,ink,1);
+  if(level>1||cap){
+   path("M-27 13Q-8 30 13 32L27 29L21 37L10 40L-6 34Z",charcoal);
+   line("M14 18Q9 17 1 22M17 18L26 21",charcoal,2.3)
+  }
+ }
+ function laced(x,y,n,m,w,h){
+  for(let i=0;i<m;i++)for(let j=0;j<n;j++){
+   const a=x+j*w,b=y+i*h;
+   path("M"+a+" "+b+"h"+w+"v"+(h-1)+"l-2 2h-"+(w-4)+"l-2-2Z",i%2?steel:"#353943",ink,1.1);
+   line("M"+(a+1)+" "+(b+2)+"h"+(w-3),shine,1);
+   if(i)line("M"+(a+2)+" "+(b-2)+"l2 5m1 0l2-5","#db5a37",1.6);
+  }
+ }
+ function robe(){
+  const fabric=u.uniform||red;
+  const bottom=u.horse?7:29;
+  path("M-23-44L23-44L22-9L"+(u.horse?25:35)+" "+bottom+"H-"+(u.horse?25:35)+"L-23-7Z",u.uniform||(u.coat==="fabric"?steel:red));
+  line("M-30 "+(bottom-5)+"H31",hair,3);
+  path("M-24-51L23-51L20-10L-20-9Z",fabric);
+  line("M22-49L-16-12M-19-53L21-16",hair,8);
+  line("M22-49L-16-12M-19-53L21-16","#eed5a9",3);
+  if(u.coat==="scale"){
+   const h=u.horse?3:level===3?6:5;
+   laced(-24,-34,level===3?6:4,h,level===3?8:12,9);
+   line("M-23-37H23M-24 "+(-32+h*9)+"H24","#8a3328",2);
+  }
+  if(u.coat==="plate")for(let y=-36;y<0;y+=9)line("M-23 "+y+"h46",bronze,7);
+  path("M-27-11H26V-2H-26Z",hair);
+  path("M-2-11H13L10-3H-2Z",bronze);line("M2-7H9",gold,2);
+  if(level>=2)path("M14-4L23-4L29 28L21 23L19 30Z","#ae3323")
+ }
+ function qinShield(){
+  const rim=level===1?"#aa6a42":"#ab3724";
+  path("M-27-29L-13-44L0-36L13-44L27-29L25 33L0 43L-25 33Z",rim);
+  path("M-23-27L-13-38L0-30L13-38L23-27L20 29L0 38L-20 29Z",level===1?"#895738":"#222c32");
+  line("M0-30V37",bronze,4);
+  for(const side of [-1,1]){
+   g.save();g.scale(side,1);
+   line("M3-14L16-27L16-16L10-10L16-6L4 5M3 15L15 7L15 24L6 28",level===3?gold:"#ca5634",3);
+   if(level===3)line("M6-5L12-1L6 4M8 17L11 21",light,2);
+   g.restore()
+  }
+  oval(0,3,4,6,bronze)
+ }
+ function horseKit(){
+  const heavy=u.role==="lancer";
+  if(level>=2||heavy){
+   path("M31-25L59-47L75-25L63 17L44 32L22 11Z",heavy?steel:red);
+   line("M29 5L43 25L59 14L68-17",gold,3)
+  }
+  if(heavy||level===3){
+   path("M-63-18Q-45-32 8-14L7 19L-19 37L-58 22L-76 11Z",steel);
+   for(let i=0;i<4;i++)line("M-63 "+(i*8-13)+"l32 9",gold,1.8);
+   path("M58-66L88-82L105-58L90-62L73-43Z",steel);
+   line("M65-66L87-76L99-61",gold,3)
+  }
+  if(heavy&&level===3)path("M-64-6L-18 9L-27 44L-44 32L-68 38Z",steel);
+  if(heavy&&level>=2)for(let i=0;i<4;i++)path("M"+(39+6*i)+" "+(-23-4*i)+"l6 0l-2 33l-6 4Z",steel,ink,1)
+ }
+
+ function leg(){
+     path("M-11-5L10-5L7 24L-8 24Z","#564b41");
+     line("M-9 0L8 4L-7 9L8 14L-7 19","#cfb68f",2.6);
+     path("M-9 23L8 22L13 29L22 26L20 35L-10 35Z",hair);
+     line("M-8 33H18L21 29","#b48958",2);return
+ }
+ function shield(){
+  if(u.shield==="round")g.scale(.88,.86);
+  g.scale(.65+.16*level,.62+.2*level);qinShield()
+ }
+ function shoulder(){
+    if(u.coat==="scale"&&!u.horse){
+     path("M-15-8L10-11L16 16L-16 18Z",steel);
+     laced(-15,-9,3,level===3?4:3,10,8);
+     if(u.role==="guard"){path("M-21-13L9-15L20-1L-20 5Z",steel);line("M-18 1L15-4","#bd4028",3);if(level>=2)laced(-21,4,4,level,10,8)}
+    }else{
+     path("M-14 14L-11-8Q0-14 10-7L14 14Z",red);
+     line("M-13 9L14 9",hair,4);
+    }
+ }
+ function weapon(){
+  if(specialWeapon())return true;
+  if(u.weapon==="none"||u.weapon==="bow")return false;
+  if(["spear","halberd","hoe","ge","lance"].includes(u.weapon)){
+   g.scale(1+(level-1)*.1,.84+.065*level);
+   path("M-3 80L-3-116L3-116L3 80Z","#8f4830");
+   line("M1 72V-115",gold,1);
+   if(u.weapon!=="hoe"){
+    path("M-5-112L-3-126H3L5-112Z",bronze);
+    if(u.weapon!=="ge")path("M0-152L8-127L0-118L-8-127Z","#b6b37b");
+    if(["ge","halberd"].includes(u.weapon)){
+     path("M-13-117L44-122L27-108L8-107L5-88L-4-90L-4-110H-13Z","#b69b59");
+     line("M1-114L33-118M1-110V-94",light,1.8);
+    }
+    line("M-4-107H5M-4-101H5M-4 62H5","#c53f29",4)
+   }else path("M-6-117L31-112L25-98L-6-107Z","#849398");
+   path("M-5-114H5V-106H-5ZM-5 75H5V83H-5Z",gold);
+  }else{
+    path("M-4 18H4V-19H-4Z",hair);oval(0,19,8,3,bronze);
+    path("M-7-15L-5-87L0-106L6-87L7-15Z","#ccc285");
+    path("M0-103L5-85L6-15H0Z","#7a8a72",null);
+    path("M-12-17L0-22L13-17L11-11H-11Z",bronze);
+    line("M-3 4H3M-3 10H3",gold,2)
+  }
+  return true
+ }
+ function cape(){path("M-14-46L-65-28L-50-29L-73-13L-50-15L-21-36Z",red)}
+ return {head:u.role!=="worker"&&u.helm!=="rome"?qinHead:null,crest,robe,leg:u.horse?null:leg,
+  shield,shoulder,mount:horseKit,backKit,kit,cape,weapon,bowScale:.83+.09*level}
+}

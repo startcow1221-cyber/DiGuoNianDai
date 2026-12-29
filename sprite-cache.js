@@ -4,7 +4,11 @@ const frames=new Map();
 // margins, keeping the world anchor and extra space for long weapons and falls.
 const pixelBudget=150*192*184;
 let framePixels=0;
+// 其他国家每个动作的画面范围由 放进游戏.cjs 量好，写在 人物边界.json。没量过的用整张画布。
 function bounds(v,motion){
+ const box=boxes[v.side+"_"+v.role]?.[motion];
+ if(box)return box;
+ if(v.side!=="QIN"&&v.side!=="CHU")return [96,142,192,184];
  const role=v.role,wide=v.horse||role==="banner"||role==="phoenix";
  if(motion==="death")return wide?[88,112,152,160]:[80,104,144,144];
  if(role==="phoenix")return [72,120,144,128];
@@ -20,7 +24,7 @@ function sprite(side,role,tier,motion,elapsed,r=1,team=-1){
  const id=side.toUpperCase()+"_"+role+"_L"+tier;
  const model=models.get(id);if(!model)return;
  const {v,actions}=model;
- if(motion!=="withdraw"&&!Object.hasOwn(actions,motion))motion="idle";
+ if(motion!=="withdraw"&&!Object.hasOwn(actions,motion))motion=motion==="carry"?"move":"idle";
  const [,duration,loop]=motion==="withdraw"?withdrawClip:actions[motion];
  const count=Math.max(4,Math.round(duration*(motion==="idle"?5:12)));
  const progress=Math.max(0,elapsed)/duration;
@@ -50,4 +54,5 @@ function icon(canvas,side,role,tier,team=-1){
  const s=Math.min(canvas.width/310,canvas.height/(model.v.horse?333:272));
  g.translate(canvas.width*(role==="banner"?.36:.48),canvas.height*.94);g.scale(s,s);paint(g,uniformColors[team]?{...model.v,uniform:uniformColors[team]}:model.v,"idle",.1);
 }
-return {sprite,icon,uniformColors};
+const has=(side,role,motion)=>!!models.get(side.toUpperCase()+"_"+role+"_L1")&&Object.hasOwn(models.get(side.toUpperCase()+"_"+role+"_L1").actions,motion);
+return {sprite,icon,has,uniformColors};

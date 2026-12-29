@@ -9,10 +9,10 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
  assert.equal(await count(),51);await p.waitForTimeout(220);
  await p.screenshot({path:"楚军工坊.png"});
  const save=async id=>{const [d]=await Promise.all([p.waitForEvent('download'),p.click('#'+id)]);return fs.readFileSync(await d.path())};
- const db=JSON.parse(await save("save"));assert.equal(db.list.length,104);
+ const db=JSON.parse(await save("save"));const total=db.list.length;
  db.list=db.list.filter(i=>i.side!=="CHU");db.id=db.list[0].id;db.list[0].name="旧工程检查";
  await p.setInputFiles("#file",{name:"old.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(db))});
- await p.waitForFunction(()=>document.querySelector("#total").textContent.includes("104"));
+ await p.waitForFunction(n=>parseInt(document.querySelector("#total").textContent)===n,total);
  await p.click("[data-n=QIN]");assert.equal(await count(),48);assert.equal(await p.locator("#roster button").first().getAttribute("title"),"旧工程检查");
  await p.click("[data-n=CHU]");await p.selectOption("#tier","3");assert.equal(await count(),17);
  await p.selectOption("#kind","banner");await p.click("#roster button");await p.click("#levels button:first-child");

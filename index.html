@@ -17,19 +17,6 @@
     background: radial-gradient(ellipse at 50% 25%, #3a3228 0%, #1b1916 72%); }
   #start h1 { font-size: 54px; letter-spacing: 14px; color: #f0d393; text-shadow: 0 4px 18px rgba(0,0,0,.7); margin-bottom: 8px; }
   #start .sub { font-size: 14px; letter-spacing: 5px; color: #a89a82; margin-bottom: 36px; }
-  .cards { display: flex; gap: 28px; margin-bottom: 28px; }
-  .card { width: 250px; padding: 24px 22px; border-radius: 12px; cursor: pointer; border: 2px solid rgba(240,211,147,.25);
-    background: linear-gradient(160deg, rgba(255,255,255,.06), rgba(0,0,0,.25)); transition: transform .18s, border-color .18s, box-shadow .18s; }
-  .card:hover { transform: translateY(-6px); border-color: #f0d393; box-shadow: 0 14px 34px rgba(0,0,0,.5); }
-  .card.selected { border-color: #f0d393; box-shadow: 0 0 0 3px rgba(240,211,147,.25), 0 14px 34px rgba(0,0,0,.5); }
-  .crest { width: 84px; height: 84px; margin: 0 auto 14px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-    font-weight: 700; font-size: 25px; letter-spacing: 2px; border: 3px solid; }
-  .chu .crest { background: linear-gradient(145deg,#8f2d22,#5b1a14); border-color: #e8c37a; color: #f6dc9f; }
-  .qin  .crest { background: linear-gradient(145deg,#2c2b2a,#111112); border-color: #d8b56d; color: #e8c37a; }
-  .card h2 { text-align: center; font-size: 24px; letter-spacing: 4px; margin-bottom: 4px; }
-  .card .en { text-align: center; font-size: 11px; letter-spacing: 3px; color: #9d8f79; margin-bottom: 14px; }
-  .card ul { list-style: none; font-size: 13px; line-height: 1.9; color: #d7ccb6; }
-  .card li::before { content: "· "; color: #e8c37a; }
   .start-note { font-size: 12px; color: #8d806c; margin-top: 16px; letter-spacing: 1px; }
   #btnStart { padding: 13px 46px; font-size: 17px; letter-spacing: 6px; color: #241d15; font-weight: 700;
     background: linear-gradient(180deg,#f3d89b,#d2a95c); border: none; border-radius: 6px; cursor: pointer; }
@@ -115,15 +102,12 @@
 <div id="start">
   <h1>帝国战争</h1>
   <div class="sub">双桥河谷　·　选择阵营</div>
-  <div class="cards">
-    <div class="card qin selected" data-faction="qin">
-      <canvas class="leader" data-role="elite" width="240" height="180"></canvas>
-      <h2>秦国</h2><ul><li>步兵靠拢结阵减伤</li><li>强弩破甲 · 重骑冲锋</li></ul>
+  <div id="picker">
+    <div id="duel">
+      <button class="banner" data-slot="me"><small>我方</small><strong></strong><canvas class="leader" width="240" height="180"></canvas><ul></ul></button>
+      <button class="banner" data-slot="foe"><small>对手</small><strong></strong><canvas class="leader" width="240" height="180"></canvas><ul></ul></button>
     </div>
-    <div class="card chu" data-faction="chu">
-      <canvas class="leader" data-role="phoenix" width="240" height="180"></canvas>
-      <h2>楚国</h2><ul><li>林中伏击 · 火箭烧营</li><li>骑射游击 · 凤旗护军</li></ul>
-    </div>
+    <div id="realms" role="group" aria-label="选择国家"></div>
   </div>
   <div id="levels" role="group" aria-label="选择难度">
     <button data-level="easy">初战</button><button data-level="normal" aria-pressed="true">标准</button><button data-level="hard">百战</button>
@@ -194,7 +178,7 @@
 <dialog id="breakMenu" aria-labelledby="breakTitle">
   <h2 id="breakTitle">战局暂停</h2>
   <p id="missionHelp">双桥河谷　·　摧毁敌方王宫获胜</p>
-  <div class="ordersHelp">选战斗兵，点移动再点小地图问号。驻留 3 秒搜遗迹、救流民，6 秒占金脉、粮仓或望楼。敌我同场停产，失守可夺回。<br>驻桥 8 秒夺补给，交战时停发。先拆关门和外围楼台，削弱王宫。投石车停稳 1.6 秒后开火。<br>秦步兵相距 74 以内减伤 10%，盾兵自动挡箭。楚步射林中增伤 25%、减伤 20%，待命 1.5 秒可伏击，出击两秒内首击增伤 60%。长矛兵用警戒拒骑，骑兵直冲射手，楚骑射推进时射后退避，弩兵破重甲。<br>单指拖动看战场，双指缩放。双击士兵选中同类，再点「推进」和目标位置，部队会沿途攻击。<br>点小地图切换视角，拖动可巡视。连点军营可轮换步、射、骑和攻城营地。选农夫点受损建筑，每修复 10 生命花 1 金。选建筑后切到建造栏可拆除。</div>
+  <div class="ordersHelp">选战斗兵，点移动再点小地图问号。驻留 3 秒搜遗迹、救流民，6 秒占金脉、粮仓或望楼。敌我同场停产，失守可夺回。<br>驻桥 8 秒夺补给，交战时停发。先拆关门和外围楼台，削弱王宫。投石车停稳 1.6 秒后开火。<br>盾兵自动挡箭。<span id="nationHelp"></span>长矛兵用警戒拒骑，骑兵直冲射手，弩兵破重甲。<br>单指拖动看战场，双指缩放。双击士兵选中同类，再点「推进」和目标位置，部队会沿途攻击。<br>点小地图切换视角，拖动可巡视。连点军营可轮换步、射、骑和攻城营地。选农夫点受损建筑，每修复 10 生命花 1 金。选建筑后切到建造栏可拆除。</div>
   <label>音效音量<input type="range" id="volume" min="0" max="100" value="70"></label>
   <label>画面模式<select id="quality"><option value="auto">均衡</option><option value="low">省电</option><option value="high">清晰</option></select></label>
   <button id="leaveStory" hidden>退出本关，返回战役</button><button id="resume">继续战斗</button>
@@ -241,9 +225,23 @@
 
 <script src="navigation.js?v=crowd1"></script>
 <script src="valley.js"></script>
-<script src="battle-art.js?v=crowd1"></script>
+<script src="nations/common.js"></script>
+<script src="nations/qin.js"></script>
+<script src="nations/chu.js"></script>
+<script src="nations/qi.js"></script>
+<script src="nations/yan.js"></script>
+<script src="nations/zhao.js"></script>
+<script src="nations/wei.js"></script>
+<script src="nations/hanguo.js"></script>
+<script src="nations/hanchao.js"></script>
+<script src="nations/tang.js"></script>
+<script src="nations/song.js"></script>
+<script src="nations/yuan.js"></script>
+<script src="nations/ming.js"></script>
+<script src="nations/qing.js"></script>
+<script src="battle-art.js?v=nations1"></script>
 <script src="war-ui.js"></script>
 <script src="realm.js"></script>
-<script src="game.js?v=crowd1"></script>
+<script src="game.js?v=nations1"></script>
 </body>
 </html>

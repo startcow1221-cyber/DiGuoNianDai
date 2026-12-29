@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>赵国 · 投石车</title>
+<style>
+body{margin:0;background:#f6efdf;font:16px/1.6 system-ui;color:#402934}
+main{max-width:600px;margin:auto;padding:18px}h1{font:700 26px "Songti SC",serif}
+img{display:block;max-width:100%;margin:auto}figure{margin:0;background:#ebdec7;padding:6%}
+button{font:inherit;background:#552d42;color:#fff3d9;border:0;border-radius:6px;padding:.5em 1em;cursor:pointer}
+</style>
+<main><h1>赵国 · 投石车</h1>
+<figure><img id="show" alt="双轮低车，斜叉木架，绛色皮搭和卷云轮毂"></figure>
+<p>游戏器械，造型为原创推演。可离线导出透明底图。</p>
+<button id="save">导出 zhao-catapult.png</button></main>
+<script>
+'use strict';
+function siegePng(scale=1){
+ const cv=document.createElement('canvas');cv.width=360*scale;cv.height=270*scale;
+ const g=cv.getContext('2d',{willReadFrequently:true});g.scale(scale,scale);g.translate(174,242);
+ g.lineJoin='round';g.lineCap='round';
+ const ink='#301f27',wood='#90442a',light='#d7864c',hide='#662e42',gold='#e9ad55',bone='#ffdfa0',iron='#514351';
+ function mark(d,col,stroke=ink,w=2.6){
+  const p=new Path2D(d);
+  if(col){g.fillStyle=col;g.fill(p)}
+  if(stroke){g.lineWidth=w;g.strokeStyle=stroke;g.stroke(p)}
+ }
+ function stripe(d,col,w){mark(d,null,col,w)}
+ function bar(d,col,w){
+  stripe(d,ink,w+4.5);stripe(d,col,w)
+ }
+ function at(x,y,a,fn){g.save();g.translate(x,y);g.rotate(a);fn();g.restore()}
+ function disc(x,y,r,col,stroke=ink,w=2.4){
+  g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=col;g.fill();
+  if(stroke){g.strokeStyle=stroke;g.lineWidth=w;g.stroke()}
+ }
+ function hub(x,y,r){
+  at(x,y,0,()=>{
+   g.scale(r/20,r/20);disc(0,0,20,gold);disc(0,0,16,hide);
+   stripe('M13 2C13-14-10-16-11-1C-12 12 5 15 7 4C8-2 0-6-3-1Q-5 3 0 4',bone,3.8)
+  })
+ }
+ function wheel(x,y,far){
+  at(x,y,0,()=>{
+   if(far)g.scale(.88,.88);
+   const col=far?'#71412e':'#b46335';
+   for(let j=0;j<6;j++)at(0,0,j*Math.PI/6+.17,()=>{
+    bar('M-42 0H42',col,5);
+    if(!far)stripe('M-42-1H42',gold,1.4)
+   });
+   for(const [r,w,c] of [[46,17,ink],[46,12,col],[50,2,far?wood:gold],[42,2,far?wood:light]]){
+    g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.strokeStyle=c;g.lineWidth=w;g.stroke()
+   }
+   for(let j=0;j<12;j++)at(0,0,j*Math.PI/6+.17,()=>disc(46,0,2.8,far?wood:bone,ink,1.4));
+   hub(0,0,20)
+  })
+ }
+ function beam(x,y,a,b,w,dark=false){
+  at(x,y,Math.atan2(b-y,a-x),()=>{
+   const len=Math.hypot(a-x,b-y);g.translate(0,-w/2);
+   mark('M0 0h'+len+'v'+w+'H0Z',dark?'#603131':wood);
+   stripe('M3 3H'+(len-3),dark?'#965434':light,2.7);
+   for(const xx of [10,len-10])at(xx,0,0,()=>{
+    mark('M-4-2H4V'+(w+2)+'H-4Z',iron,ink,1.7);disc(0,w/2,2,gold,null)
+   })
+  })
+ }
+ // 远轮及车架。近侧大轮挡住轴和两根撑脚的内端。
+ wheel(32,-64,true);beam(-101,-73,109,-73,14,true);
+ beam(-61,-75,44,-163,13,true);beam(85,-74,1,-164,13,true);
+ for(let i=0;i<3;i++)at(-91+i*22,-57,0,()=>{
+  mark('M-14 2L-10-11L-1-15L12-10L15 2L4 8H-9Z','#7f7771');stripe('M-9-6L-2-11L6-8','#bfb1a0',3)
+ });
+ // 皮兜系于长臂上端，短臂下的绳结从车尾垂下。
+ bar('M123-214Q92-187 94-153M124-214Q146-190 151-155','#d5ac69',4);
+ mark('M98-157L101-174L118-185L137-180L148-166L146-145L131-134L107-139Z','#706d70');
+ mark('M102-159L105-172L120-182L135-176L126-169L124-157Z','#b4aaa1',null);
+ stripe('M108-169L119-177L126-176','#e0d6bd',3);
+ mark('M93-162Q123-140 152-163L147-139L124-127L101-136Z',hide);
+ stripe('M98-154Q125-137 148-155M105-139L124-132L142-141',gold,3);
+ for(const x of [101,122,145])disc(x,x===122?-141:-149,2.5,bone,null);
+ for(let i=0;i<3;i++)at(-78+i*7,-115,0,()=>{
+  bar('M0 0Q-9 27 '+(-61+i*9)+' 75',gold,4);
+  at(-61+i*9,75,.7,()=>bar('M-8 0H8',wood,6))
+ });
+ at(-78,-112,Math.atan2(-102,202),()=>{
+  mark('M-5-11L225-6L229 7L-6 12Z',wood);
+  stripe('M0-7L222-3',light,3);
+  for(const x of [2,12,53,124,169,213])at(x,0,0,()=>{
+   const h=x>110?9:13;bar('M0-'+h+'V'+h,x<20?gold:iron,6);disc(0,0,2,bone,null)
+  })
+ });
+ beam(-90,-55,20,-171,16);beam(74,-55,-33,-169,16);
+ hub(-5,-149,14);
+ beam(-111,-45,125,-45,18);
+ mark('M-113-35H116L98-22H-90Z','#693333');
+ for(const x of [-97,64,109])at(x,-46,0,()=>bar('M0-9V12',iron,6));
+ // 绛色护革与浅色双折边，呼应骑兵马胸带。
+ mark('M43-60H100L95-20L73-6L48-19Z',hide);
+ stripe('M49-54H94L90-23L73-12L54-23Z',gold,3);
+ stripe('M60-44L72-30L85-44M61-33L72-21L84-33',bone,3.6);
+ for(const x of [53,90])disc(x,-54,3.7,gold);
+ wheel(-19,-53,false);
+ const wash=g.createLinearGradient(-100,-230,105,0);
+ wash.addColorStop(0,'#ffe5a637');wash.addColorStop(.58,'#f3b66a03');wash.addColorStop(1,'#20112240');
+ g.globalCompositeOperation='source-atop';g.fillStyle=wash;g.fillRect(-174,-242,360,270);
+ // 紧裁后保留两像素透明边，导出与屏幕缩放无关。
+ const w=cv.width,h=cv.height,a=g.getImageData(0,0,w,h).data;
+ let l=w,r=0,t=h,b=0;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(a[(y*w+x)*4+3]>0){
+  l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y)
+ }
+ if(!l||!t||r>=w-1||b>=h-1)throw Error('绘图越界');
+ const cut=document.createElement('canvas');cut.width=r-l+5;cut.height=b-t+5;
+ cut.getContext('2d').drawImage(cv,2-l,2-t);return cut.toDataURL()
+}
+document.getElementById('show').src=siegePng(2);
+document.getElementById('save').onclick=()=>{
+ const a=document.createElement('a');a.download='zhao-catapult.png';a.href=siegePng();a.click()
+};
+</script></html>

@@ -12,6 +12,7 @@ for(const dir of ["assets/buildings","assets/dynasties","assets/kingdoms"]){
   }
 }
 const html=read("index.html")
+.replace(/<script src="(nations\/[\w-]+\.js)"><\/script>/g,(_,f)=>"<script>"+read(f)+"</script>")
 .replace('<link rel="stylesheet" href="command-scroll.css">',()=>"<style>"+read("command-scroll.css")+"</style>")
 .replace('<script src="war-ui.js"></script>',()=>"<script>"+read("war-ui.js")+"</script>")
 .replace('<script src="realm.js"></script>',()=>"<script>"+read("realm.js")+"</script>")

@@ -9,29 +9,33 @@ function emit(name,ext,bytes){
  return path;
 }
 (async()=>{
+ // 公用图一包，每国一包，开局只下载对战两国的。
  const files=fs.readFileSync('duo-files.txt','utf8').trim().split(/\r?\n/).filter(f=>/^assets\/(kingdoms|dynasties)\//.test(f)||/^assets\/buildings\/(goldmine|granary|grainvault|academy|house|beacon)\.png$/.test(f));
- const parts=[],sizes={};let total=0;
+ const packs={};let total=0;
  for(const file of files){
-   const key=file.split('/').pop().replace('.png','');
+   const key=file.split('/').pop().replace('.png',''),pack=packs[file.includes('/buildings/')?'shared':key.split('-')[0]]??={sizes:{},parts:[]};
    const im=sharp(file);total+=fs.statSync(file).size;
    // Cap neutral map decorations only. Preserve full faction silhouettes and transparency.
    if(file.includes('/buildings/'))im.resize(480,480,{fit:'inside',withoutEnlargement:true});
    const bytes=await im.webp({quality:88,alphaQuality:98,effort:5,smartSubsample:true}).toBuffer();
-   if(sizes[key])throw Error(key);
-   sizes[key]=bytes.length;parts.push(bytes);
+   if(pack.sizes[key])throw Error(key);
+   pack.sizes[key]=bytes.length;pack.parts.push(bytes);
  }
- if(parts.length!==46)throw Error('unexpected art count');
- const pack=Buffer.concat([Buffer.from(JSON.stringify(sizes)+'\n'),...parts]);
- const art=emit('art','bin',pack);
+ const art={};let packed=0;
+ for(const [id,{sizes,parts}] of Object.entries(packs)){
+   if(parts.length!==(id==='shared'?6:20))throw Error('unexpected art count '+id+' '+parts.length);
+   const data=Buffer.concat([Buffer.from(JSON.stringify(sizes)+'\n'),...parts]);packed+=data.length;
+   art[id]=emit('art-'+id,'bin',data);
+ }
  let html=fs.readFileSync('index.html','utf8');
  const scripts=[],styles=[];
- html=html.replace(/<script src="([\w-]+\.js)(?:\?[^"]*)?"><\/script>/g,(_,file)=>{scripts.push(file);return ''})
+ html=html.replace(/<script src="((?:nations\/)?[\w-]+\.js)(?:\?[^"]*)?"><\/script>/g,(_,file)=>{scripts.push(file);return ''})
  .replace(/<link rel="stylesheet" href="([\w-]+\.css)">/g,(_,file)=>{styles.push(file);return ''});
-if(scripts.length!==6||styles.length!==2)throw Error('check page dependencies');
+if(scripts.filter(f=>!f.startsWith('nations/')).length!==6||styles.length!==2)throw Error('check page dependencies');
  const script=emit('game','js',scripts.map(f=>fs.readFileSync(f,'utf8')).join('\n;\n'));
  const css=emit('style','css',styles.map(f=>fs.readFileSync(f,'utf8')).join('\n'));
  html=html.replace('</head>',`<link rel="stylesheet" href="${css}"><script defer src="${script}" onerror="document.addEventListener('DOMContentLoaded',()=>{document.getElementById('artProgress').textContent='下载失败，请刷新重试'})"></script>
-<link id="artPack" rel="preload" href="${art}" as="fetch" crossorigin="anonymous" fetchpriority="low"></head>`);
+<script>window.artPacks=${JSON.stringify(art)}</script></head>`);
  fs.writeFileSync(dir+'/index.html',html);
- console.log({total,packed:pack.length,script,css,art});
+ console.log({total,packed,script,css,art});
 })().catch(e=>{console.error(e);process.exitCode=1});

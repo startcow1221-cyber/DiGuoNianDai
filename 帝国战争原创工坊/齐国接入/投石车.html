@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><title>齐国投石车</title>
+<style>body{margin:0;padding:24px;background:#efe5cf;color:#4b3020;font:16px/1.7 "Songti SC","SimSun",serif}canvas{display:block;max-width:100%;background:#d9cda9}button{font:inherit;padding:8px 18px;margin-top:14px}</style>
+<h1>齐国投石车</h1>
+<p>原创程序绘制，双击即可离线打开。按钮导出游戏用的透明 PNG，文件名 qi-catapult.png。</p>
+<canvas id="show" width="640" height="600"></canvas>
+<button id="save">导出 PNG</button>
+<script>
+'use strict';
+const ink='#362116',wood='#a24b32',dark='#6d3425',iron='#4a4c4d',gold='#e6b767',rope='#e2bd7c',bone='#ffe7bf',hide='#8c5a36';
+let c;
+const tint=(col,n)=>'#'+col.slice(1).match(/../g).map(x=>Math.min(255,Math.max(0,parseInt(x,16)+n)).toString(16).padStart(2,'0')).join('');
+function path(pts,fill,stroke=ink,w=1.8){c.beginPath();for(const p of pts)c.lineTo(...p);if(fill){c.closePath();c.fillStyle=fill;c.fill()}if(stroke){c.strokeStyle=stroke;c.lineWidth=w;c.stroke()}}
+const line=(a,b,x,y,col=ink,w=1)=>path([[a,b],[x,y]],null,col,w);
+const box=(x,y,w,h,col)=>path([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],col);
+const dot=(x,y,r,col)=>{c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,7);c.fill()};
+function local(x,y,s,fn){c.save();c.translate(x,y);c.scale(s,s);fn();c.restore()}
+function beam(x,y,a,b,w,col=wood){line(x,y,a,b,ink,w+3);line(x,y,a,b,col,w);line(x-1,y-w*.24,a-1,b-w*.24,tint(col,50),w*.16)}
+function curve(x,y,u,v,a,b,col,w){c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(u,v,a,b);c.strokeStyle=col;c.lineWidth=w;c.stroke()}
+const cord=(x,y,u,v,a,b,w=3)=>{curve(x,y,u,v,a,b,ink,w+2.2);curve(x,y,u,v,a,b,rope,w)};
+function wheel(x,y,r,far){
+ const col=far?dark:'#b27d49';
+ local(x,y,r/32,()=>{
+  for(let i=0;i<10;i++){c.save();c.rotate(i*Math.PI/5+.16);beam(5,0,27,0,3.4,far?dark:'#c08a55');c.restore()}
+  for(const [q,k,w] of [[28,ink,10],[28,col,6],[30.2,tint(col,40),1.3]]){c.beginPath();c.arc(0,0,q,0,7);c.strokeStyle=k;c.lineWidth=w;c.stroke()}
+  dot(0,0,10.5,ink);dot(0,0,8,far?iron:gold);dot(0,0,3.6,ink)
+ })
+}
+function stone(x,y,r){
+ path(Array.from({length:11},(_,i)=>{const a=i*Math.PI*2/11,q=r*(1+.07*Math.sin(i*2.7));return[x+q*Math.cos(a),y+q*Math.sin(a)]}),'#716d62',ink,2.4);
+ dot(x-r*.24,y-r*.28,r*.5,'#96917f');dot(x-r*.34,y-r*.42,r*.2,'#c0b99f');line(x+r*.1,y+r*.35,x+r*.55,y+r*.15,'#524e46',1.6)
+}
+// 对应《墨子》的藉车：两柱夹一长杆，转轴把长杆分成三比一，接头包铁。车架和四轮为推演。
+function siege(ctx){
+ c=ctx;c.lineJoin='round';c.lineCap='butt';
+ const top=[0,-140],ang=-2.42,long=147,short=49,at=d=>[top[0]+d*Math.cos(ang),top[1]+d*Math.sin(ang)];
+ // 远侧的轮、柱压暗，和近侧错开。
+ wheel(-49,-38,28,true);wheel(75,-38,28,true);
+ beam(-86,-54,104,-54,9,dark);
+ beam(12,-54,12,-147,10,dark);
+ beam(-34,-54,8,-124,7,dark);beam(64,-54,16,-124,7,dark);
+ // 长杆穿过两柱之间。
+ const [ax,ay]=at(long),[bx,by]=at(-short);
+ path([[bx+7.5,by-8.5],[ax+4,ay-5],[ax-5,ay+5],[bx-7.5,by+8.5]],wood,ink,2.6);
+ line(bx+3,by-4,ax+1.5,ay-1.5,tint(wood,58),3);
+ for(const d of [-26,40,78,116]){const [x,y]=at(d),h=23-Math.max(0,d)*.06;local(x,y,1,()=>{c.rotate(ang);box(-4.5,-h/2,9,h,d===78?gold:iron)})}
+ // 短臂横木，拉索垂向车前。
+ for(const [x,y,u,v] of [[74,-91,88,-22],[84,-84,104,-14],[95,-80,121,-19],[61,-84,72,-14]]){cord(bx+5,by+5,x,y,u,v);beam(u-6,v,u+6,v+1,4,wood)}
+ local(bx,by,1,()=>{c.rotate(ang+Math.PI/2);beam(-17,0,17,0,9,dark);for(const x of [-9,0,9])line(x,-6,x,6,rope,3.4)});
+ // 皮兜与石弹。
+ cord(ax,ay,ax-22,ay+28,ax-25,ay+58,3.6);cord(ax,ay,ax+17,ay+25,ax+17,ay+58,3.6);
+ stone(ax-4,ay+61,22);
+ path([[ax-29,ay+56],[ax-25,ay+77],[ax-4,ay+89],[ax+17,ay+77],[ax+21,ay+56],[ax+12,ay+71],[ax-4,ay+77],[ax-20,ay+71]],hide,ink,2.2);
+ line(ax-18,ay+79,ax+9,ay+80,tint(hide,45),1.6);dot(ax,ay,7.5,ink);dot(ax,ay,4.6,gold);
+ // 近侧立柱、斜撑和轴座。
+ beam(-46,-46,-5,-122,10);beam(50,-46,5,-122,10);
+ beam(0,-46,0,-150,13);
+ for(const y of [-150,-68])box(-9.5,y,19,8,iron);
+ box(-14,-154,28,28,iron);path([[-14,-154],[14,-154],[10,-149],[-10,-149]],'#7b7e7c',null);
+ dot(0,-140,10,ink);dot(0,-140,7.6,gold);dot(0,-140,3,ink);
+ // 车架与齐瓦当树纹。
+ beam(-101,-47,101,-47,14);
+ for(const x of [-94,-38,38,94])box(x-4,-56,8,18,iron);
+ path([...Array.from({length:13},(_,i)=>[24*Math.cos(Math.PI+i*Math.PI/12),-41+24*Math.sin(Math.PI+i*Math.PI/12)])],'#5a2f22',ink,2);
+ curve(-20,-42,0,-83,20,-42,gold,1.6);line(0,-43,0,-61,gold,2.6);
+ for(const s of [-1,1]){curve(0,-46,s*8,-46,s*13,-52,gold,2.2);curve(0,-53,s*6,-53,s*8,-58,gold,2)}
+ // 车上备弹。
+ stone(-76,-63,9);stone(-58,-62,8.5);stone(-67,-75,8.5);
+ wheel(-66,-31,31);wheel(66,-31,31);
+ // 与建筑工作台相同的左亮右暗罩光和颗粒。
+ c.globalCompositeOperation='source-atop';
+ const g=c.createLinearGradient(-120,-230,120,-10);g.addColorStop(0,'#fff0b728');g.addColorStop(.53,'#92542a00');g.addColorStop(1,'#1a101256');
+ c.fillStyle=g;c.fillRect(-200,-300,400,330);
+ let seed=389;const next=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
+ for(let i=0;i<1800;i++){c.fillStyle=i%2?'#ffe4b327':'#170e0626';c.fillRect(300*next()-150,270*next()-260,2,1)}
+ c.globalCompositeOperation='source-over'
+}
+// 紧裁，四周留两像素，和秦楚投石车图同一规则。
+window.siegePng=(scale=1)=>{
+ const a=document.createElement('canvas');a.width=400*scale;a.height=320*scale;
+ const g=a.getContext('2d',{willReadFrequently:true});g.scale(scale,scale);g.translate(200,300);siege(g);
+ const d=g.getImageData(0,0,a.width,a.height).data;let l=a.width,r=0,t=a.height,b=0;
+ for(let y=0;y<a.height;y++)for(let x=0;x<a.width;x++)if(d[(y*a.width+x)*4+3]>10){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y)}
+ const out=document.createElement('canvas');out.width=r-l+5;out.height=b-t+5;out.getContext('2d').drawImage(a,2-l,2-t);
+ return out.toDataURL()
+};
+const show=document.getElementById('show').getContext('2d');show.scale(2.05,2.05);show.translate(160,278);siege(show);
+document.getElementById('save').onclick=()=>{const a=document.createElement('a');a.download='qi-catapult.png';a.href=siegePng();a.click()};
+</script></html>

@@ -1,0 +1,60 @@
+{
+  "name": "明朝",
+  "crest": "明",
+  "colors": {"flag": "#cf3028", "dark": "#192c4b", "light": "#ffdf8c"},
+  "leader": "shenji",
+  "units": {
+    "worker": "京畿农夫",
+    "scout": "夜不收",
+    "infantry": "长牌兵",
+    "swordsman": "腰刀手",
+    "pike": "长枪手",
+    "ge": "镋钯手",
+    "guard": "长刀卫",
+    "cavalry": "蓟镇刀骑",
+    "rider": "弓马手",
+    "archer": "步弓手",
+    "medic": "随营医士",
+    "drummer": "金鼓手",
+    "shenji": "鸟铳手",
+    "sanyan": "三眼铳骑",
+    "langxian": "狼筅手",
+    "tengpai": "藤牌手"
+  },
+  "buildings": {
+    "hq": "奉天殿",
+    "barracks": "五军营",
+    "house": "京畿瓦舍",
+    "grainvault": "通州漕仓",
+    "goldvault": "太仓银库",
+    "vault": "银作局",
+    "logistics": "张家湾漕埠",
+    "rangeCamp": "神机营",
+    "stable": "边军马厩",
+    "workshop": "军器局",
+    "guild": "密云马市",
+    "academy": "京卫武学",
+    "wall": "蓟镇边墙",
+    "gate": "京城券门",
+    "tower": "京城箭楼",
+    "ballista": "城头炮台",
+    "beacon": "蓟镇空心敌台",
+    "barricade": "连环拒马",
+    "trap": "覆草陷坑"
+  },
+  "clips": {
+    "shenji": ["load", 1.8],
+    "sanyan": ["volley", 1.5],
+    "langxian": ["sweep", 1.2],
+    "tengpai": ["crouch", 1.25]
+  },
+  "siege": "车载将军炮",
+  "ideas": [
+    "银作局取北京明墓出土银锭上的银作局铸造铭文，以炉火与银锭表现生产。",
+    "张家湾漕埠取明前期张家湾漕运终点，以泊船、粮袋和系船桩表现补给。",
+    "密云马市取地方志所记明代密云东门外马市，以马栏、布匹和钱招表现交易。",
+    "军器局取明代军器局制造火炮等军器的记载，以炉膛、炮身与木轮表现制作炮车。",
+    "蓟镇空心敌台取古北口姊妹楼的三箭窗与蓟镇敌台的楼橹、垛口，用作游戏里的警戒建筑。",
+    "京卫武学取《明史》卷七十四所记京卫武学训育幼官武生，以讲堂、阵图表现军事研习。"
+  ]
+}
