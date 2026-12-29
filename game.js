@@ -87,24 +87,31 @@ function structureArt(b){
   const faction=b.side==="player"?game.faction:b.side==="enemy"?game.enemy:null;
   return imgs[faction+"-"+b.k]||imgs[b.k];
 }
-function loadAssets(cb) {
-  const all = assetKeys.map(k => ["assets/buildings/" + k + ".png", k])
-  ;
-  for(const nation of Object.keys(FACTIONS))for(const k of factionKeys){
-    const key=nation+"-"+k;
-    all.push([(k==="catapult"?"assets/dynasties/":"assets/kingdoms/")+key+".png",key]);
-  }
-  let left = all.length, done = 0;
-  all.forEach(([url, key]) => {
-    const im = new Image();
-    im.onload = im.onerror = () => {
-      imgs[key] = im;
-      done++;
-      $("loadPct").textContent = Math.round(done / all.length * 100) + "%";
-      if (--left === 0) cb();
+// 载入一批图，失败时再试一次。
+function loadImages(list,done){
+  let left=list.length;
+  if(!left)return done();
+  const total=left;$("loadPct").textContent="0%";
+  for(const [key,url] of list){
+    const im=new Image();let tries=0;
+    im.onload=()=>finish();
+    im.onerror=()=>{if(tries++)finish();else im.src=url+"?again"};
+    const finish=()=>{
+      imgs[key]=im;$("loadPct").textContent=Math.round((total-(--left))/total*100)+"%";
+      if(!left)done();
     };
-    im.src = url;
-  });
+    im.src=url;
+  }
+}
+// 建筑图只载入对战两国的，换国后把用不到的丢掉，国家再多也不占手机内存。
+let loadingArt=false;
+function loadNations(pair,done){
+  if(loadingArt)return;
+  for(const key of Object.keys(imgs))if(key.includes("-")&&!pair.includes(key.split("-")[0]))delete imgs[key];
+  const list=pair.flatMap(n=>factionKeys.map(k=>[n+"-"+k,(k==="catapult"?"assets/dynasties/":"assets/kingdoms/")+n+"-"+k+".png"])).filter(([key])=>!imgs[key]);
+  if(!list.length)return done();
+  loadingArt=true;$("loading").style.display="flex";
+  loadImages(list,()=>{loadingArt=false;$("loading").style.display="none";done()});
 }
 
 // ==================== 工具 ====================
@@ -549,7 +556,7 @@ function storyView(){
  $("rankDetail").textContent=rankOf(score)+" · "+score+" 战功"+(next?"　距"+next[1]+"还差 "+(next[0]-score):"　最高军衔");
  $("chapters").innerHTML=book.map((e,i)=>`<button data-stage="${i}" aria-pressed="${i===preview}" ${i&&!book[i-1].stars?"disabled":""}>${i+1}　${FACTIONS[f].campaign[i]}<small>${i&&!book[i-1].stars?"未解锁":stars(e.stars)}</small></button>`).join("");
  const [story,goal,a,b]=plan(f,preview),entry=book[preview];
- $("brief").innerHTML=`<small>${levels[selectedLevel].name} · 第 ${preview+1} 关</small><h3>${FACTIONS[f].campaign[preview]}</h3><p>${story}</p><strong>★ ${goal}</strong><div>☆ ${a}<br>☆ ${b}</div><small>${entry.stars?"最高通关难度 "+levels[entry.tier].name+" · 最快 "+clockText(entry.best):"首胜 60 战功 · 额外每星 20 战功"}</small>`;
+ $("brief").innerHTML=`<small>${levels[selectedLevel].name} · 第 ${preview+1} 关 · 对阵${FACTIONS[usualFoe(f)].name}</small><h3>${FACTIONS[f].campaign[preview]}</h3><p>${story}</p><strong>★ ${goal}</strong><div>☆ ${a}<br>☆ ${b}</div><small>${entry.stars?"最高通关难度 "+levels[entry.tier].name+" · 最快 "+clockText(entry.best):"首胜 60 战功 · 额外每星 20 战功"}</small>`;
  $("supplyChoice").innerHTML=kits.map(([id,label,need])=>`<option value="${id}" ${need>score?"disabled":""}>${label}${need>score?"（"+need+" 战功）":""}</option>`).join("");
  $("supplyChoice").value=kit;
  $("launch").textContent=entry.stars?"重战本关":"出征";
@@ -951,17 +958,46 @@ function career(f,l){
 const usualFoe=f=>FACTIONS[f].foe;
 let selectedFoe=new URLSearchParams(location.search).get("enemy");
 const foeFor=f=>Object.hasOwn(FACTIONS,selectedFoe)&&selectedFoe!==f?selectedFoe:usualFoe(f);
-function foeView(){
+// 点大旗决定正在选哪一方，再点下面的印章选国。选到对方已选的国家就互换。
+let slot="me";
+function choose(id,side=slot){
   const foe=foeFor(selectedFaction);
-  $("foes").innerHTML="<span>对手</span>"+Object.entries(FACTIONS).filter(([f])=>f!==selectedFaction)
-    .map(([f,v])=>`<button data-foe="${f}" aria-pressed="${f===foe}">${v.name}</button>`).join("");
+  if(side==="me"){selectedFoe=id===foe?selectedFaction:foe;selectedFaction=id}
+  else{if(id===selectedFaction)selectedFaction=foe;selectedFoe=id}
+  levelView();
 }
-$("foes").addEventListener("click",e=>{
-  const key=e.target.closest("[data-foe]")?.dataset.foe;
-  if(key){selectedFoe=key;foeView()}
+function pickerView(){
+  const pair={me:selectedFaction,foe:foeFor(selectedFaction)};
+  for(const el of document.querySelectorAll("#duel .banner")){
+    const side=el.dataset.slot,id=pair[side],f=FACTIONS[id];
+    el.setAttribute("aria-pressed",String(side===slot));
+    if(el.dataset.nation===id)continue;
+    el.dataset.nation=id;el.style.setProperty("--cloth",f.cloth);el.style.setProperty("--dark",f.dark);
+    el.querySelector("strong").textContent=f.name;
+    el.querySelector("ul").innerHTML=f.points.map(p=>"<li>"+p+"</li>").join("");
+    BattleArt.icon(el.querySelector("canvas"),id,UT[f.leader].art||f.leader,3);
+  }
+  const box=$("realms");
+  if(!box.children.length){
+    const eras=[...new Set(Object.values(FACTIONS).map(f=>f.era))];
+    box.innerHTML=eras.map(era=>'<div class="era"><i>'+era+"</i>"+Object.values(FACTIONS).filter(f=>f.era===era)
+      .map((f,i)=>`<button data-nation="${f.id}" aria-label="${f.name}" style="--cloth:${f.cloth};--dark:${f.dark};${i%7?"":"grid-column:2"}">${f.crest}</button>`).join("")+"</div>").join("");
+  }
+  for(const b of box.querySelectorAll("button")){
+    const side=b.dataset.nation===pair.me?"me":b.dataset.nation===pair.foe?"foe":"";
+    b.className=side;b.setAttribute("aria-pressed",String(!!side));
+  }
+}
+$("duel").addEventListener("click",e=>{
+  const side=e.target.closest("[data-slot]")?.dataset.slot;
+  if(side){slot=side;pickerView()}
+});
+$("realms").addEventListener("click",e=>{
+  const id=e.target.closest("[data-nation]")?.dataset.nation;
+  if(id)choose(id);
 });
 function levelView(){
-  foeView();
+  if(typeof BattleArt!=="undefined")pickerView();
   const history=career(selectedFaction,selectedLevel);
   $("levelHint").textContent=levels[selectedLevel].note+(history.played?" · "+history.wins+"胜/"+history.played+"局":"");
   document.querySelectorAll("[data-level]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.level===selectedLevel)));
@@ -2668,7 +2704,7 @@ function refreshUI() {
     }
     if(body._html!==html||body._nation!==game.faction){
       body.innerHTML=html;body._html=html;body._nation=game.faction;
-      for(const icon of body.querySelectorAll("[data-structure]"))icon.src=imgs[game.faction+"-"+icon.dataset.structure].src;
+      for(const icon of body.querySelectorAll("[data-structure]"))icon.src=imgs[game.faction+"-"+icon.dataset.structure]?.src||"";
     }
   } else if (activeTab === "train") {
     const prod = sel.filter(o => o.built && o.side === "player" && production(o.k));
@@ -2758,10 +2794,6 @@ function pickAt(wx, wy) {
   return null;
 }
 
-document.querySelectorAll(".card").forEach(c => c.addEventListener("click", () => {
-  document.querySelectorAll(".card").forEach(x => x.classList.remove("selected"));
-  c.classList.add("selected"); selectedFaction = c.dataset.faction;levelView();
-}));
 $("story").addEventListener("click",()=>openStory());
 $("backStart").addEventListener("click",()=>$("campaign").close());
 $("chapters").addEventListener("click",e=>{
@@ -2792,22 +2824,25 @@ function prepareBattle(){
   initGame(selectedFaction);resize();
   const m=game.mission;
   $("leaveStory").hidden=!m;
+  $("nationHelp").textContent=nationOf("player").help+nationOf("enemy").help;
   $("missionHelp").textContent=m?[FACTIONS[game.faction].campaign[m.id],...plan(game.faction,m.id).slice(1),"攻破敌方王宫也可获胜"].join(" · "):"双桥河谷 · 摧毁敌方王宫获胜";
   $("btnAgain").textContent="再来一局";$("changeSide").textContent="换阵营 / 难度";
   toast(m?plan(game.faction,m.id)[1]:spec("stable").name+"训练斥候 · 点移动，再点小地图问号");
 }
 $("btnStart").addEventListener("click",()=>{chapter=-1;beginBattle()});
 function beginBattle(){
-  $("start").style.display = "none";
-  $("hud").style.display = "flex";
-  $("panel").style.display = "flex";
-  $("miniWrap").style.display = "block";
-  $("hint").style.display = "block";
-  unlockAudio();started = true;
-  prepareBattle();
+  unlockAudio();
+  loadNations([selectedFaction,chapter<0?foeFor(selectedFaction):usualFoe(selectedFaction)],()=>{
+    $("start").style.display = "none";
+    $("hud").style.display = "flex";
+    $("panel").style.display = "flex";
+    $("miniWrap").style.display = "block";
+    $("hint").style.display = "block";
+    started = true;
+    prepareBattle();
+  });
 }
-function restart(preFaction) {
-  if (preFaction) { selectedFaction = preFaction; document.querySelectorAll(".card").forEach(x => x.classList.toggle("selected", x.dataset.faction === preFaction)); }
+function restart() {
   $("result").style.display = "none";
   if (!started) { $("start").style.display = "flex"; return; }
   prepareBattle();
@@ -3249,13 +3284,13 @@ try{const key=localStorage.getItem("valley-level");if(Object.hasOwn(levels,key))
 levelView();
 preferences();
 $("loading").style.display="flex";
-loadAssets(() => {
+loadImages(assetKeys.map(k=>[k,"assets/buildings/"+k+".png"]),() => {
   landscape??=paintValley(terrain,WORLD_W,WORLD_H);
   $("loading").style.display = "none";
   const auto = new URLSearchParams(location.search).get("autostart");
   if (Object.hasOwn(FACTIONS,auto)) {
     selectedFaction = auto;
-    document.querySelectorAll(".card").forEach(x => x.classList.toggle("selected", x.dataset.faction === auto));
+    levelView();
     $("btnStart").click();
   }
 });

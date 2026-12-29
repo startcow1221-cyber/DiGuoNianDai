@@ -108,9 +108,4 @@
  scroll.width=960;scroll.height=480;
  scroll.getContext("2d").drawImage(scene,0,0,960,480);
  document.querySelector(".campaignBody").prepend(scroll);
- document.querySelectorAll('.card').forEach(el=>{
-  el.tabIndex=0;el.setAttribute('role','button');
-  el.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();el.click()}};
-  BattleArt.icon(el.querySelector('.leader'),el.dataset.faction,el.querySelector('.leader').dataset.role,3);
- });
 })();

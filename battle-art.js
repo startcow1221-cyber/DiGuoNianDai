@@ -920,7 +920,7 @@ formations.shore=[qiRoles.shore,"bow","放箭",formations.archer[3]];
 formations.porter=[qiRoles.porter,"staff","递送",{carry:["挑运",1,true],weigh:["称盐",1.4,false]}];
 for(const id of ["jiji","shore","porter"])types[id]=qiRoles[id];
 const qiService=["scout","medic","drummer","porter"];
-registerNation("QI",{name:"齐军",roles:qiRoles,defaultRole:"jiji",helm:"arc",coat:"shell",
+registerNation("QI",{name:"齐军",roles:qiRoles,twoHanded:["ge","halberd"],defaultRole:"jiji",helm:"arc",coat:"shell",
  helmFor:u=>qiService.includes(u.role)?(u.tier===3?"hood":"wrap"):u.tier===3?"slats":"arc",
  helms:{wrap:"束巾",arc:"弧额盔",reed:"苇肩折巾"},
  helmsFor(u){
@@ -1763,7 +1763,7 @@ function zhaoString(id,f){
 }
 const zhaoHat=u=>u.role==="worker"?"felt":zhaoLight(u.role)?(u.tier===3?"hood":"felt"):["felt","leather","fur"][u.tier-1];
 registerNation("ZHAO",{
- name:"赵军",roles:zhaoRoles,defaultRole:"infantry",helm:"felt",helmFor:zhaoHat,coat:"hide",
+ name:"赵军",roles:zhaoRoles,twoHanded:["shaft","ge","halberd","lance","spear","hoe"],defaultRole:"infantry",helm:"felt",helmFor:zhaoHat,coat:"hide",
  helms:{hood:"风帽",felt:"毡帽",leather:"革帽",fur:"毛缘胄",ridge:"低脊胄",cheek:"护颊胄"},
  coats:{short:"短襟",hide:"革甲"},weapons:{hoe:"铁锄",sword:"直剑",bow:"短弓",spear:"骑矛",shaft:"步矛",ge:"戈",halberd:"戟",
   cross:"臂弩",herb:"药草",torch:"传炬",knife:"短剑",lance:"长骑矛",dart:"投矛",switchRod:"牧杖",none:"空手"},
