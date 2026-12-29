@@ -1,0 +1,59 @@
+{
+  "name": "清朝",
+  "crest": "清",
+  "colors": {"flag": "#ffc42e", "dark": "#182137", "light": "#ffe798"},
+  "leader": "bayala",
+  "units": {
+    "worker": "关外庄户",
+    "scout": "巡边哨骑",
+    "infantry": "旗营刀牌兵",
+    "swordsman": "腰刀手",
+    "pike": "长枪兵",
+    "ge": "长柄刀兵",
+    "guard": "披甲斧兵",
+    "cavalry": "轻装刀骑",
+    "lancer": "披甲枪骑",
+    "rider": "八旗弓骑",
+    "archer": "步射手",
+    "medic": "随营医士",
+    "drummer": "营鼓手",
+    "bayala": "巴牙喇",
+    "niaoqiang": "鸟枪手",
+    "suolun": "索伦骑射"
+  },
+  "buildings": {
+    "hq": "盛京大政殿",
+    "barracks": "旗营帐阵",
+    "house": "关外口袋房",
+    "grainvault": "京仓仓廒",
+    "goldvault": "户部银库",
+    "vault": "南苑鹿场",
+    "logistics": "通州漕埠",
+    "rangeCamp": "鸟枪操场",
+    "stable": "上驷院马厩",
+    "workshop": "铸炮作坊",
+    "guild": "八旗议事亭",
+    "academy": "射殿",
+    "wall": "京师砖城",
+    "gate": "正阳门",
+    "tower": "城垣箭楼",
+    "ballista": "城防炮台",
+    "beacon": "边卡瞭台",
+    "barricade": "营前拒马",
+    "trap": "覆草陷坑"
+  },
+  "clips": {
+    "bayala": ["press", 1.2],
+    "niaoqiang": ["volley", 1.5],
+    "suolun": ["gallopShot", 1.1]
+  },
+  "siege": "红衣炮",
+  "ideas": [
+    "南苑鹿场取北京南海子旧苑养鹿的题材，以围栏、鹿群和林舍表现生产。",
+    "通州漕埠取通州漕粮转运的历史，以帆船、粮包与木埠表现补给。",
+    "八旗议事亭取盛京大政殿两侧的十王亭，把两列亭缩成一对，以旗架表现军功议事。",
+    "铸炮作坊取康熙朝命南怀仁造炮之事，炉与棚并列，按游戏需要生产红衣炮。",
+    "边卡瞭台取清代边防卡伦的守望职责，以木架高台和信旗表现警戒。",
+    "射殿取紫禁城射殿习射、阅射之事，以弓架和箭靶表现武备研习。"
+  ]
+}
