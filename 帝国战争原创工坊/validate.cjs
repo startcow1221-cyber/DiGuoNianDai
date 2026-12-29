@@ -3,8 +3,8 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert')
  const b=await chromium.launch({channel:'chrome'});
  try{
  const p=await b.newPage();
- const qi=process.argv.includes('--qi'),chu=process.argv.includes('--chu');
- const dir=qi?'齐军资源':chu?'楚军资源':'秦军资源',expected=qi?48:chu?51:48;
+ const zhao=process.argv.includes('--zhao'),qi=process.argv.includes('--qi'),chu=process.argv.includes('--chu');
+ const dir=zhao?'赵军资源':qi?'齐军资源':chu?'楚军资源':'秦军资源',expected=zhao?48:qi?48:chu?51:48;
  let frames=0,motions=0;const files=fs.readdirSync(dir).filter(f=>f.endsWith('.json'));
  assert.equal(files.length,expected);
  const hashes=new Set();

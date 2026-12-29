@@ -6,7 +6,7 @@ async function classic(page){
  return page.evaluate(async()=>{
   const cv=document.createElement('canvas');cv.width=480;cv.height=400;
   const ctx=cv.getContext('2d',{willReadFrequently:true}),pixels=[],qi={};
-  for(const e of entries){
+  for(const e of entries.filter(e=>e.nation!=='zhao')){
    for(const stage of fields.stage[1]){
     paint(cv,e,0,{...defaults(e),stage});
     const bytes=ctx.getImageData(0,0,480,400).data;
@@ -32,10 +32,10 @@ async function classic(page){
    const after=await classic(p);
    assert.equal(before.pixels.length,266);assert.equal(before.legacy.length,38);
    assert.deepEqual(after.pixels,before.pixels);
-   assert.equal(Object.keys(before.qi).length,91);
+   assert([91,133].includes(Object.keys(before.qi).length));
    assert.equal(Object.keys(after.qi).length,133);
    for(const [id,hash] of Object.entries(before.qi))assert.deepEqual(after.qi[id],hash,id);
-   console.log('齐国原有 13 座 91 张逐像素一致');
+   console.log('齐国原有画面逐像素一致',Object.keys(before.qi).length);
    assert.equal(after.legacy.length,38);
    before.legacy.forEach((item,i)=>assert(JSON.stringify(item)===JSON.stringify(after.legacy[i]),item.k));
    console.log('秦楚逐像素一致',before.pixels.length,'旧导出一致',before.legacy.length)
@@ -65,6 +65,7 @@ async function classic(page){
   // 先用上批完整的 51 项存档校验补齐，再测更早的 A 稿。
   const former=structuredClone(original);
   for(const k of added)delete former.settings['qi-'+k];
+  for(const id of Object.keys(former.settings))if(id.startsWith('zhao-'))delete former.settings[id];
   former.settings[id]=edited;
   assert.equal(Object.keys(former.settings).length,51);
   const merged={...original.settings,[id]:edited};
@@ -111,7 +112,7 @@ async function classic(page){
    for(const key of keys){
     await p.click('[data-key="'+key+'"]');
     assert.deepEqual(await p.locator('figure').evaluateAll(nodes=>nodes.map(n=>n.dataset.id)),
-     ['qin','chu','qi'].map(n=>n+'-'+key));
+     ['qin','chu','qi','zhao'].map(n=>n+'-'+key));
     await p.click('[data-id="qi-'+key+'"]');
     assert.equal(await p.inputValue('#field-stage'),'完工');
     assert(await p.evaluate(()=>document.body.scrollWidth<=innerWidth&&

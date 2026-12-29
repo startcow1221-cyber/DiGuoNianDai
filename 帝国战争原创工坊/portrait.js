@@ -363,7 +363,7 @@ function paint(g,u,act,f,debug=false,chosen="",captureJoints=true){
    path("M-34-34Q0-25 27-40L28-23L-36-21Z",hair)
   })
  }
- if(u.horse && !(act==="death"&&f>.72))horse();
+ if(u.horse && !(act==="death"&&f>.72))(art.horse||horse)();
  joint("root",()=>{
   art.backKit?.();
   if(u.cape&&art.cape)art.cape();else if(u.cape)path("M-15-46Q-48-35-61 9L-83 38L-57 29L-60 38Q-34 33-15 8Z",grad(red,"#6a1e27",-55,0));

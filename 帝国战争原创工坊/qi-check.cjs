@@ -122,7 +122,7 @@ const file=name=>pathToFileURL(process.cwd()+'/'+name+'.html').href;
   await p.click('[data-id=qi-hq]');await p.selectOption('#field-stage','维修');
   const project=await download('project');assert.equal(project.settings['qi-hq'].stage,'维修');
   await p.reload();await p.click('[data-id=qi-hq]');assert.equal(await p.inputValue('#field-stage'),'维修');
-  assert.equal(Object.keys(project.settings).length,57);
+  assert.equal(Object.keys(project.settings).length,76);
   for(const invalid of [{...project,format:'v0'},
    {...project,settings:{'qi-unknown':project.settings['qi-hq']}},
    {...project,settings:{'qi-guild':{...project.settings['qi-guild'],stage:'完好'}}},
@@ -137,7 +137,7 @@ const file=name=>pathToFileURL(process.cwd()+'/'+name+'.html').href;
   await p.click('#reset');await screens('建筑');
   await p.selectOption('#output','list');const list=await download('save');
   assert.deepEqual(list.buildings.filter(e=>e.nation==='qi').map(e=>e.key),keys);
-  assert.equal(new Set(list.buildings.map(e=>e.id)).size,38+keys.length);
+  assert.equal(new Set(list.buildings.map(e=>e.id)).size,38+2*keys.length);
   fs.writeFileSync('建筑清单.json',JSON.stringify(list,null,2));
   const result=await p.evaluate(async()=>{
    const before=selected.id,old=buildingsForGame(),all=buildingsForAll();
@@ -165,6 +165,6 @@ const file=name=>pathToFileURL(process.cwd()+'/'+name+'.html').href;
    if(qiStates!==133)throw Error('齐国状态数 '+qiStates);
    return entries.length*7
   });
-  assert.equal(result,399);assert.deepEqual(errors,[]);console.log('建筑检查通过',result)
+  assert.equal(result,532);assert.deepEqual(errors,[]);console.log('建筑检查通过',result)
  }finally{await browser.close()}
 })()
