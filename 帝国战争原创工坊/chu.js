@@ -45,7 +45,7 @@ function chuPose(p,u,id,f){
  }
  if(u.role==="fire"&&id==="ignite"){p.head[2]+=15*arc;p.elbow[2]+=45*arc;p.arm[2]-=12*arc}
 }
-function chuArt(g,u,act,f,{path,line,oval,local,grad}){
+function chuArt(g,u,act,f,{path,line,oval,local,grad,backKit,kit,specialWeapon}){
  const k=u.role,L=u.tier||1,ink="#281724",coal="#301c29",gold="#f2b751",pale="#ffe5a0",jade="#54b8a3",lac=u.armor,red=u.cloth;
  const noble=["phoenix","banner","guard"].includes(k),swift=["archer","rider","scout","fire"].includes(k);
  const wave=Math.sin(f*2*Math.PI);
@@ -133,6 +133,7 @@ function chuArt(g,u,act,f,{path,line,oval,local,grad}){
   if(L===3)oval(-1,1,4,5,jade);
  }
  function shield(){
+  if(u.shield==="round")g.scale(.83,.87);
   g.scale(.67+L*.15,.68+L*.17);
   path("M0-47Q13-29 32-32L28 7Q25 34 0 45Q-27 32-29 4L-33-33Q-14-30 0-47Z",L===1?bronzeTone:red);
   path("M0-39Q11-24 27-27Q28 17 0 38Q-26 22-27-27Q-11-23 0-39Z",L===1?"#966237":lac,L===3?gold:ink);
@@ -216,5 +217,15 @@ function chuArt(g,u,act,f,{path,line,oval,local,grad}){
   }
   if(k==="medic")bird(28,-1,.24);
  }
- return {head,robe,shoulder,shield,mount,weapon,fire,trim}
+ function leg(){
+  const hair="#302333",gold="#eab869";
+  path("M-9-6L9-7L8 24L18 29L23 24L22 35L-10 35Z",hair);line("M-9 1L8-1M-8 6L8 4",red,3);line("M-9 33L20 33L22 26",gold,1.7);
+ }
+ function bowTrim(){line("M-10-54L-20-55M-10 54L-20 55",red,5);line("M-6-45Q10-21-2-8",red,2)}
+ return {head:u.helm!=="rome"?head:null,robe,shoulder,shield,mount,weapon:()=>weapon()||specialWeapon(),
+  fire,trim,backKit,kit,leg,bowTrim,bowScale:.83+.09*L,localString:true}
 }
+registerNation("CHU",{name:"楚军",roles:Object.fromEntries(chuRoles.map(k=>[k,types[k]])),
+ helms:{chuWing:"楚式羽冠",chuKnot:"楚髻发带"},coats:{lacquer:"凤纹漆甲",fabric:"曲裾战袍"},
+ helm:"chuWing",coat:"lacquer",weapons:{...weapons},pose:chuPose,art:chuArt,
+ scale:u=>u.weapon==="banner" ? .74 : u.horse ? .87 : .89});

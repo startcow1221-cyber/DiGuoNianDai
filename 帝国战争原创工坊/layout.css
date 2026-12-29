@@ -23,3 +23,8 @@ summary{color:var(--gold);padding:5px 0;font-size:13px;cursor:pointer}#edit inpu
 @media(max-width:1100px){#levels{top:52px;left:6px}.bar{top:auto;bottom:55px}}
 @media(max-width:950px){#levels{top:30px;left:4px}#levels button{font-size:10px;padding:4px}#roster canvas{width:40px;height:40px}#roster button{min-height:44px}.bar{top:6px;bottom:auto}}
 #toast{pointer-events:none}
+
+#nations{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;max-height:80px;overflow-y:auto;flex:none;scrollbar-width:thin}
+#nations button{padding:6px 1px}
+@media(max-width:1100px){#nations{gap:3px;max-height:70px}#nations button{padding:5px 1px}}
+@media(max-height:390px){#edit label{margin:5px 0 3px}#edit select{padding:4px}#roster button{min-height:40px}#roster canvas{width:34px;height:34px}}

@@ -3,7 +3,7 @@ const tag=(p,k,t)=>{const e=document.createElement(k);if(t!=null)e.textContent=t
 const btn=(p,t,fn)=>{const b=tag(p,"button",t);b.onclick=fn;return b};
 function opts(e,list,v){e.replaceChildren();for(const [k,s] of Object.entries(list))e.add(new Option(s,k));e.value=v}
 function select(p,title,list,v,fn){tag(p,"label",title);const e=tag(p,"select");opts(e,list,v);e.onchange=()=>fn(e.value)}
-let db={format:"ew-ink-2",list:roster,id:"CHU_phoenix_L3"},u,act="idle",pos=0,run=true,group="CHU",tab="kit",bone="head",zoom=1,dx=0,dy=0,flip=false,debug=false;
+let db={format:"ew-ink-2",list:clone(roster),id:"CHU_phoenix_L3"},u,act="idle",pos=0,run=true,group="CHU",tab="kit",bone="head",zoom=1,dx=0,dy=0,flip=false,debug=false;
 const cache="empire.ink.qin.02",undo=[],redo=[];
 let timer,drag,last;
 function notify(t){$("toast").textContent=t;$("toast").hidden=false;clearTimeout(timer);timer=setTimeout(()=>$("toast").hidden=true,2100)}
@@ -12,16 +12,29 @@ function store(){
  try{localStorage.setItem(cache,JSON.stringify(db));$("status").textContent="原创绘制  ·  已保存至本机"}catch{$("status").textContent="请下载工程保存"}
  $("undo").disabled=!undo.length;$("redo").disabled=!redo.length;
 }
-function change(key,val){record();u[key]=val;if(key==="side"){if(!roleOptions(val)[u.role])u.role="swordsman";u.helm=val==="CHU"?"chuWing":val==="QIN"?"qin":"rome";u.coat=val==="CHU"?"lacquer":val==="QIN"?"scale":"plate";filters(val)}if(key==="role"||key==="side")return choose(u.id);store();catalog();panel()}
+// 先列正式阵营，兼容样兵保留在末尾。
+const nationNames=Object.fromEntries([...nations].sort(([,a],[,b])=>Number(!!a.sample)-Number(!!b.sample)).map(([id,n])=>[id,n.name]));
+for(const [id,name] of Object.entries({...nationNames,ALL:"全部",OWN:"自建"})){
+ tag($("nations"),"button",name).dataset.n=id;
+}
+function change(key,val){
+ record();u[key]=val;
+ if(key==="side"){
+  const n=nations.get(val);
+  if(!Object.hasOwn(n.roles,u.role))u.role=n.defaultRole||"swordsman";
+  u.helm=n.helmFor?.(u)??n.helm;u.coat=n.coat;
+  if(!Object.hasOwn(n.weapons,u.weapon))u.weapon=formations[u.role][1];
+  filters(val)
+ }
+ if(key==="role"||key==="side")return choose(u.id);
+ store();catalog();panel()
+}
 function draw(canvas,item,mode,time,scale,x,y,mirror,bones){
  const g=canvas.getContext("2d");g.resetTransform();g.clearRect(0,0,canvas.width,canvas.height);
  g.translate(x,y);g.scale(mirror?-scale:scale,scale);
  return paint(g,item,mode,time,bones,bone)
 }
-function roleOptions(side){
-  const available=side==="CHU"?chuRoles:side==="QIN"?Object.keys(types).filter(k=>!["phoenix","repeater","fire","banner"].includes(k)):Object.keys(types);
-  return Object.fromEntries(available.map(k=>[k,types[k]]))
- }
+function roleOptions(side){return nations.get(side)?.roles||types}
 function catalog(){
  const box=$("roster"),top=box.scrollTop;box.replaceChildren();
  for(const b of document.querySelectorAll("[data-n]"))b.classList.toggle("on",b.dataset.n===group);
@@ -32,14 +45,19 @@ function catalog(){
   if(!(item.name+item.id).toLowerCase().includes($("search").value.toLowerCase()))continue;
   const b=btn(box,"",()=>choose(item.id));b.title=item.name;b.classList.toggle("on",db.id===item.id);
   const cv=tag(b,"canvas");cv.width=cv.height=138;
-  draw(cv,item,"idle",.14,item.weapon==="banner" ? .4 : item.horse ? .41 : .49,item.weapon==="banner"?43:65,132,false,false);
-  const n=tag(b,"span",item.name);tag(n,"small",item.custom?"自建角色":(ranks[item.tier]?ranks[item.tier]+" · ":"")+weapons[item.weapon]+"  /  "+(item.horse?"骑战":"步战"));
+  const nation=nations.get(item.side),center=nation?.catalogX?.(item)??(item.weapon==="banner"?43:65);
+  draw(cv,item,"idle",.14,item.weapon==="banner" ? .4 : item.horse ? .41 : .49,center,132,false,false);
+  const label=nation?.weaponsFor?.(item)?.[item.weapon]??nation?.weapons[item.weapon]??weapons[item.weapon];
+  const n=tag(b,"span",item.name);tag(n,"small",item.custom?"自建角色":(ranks[item.tier]?ranks[item.tier]+" · ":"")+label+"  /  "+(item.horse?"骑战":"步战"));
  }
  $("total").textContent=box.children.length+" 名";box.scrollTop=top;
  if(!box.children.length)tag(box,"p","暂无匹配角色，可新建副本。")
 }
 function choose(id){
  db.id=id;u=db.list.find(v=>v.id===id);pos=dx=dy=0;zoom=1;clips=actionsFor(u);
+ for(const [key,name] of Object.entries(nations.get(u.side)?.motionNames||{})){
+  if(clips[key])clips[key]=[name,...clips[key].slice(1)]
+ }
  if(!clips[act])act="idle";
  opts($("motion"),Object.fromEntries(Object.entries(clips).map(([k,v])=>[k,v[0]])),act);
  const rankBox=$("levels");rankBox.replaceChildren();
@@ -93,18 +111,19 @@ function panel(){
   for(const [key,label] of Object.entries({cloth:"战袍",armor:"护甲",skin:"肤色",horseColor:"马匹"})){
    const l=tag(colors,"label",label),c=tag(l,"input");c.type="color";c.value=u[key];c.onchange=()=>change(key,c.value)
   }
-  for(const [key,title,list] of [["helm","头饰",u.side==="CHU"?{chuWing:"楚式羽冠",chuKnot:"楚髻发带"}:{qin:"秦式冠髻",rome:"赤翎铜盔",knot:"束发"}],["coat","甲衣",u.side==="CHU"?{lacquer:"凤纹漆甲",fabric:"曲裾战袍"}:{scale:"编缀札甲",plate:"叠片铜甲",fabric:"交领布衣"}],["weapon","兵器",weapons],["shield","副手",{tower:"漆饰大盾",round:"小盾",none:"无盾"}]]){
+  const nation=nations.get(u.side),twoHanded=["bow","cross","siegeBow","repeat","banner","pi"];
+  if(u.side==="QI")twoHanded.push("ge","halberd");
+  for(const [key,title,list] of [["helm","头饰",nation.helmsFor?.(u)??nation.helms],["coat","甲衣",nation.coats],["weapon","兵器",nation.weaponsFor?.(u)??nation.weapons],["shield","副手",{tower:"漆饰大盾",round:"小盾",none:"无盾"}]]){
    tag(box,"label",title);const row=tag(box,"div");row.className="choices";
    for(const [id,name] of Object.entries(list)){
-    if(key==="weapon"&&u.side!=="CHU"&&["repeat","banner"].includes(id))continue;
-    const b=btn(row,name,()=>{record();u[key]=id;if(key==="weapon"&&["bow","cross","siegeBow","repeat","banner"].includes(id))u.shield="none";panel();catalog();store()});
-    b.classList.toggle("on",u[key]===id);b.disabled=key==="shield"&&["bow","cross","siegeBow","repeat","banner"].includes(u.weapon)
+    const b=btn(row,name,()=>{record();u[key]=id;if(key==="weapon"&&twoHanded.includes(id))u.shield="none";panel();catalog();store()});
+    b.classList.toggle("on",u[key]===id);b.disabled=key==="shield"&&twoHanded.includes(u.weapon)
    }
   }
   tag(box,"label","装束与坐骑");const row=tag(box,"div");row.className="choices";
   for(const [key,label] of Object.entries({beard:"胡须",cape:"披风",horse:"战马"}))btn(row,label,()=>change(key,!u[key])).classList.toggle("on",u[key]);
  }else if(tab==="bind"){
-  select(box,"所属阵营",{QIN:"秦军",CHU:"楚军",ROME:"罗马"},u.side,v=>change("side",v));
+  select(box,"所属阵营",nationNames,u.side,v=>change("side",v));
   select(box,"兵种",roleOptions(u.side),u.role,v=>change("role",v));
   tag(box,"label","战场缩略预览 · 32 / 48 / 64 像素");
   const cv=tag(box,"canvas");cv.id="field";cv.width=260;cv.height=106;
@@ -143,15 +162,21 @@ function update(now){
  const d=Math.min(devicePixelRatio,2),w=Math.round(view.clientWidth*d),h=Math.round(view.clientHeight*d);
  if(w!==view.width||h!==view.height){view.width=w;view.height=h}
  const wide=["attack","stab","hook","charge","breach","combo","death","brace"].includes(act);
- const size=zoom*(u.side==="CHU"?(u.weapon==="banner" ? .74 : u.horse ? .87 : .89):1)*Math.min(w/(wide?445:u.horse?390:362),h/(u.horse?392:335));
- const x=w/2+dx*d+(u.weapon==="banner"?(flip?36:-36)*size:0),y=h*.5+size*(u.horse?142:114)+dy*d;
+ const size=zoom*(nations.get(u.side).scale?.(u)??1)*Math.min(w/(wide?445:u.horse?390:362),h/(u.horse?392:335));
+ const offset=nations.get(u.side).previewOffset?.(u,act);
+ const x=w/2+dx*d+(u.weapon==="banner"?(flip?36:-36)*size:0),y=h*.5+size*((u.horse?142:114)+(offset?.[1]||0))+dy*d;
  last={x,y,d,size,...draw(view,u,act,pos,size,x,y,flip,debug||tab==="bones"||tab==="keys")};
  $("percent").textContent=Math.round(zoom*100)+"%";$("time").value=pos*1000;
  $("clock").textContent=(pos*duration).toFixed(2)+" / "+duration.toFixed(2)+" s";
  const field=$("field");
  if(field){
   const g=field.getContext("2d");g.resetTransform();g.clearRect(0,0,260,106);
-  for(const [i,num] of [32,48,64].entries()){g.save();g.translate(42+i*83,86);const sc=num/(u.horse?290:220);g.scale(flip?-sc:sc,sc);paint(g,u,act,pos);g.restore()}
+  for(const [i,num] of [32,48,64].entries()){
+   const sc=num/(u.horse?290:220);
+   g.save();g.translate(offset?[35,105,203][i]:42+i*83,86);g.scale(flip?-sc:sc,sc);
+   if(offset)g.translate(...offset);
+   paint(g,u,act,pos);g.restore()
+  }
  }
  requestAnimationFrame(update)
 }
@@ -195,22 +220,25 @@ function download(filename,data){
 }
 function json(name,data){download(name+".json",new Blob([JSON.stringify(data)],{type:"application/json"}))}
 $("save").onclick=()=>json("帝国战争-原创人物工程",db);
-function includeChu(data){
-  if(!data.list.some(i=>i.id.startsWith("CHU_"))){
-   data.list.push(...clone(roster.filter(i=>i.side==="CHU")));
-   data.id="CHU_phoenix_L3";
-  }
-  return data
+// 以完整 ID 合并。自建、改名、改阵营和自定义关键帧都以用户工程为准。
+function includePresets(data){
+ const present=new Map(data.list.map(i=>[i.id,i]));
+ for(const item of roster){
+  const saved=present.get(item.id);
+  if(!saved)data.list.push(clone(item));
+  else nations.get(item.side)?.migratePreset?.(saved,item)
  }
+ return data
+}
 function valid(o){
  const nums=a=>Array.isArray(a)&&a.every(Number.isFinite);
- return o?.format==="ew-ink-2"&&Array.isArray(o.list)&&o.list.some(i=>i.id===o.id)&&o.list.every(i=>
- typeof i.name==="string"&&typeof i.id==="string"&&Object.hasOwn(types,i.role)&&[i.armor,i.skin,i.cloth,i.horseColor].every(s=>/^#[0-9a-f]{6}$/i.test(s))&&
+ return o?.format==="ew-ink-2"&&Array.isArray(o.list)&&new Set(o.list.map(i=>i.id)).size===o.list.length&&o.list.some(i=>i.id===o.id)&&o.list.every(i=>
+ nations.has(i.side)&&typeof i.name==="string"&&typeof i.id==="string"&&Object.hasOwn(types,i.role)&&[i.armor,i.skin,i.cloth,i.horseColor].every(s=>/^#[0-9a-f]{6}$/i.test(s))&&
  Object.values(i.bones).every(a=>nums(a)&&a.length===3)&&Object.values(i.frames).every(m=>Object.values(m).every(a=>Array.isArray(a)&&a.every(f=>nums(f)&&f.length===4))));
 }
 $("open").onclick=()=>$("file").click();
 $("file").onchange=async e=>{
- try{const data=JSON.parse(await e.target.files[0].text());if(!valid(data))throw Error();record();db=includeChu(data);filters("ALL");choose(db.id);notify("已导入，可撤销")}
+ try{const data=JSON.parse(await e.target.files[0].text());if(!valid(data))throw Error();record();db=includePresets(data);filters("ALL");choose(db.id);notify("已导入，可撤销")}
  catch{notify("请选用本工坊保存的原创人物工程")}e.target.value="";
 };
 document.onkeydown=e=>{
@@ -257,7 +285,7 @@ opts($("tier"),{"":"全部等级",1:"L1 新兵",2:"L2 老兵",3:"L3 精锐"},"")
  $("tier").onchange=catalog;
 opts($("kind"),{"":"全部兵种",...types},"");
 opts($("motion"),Object.fromEntries(Object.entries(clips).map(([k,v])=>[k,v[0]])),"idle");
-try{const saved=JSON.parse(localStorage.getItem(cache));if(valid(saved))db=includeChu(saved)}catch{}
+try{const saved=JSON.parse(localStorage.getItem(cache));if(valid(saved))db=includePresets(saved)}catch{}
 group=db.list.find(i=>i.id===db.id).side;opts($("kind"),{"":"全部兵种",...roleOptions(group)},"");
 choose(db.id);requestAnimationFrame(update);
 

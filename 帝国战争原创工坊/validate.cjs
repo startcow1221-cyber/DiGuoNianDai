@@ -3,7 +3,8 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert')
  const b=await chromium.launch({channel:'chrome'});
  try{
  const p=await b.newPage();
- const chu=process.argv.includes('--chu'),dir=chu?'楚军资源':'秦军资源',expected=chu?51:48;
+ const qi=process.argv.includes('--qi'),chu=process.argv.includes('--chu');
+ const dir=qi?'齐军资源':chu?'楚军资源':'秦军资源',expected=qi?48:chu?51:48;
  let frames=0,motions=0;const files=fs.readdirSync(dir).filter(f=>f.endsWith('.json'));
  assert.equal(files.length,expected);
  const hashes=new Set();
@@ -12,6 +13,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert')
  hashes.add(require('crypto').createHash('sha256').update(data.image).digest('hex'));
  const result=await p.evaluate(async pack=>{
   const img=new Image();img.src=pack.image;await img.decode();
+  if(img.width!==pack.cols*pack.size||img.height!==pack.rows*pack.size)throw Error(pack.id+" size");
   const c=document.createElement("canvas");c.width=img.width;c.height=img.height;
   const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(img,0,0);
   let frames=0;
