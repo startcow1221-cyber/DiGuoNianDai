@@ -266,6 +266,7 @@ body #hud,body #tools:not([hidden]),body #panel{
 }
 body #hud #hudFaction{align-self:center;height:72%;min-width:43px;padding:0 7px;background:#22655e;filter:none;color:#f6ffed!important;font:700 15px KaiTi;letter-spacing:1px;border-radius:3px;box-shadow:inset 0 0 0 1px #a4d9bd66;text-shadow:none}
 body:has(.card.chu.selected) #hud #hudFaction{background:#994535}
+body:has(.card.qi.selected) #hud #hudFaction{background:#1d5a80}
 body #hud .res,body #hud .spacer{background:none}
 body #hud .res:before,body #hud .res:after,body #hud #supply:before{display:none}
 body #hud .res svg{display:block;filter:none;width:clamp(16px,2.5vw,23px);height:22px}

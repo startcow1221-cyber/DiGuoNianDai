@@ -25,6 +25,7 @@
   .crest { width: 84px; height: 84px; margin: 0 auto 14px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
     font-weight: 700; font-size: 25px; letter-spacing: 2px; border: 3px solid; }
   .chu .crest { background: linear-gradient(145deg,#8f2d22,#5b1a14); border-color: #e8c37a; color: #f6dc9f; }
+  .qi   .crest { background: linear-gradient(145deg,#176b6b,#0c3a44); border-color: #e0b866; color: #ffe6ae; }
   .qin  .crest { background: linear-gradient(145deg,#2c2b2a,#111112); border-color: #d8b56d; color: #e8c37a; }
   .card h2 { text-align: center; font-size: 24px; letter-spacing: 4px; margin-bottom: 4px; }
   .card .en { text-align: center; font-size: 11px; letter-spacing: 3px; color: #9d8f79; margin-bottom: 14px; }
@@ -119,7 +120,12 @@
       <canvas class="leader" data-role="phoenix" width="240" height="180"></canvas>
       <h2>楚国</h2><ul><li>林中伏击 · 火箭烧营</li><li>骑射游击 · 凤旗护军</li></ul>
     </div>
+    <div class="card qi" data-faction="qi">
+      <canvas class="leader" data-role="jiji" width="240" height="180"></canvas>
+      <h2>齐国</h2><ul><li>技击重击 · 海防远射</li><li>鱼盐富国 · 斩敌得金</li></ul>
+    </div>
   </div>
+  <div id="foes" role="group" aria-label="选择对手"></div>
   <div id="levels" role="group" aria-label="选择难度">
     <button data-level="easy">初战</button><button data-level="normal" aria-pressed="true">标准</button><button data-level="hard">百战</button>
   </div>
@@ -187,7 +193,7 @@
 <dialog id="breakMenu" aria-labelledby="breakTitle">
   <h2 id="breakTitle">战局暂停</h2>
   <p id="missionHelp">双桥河谷　·　摧毁敌方王宫获胜</p>
-  <div class="ordersHelp">选战斗兵，点移动再点小地图问号。驻留 3 秒搜遗迹、救流民，6 秒占金脉、粮仓或望楼。敌我同场停产，失守可夺回。<br>驻桥 8 秒夺补给，交战时停发。先拆关门和外围楼台，削弱王宫。投石车停稳 1.6 秒后开火。<br>秦步兵相距 74 以内减伤 10%，盾兵自动挡箭。楚步射林中增伤 25%、减伤 20%，待命 1.5 秒可伏击，出击两秒内首击增伤 60%。长矛兵用警戒拒骑，骑兵直冲射手，楚骑射推进时射后退避，弩兵破重甲。<br>单指拖动看战场，双指缩放。双击士兵选中同类，再点「推进」和目标位置，部队会沿途攻击。<br>点小地图切换视角，拖动可巡视。连点军营可轮换步、射、骑和攻城营地。选农夫点受损建筑，每修复 10 生命花 1 金。选建筑后切到建造栏可拆除。</div>
+  <div class="ordersHelp">选战斗兵，点移动再点小地图问号。驻留 3 秒搜遗迹、救流民，6 秒占金脉、粮仓或望楼。敌我同场停产，失守可夺回。<br>驻桥 8 秒夺补给，交战时停发。先拆关门和外围楼台，削弱王宫。投石车停稳 1.6 秒后开火。<br>秦步兵相距 74 以内减伤 10%，盾兵自动挡箭。楚步射林中增伤 25%、减伤 20%，待命 1.5 秒可伏击，出击两秒内首击增伤 60%。齐技击士每 6 秒一次重击，增伤 60%，海防射手射中骑兵可使其减速，盐运役让周围射手与投石车攻速加快 15%。长矛兵用警戒拒骑，骑兵直冲射手，楚骑射推进时射后退避，弩兵破重甲。<br>单指拖动看战场，双指缩放。双击士兵选中同类，再点「推进」和目标位置，部队会沿途攻击。<br>点小地图切换视角，拖动可巡视。连点军营可轮换步、射、骑和攻城营地。选农夫点受损建筑，每修复 10 生命花 1 金。选建筑后切到建造栏可拆除。</div>
   <label>音效音量<input type="range" id="volume" min="0" max="100" value="70"></label>
   <label>画面模式<select id="quality"><option value="auto">均衡</option><option value="low">省电</option><option value="high">清晰</option></select></label>
   <button id="leaveStory" hidden>退出本关，返回战役</button><button id="resume">继续战斗</button>

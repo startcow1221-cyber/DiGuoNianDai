@@ -1,7 +1,7 @@
 // 在仓库里运行：node 帝国战争原创工坊/齐国接入/放入美术.cjs
 // 1. 把 19 张齐国建筑图放进 assets/kingdoms，投石车图放进 assets/dynasties
 // 2. 用工坊源码重新生成 battle-art.js，加入齐国 48 套人物
-// 不改 game.js 和 index.html。那两处由同目录的 接入代码.cjs 处理。
+// 不改 game.js 和 index.html。工坊人物有改动时，重新运行就能更新游戏。
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const workshop=path.join(__dirname,'..'),game=path.join(workshop,'..');
 const at=(...p)=>path.join(game,...p),read=f=>fs.readFileSync(f,'utf8');

@@ -6,18 +6,19 @@ const TW = 128, TH = 96, COLS = 26, ROWS = 16;
 const WORLD_W = COLS * TW, WORLD_H = ROWS * TH;
 
 const terrain=riverValley();
-const names={worker:"农夫",infantry:"盾剑兵",archer:"弓箭手",cavalry:"轻骑兵",siege:"投石车",scout:"斥候",swordsman:"剑士",pike:"长矛兵",ge:"长戈兵",guard:"重甲兵",elite:"锐士",crossbow:"弩兵",heavybow:"强弩兵",lancer:"重骑兵",rider:"骑射兵",drummer:"战鼓兵",medic:"军医",phoenix:"凤羽卫",chuVolley:"连弩兵",fire:"火箭兵",banner:"凤旗兵"};
-const traits={infantry:"举盾挡箭",archer:"远程压制",cavalry:"冲锋破射手",siege:"架设1.6秒 · 破城",scout:"扩大视野",swordsman:"低成本近战",pike:"驻守拒骑",ge:"横扫邻近敌军",guard:"高生命前排",elite:"近战突击",crossbow:"穿盾破重甲",heavybow:"远射破重甲",lancer:"重装冲锋",rider:"高速远射",drummer:"周围攻击 +15%",medic:"自动治疗",phoenix:"快速连斩",chuVolley:"连发双矢",fire:"引燃木构",banner:"周围减伤 18%"};
+const names={worker:"农夫",infantry:"盾剑兵",archer:"弓箭手",cavalry:"轻骑兵",siege:"投石车",scout:"斥候",swordsman:"剑士",pike:"长矛兵",ge:"长戈兵",guard:"重甲兵",elite:"锐士",crossbow:"弩兵",heavybow:"强弩兵",lancer:"重骑兵",rider:"骑射兵",drummer:"战鼓兵",medic:"军医",phoenix:"凤羽卫",chuVolley:"连弩兵",fire:"火箭兵",banner:"凤旗兵",jiji:"技击士",shore:"海防射手",porter:"盐运役"};
+const traits={infantry:"举盾挡箭",archer:"远程压制",cavalry:"冲锋破射手",siege:"架设1.6秒 · 破城",scout:"扩大视野",swordsman:"低成本近战",pike:"驻守拒骑",ge:"横扫邻近敌军",guard:"高生命前排",elite:"近战突击",crossbow:"穿盾破重甲",heavybow:"远射破重甲",lancer:"重装冲锋",rider:"高速远射",drummer:"周围攻击 +15%",medic:"自动治疗",phoenix:"快速连斩",chuVolley:"连发双矢",fire:"引燃木构",banner:"周围减伤 18%",jiji:"每 6 秒一次重击",shore:"长弓远射 · 迟滞骑兵",porter:"周围射手与投石车攻速 +15%"};
 const FACTIONS={
  qin:{name:"秦国",crest:"秦",color:"#232931",armor:"#353433",light:"#f3d89b",gold:740,food:440,unitNames:names,bonus:{infantryHp:1.15,buildSpeed:1.2}},
- chu:{name:"楚国",crest:"楚",color:"#9e2526",armor:"#8b332c",light:"#ffcc95",gold:740,food:440,unitNames:names,bonus:{archerDmg:1.15}}
+ chu:{name:"楚国",crest:"楚",color:"#9e2526",armor:"#8b332c",light:"#ffcc95",gold:740,food:440,unitNames:names,bonus:{archerDmg:1.15}},
+ qi:{name:"齐国",crest:"齐",color:"#176b6b",armor:"#1d4a55",light:"#ffdf9a",gold:740,food:440,unitNames:{...names,worker:"淄田农夫",swordsman:"市卫",infantry:"闾盾卒",pike:"长铍手",ge:"钩戈手",guard:"临淄甲卒",archer:"海隅弓手",crossbow:"蹶弩手",scout:"驿骑",cavalry:"淄水轻骑",rider:"游射骑",medic:"随军医工",drummer:"即墨鼓手"},bonus:{gather:1.1}}
 };
 const BT={
  goldmine:{name:"金矿",scale:1.05,hp:99999,desc:"金币采集点"},
  granary:{name:"磨坊",scale:.95,hp:99999,desc:"粮食采集点"}
 };
 // 同一槽位只共用操作逻辑。名称、数值、效果与训练表按所属国家读取。
-const buildingsByNation={qin:{},chu:{}};
+const buildingsByNation={qin:{},chu:{},qi:{}};
 function defineBuilding(k,q,c,hp,gold,cat,desc,common={},qRules={},cRules={}){
  for(const [f,name,rules] of [["qin",q,qRules],["chu",c,cRules]]){
   const d={hp,cat,name,scale:({hq:1.35,barracks:1.1,wall:.76,house:.85,trap:.55,barricade:.58})[k]||.94,cost:{gold},desc,...common,...rules};
@@ -44,6 +45,10 @@ defineBuilding("ballista","连弩台","火油台",450,245,"def","高速连射 ·
 defineBuilding("beacon","烽燧台","林间伏营",320,160,"def","视野 485 · 敌军接近时预警",{},{},{desc:"周围 145 隐蔽待命步兵，近敌或攻击显形"});
 defineBuilding("barricade","拒马","拒马",240,50,"def","减速来敌，骑兵减速更久",{slowField:true});
 defineBuilding("trap","陷阱","陷阱",100,60,"def","敌军触发后造成 60 伤害",{trap:true});
+// 齐国沿用秦国的造价与生命，经济、军务和警戒设施另有效果。
+const qiNames={hq:"临淄宫",barracks:"技击场",house:"里坊民舍",grainvault:"粟廪",goldvault:"刀币市",vault:"鱼盐场",logistics:"转输院",rangeCamp:"习射圃",stable:"淄水马舍",workshop:"铸兵坊",guild:"赏功署",academy:"稷下学宫",wall:"齐长城",gate:"穆陵关",tower:"望海楼",ballista:"强弩台",beacon:"即墨警鼓",barricade:"交木拒马",trap:"覆苇陷坑"};
+const qiRules={vault:{income:{food:3,gold:1},desc:"每秒 +3 粮 +1 金"},logistics:{desc:"全部营地训练加快 15%"},workshop:{desc:"制造投石车 · 近战步兵增伤 8%"},guild:{desc:"每击败 1 名敌军得 6 金"},beacon:{desc:"视野 400 · 敌近示警 · 周围 200 友军增伤 10%"}};
+for(const [k,name] of Object.entries(qiNames))buildingsByNation.qi[k]={...buildingsByNation.qin[k],...qiRules[k],name};
 function spec(k,side="player"){return buildingsByNation[factionOf(side)]?.[k]||BT[k]}
 const camps=["barracks","rangeCamp","stable","workshop"];
 const production=k=>k==="hq"||camps.includes(k);
@@ -53,6 +58,9 @@ function recruits(b){
  return armyFor(b.side).filter(k=>b.k===(k==="siege"||k==="marine"?"workshop":mounted(k)?"stable":UT[k].ranged?"rangeCamp":"barracks"));
 }
 const facility=(side,k)=>game.buildings.some(b=>b.side===side&&b.k===k&&b.hp>0&&b.built);
+// 烽燧和警鼓看得更远，并在敌军靠近时示警。
+const watchtower={qin:[485,"烽燧"],qi:[400,"警鼓"]};
+const sightOf=b=>b.k==="beacon"&&watchtower[factionOf(b.side)]?.[0]||(b.k==="hq"?405:300);
 const nearbySite=(u,k,r)=>game.buildings.some(b=>b.side===u.side&&b.k===k&&b.hp>0&&b.built&&dist(b,u)<r);
 const riverGap=(x,y)=>Math.abs(x-terrain.river(y));
 function dismantle(b){
@@ -66,6 +74,7 @@ function dismantle(b){
  toast("已拆除 · 退还 "+gold+" 金 "+food+" 粮");return true;
 }
 function research(side){
+ if(factionOf(side)==="qi")return ["考工弓法","稷下兵法","弓弩海防增伤 20%","全军受箭矢伤害减少 15%"];
  return factionOf(side)==="qin"?["强弩机括","行军工法","弩兵增伤 20%","近战步兵减伤 15%"]:["引弓术","轻装疾行","弓骑火箭增伤 20%","军队移动加快 12%"];
 }
 
@@ -124,7 +133,7 @@ function structureArt(b){
 function loadAssets(cb) {
   const all = assetKeys.map(k => ["assets/buildings/" + k + ".png", k])
   ;
-  for(const nation of ["qin","chu"])for(const k of factionKeys){
+  for(const nation of Object.keys(FACTIONS))for(const k of factionKeys){
     const key=nation+"-"+k;
     all.push([(k==="catapult"?"assets/dynasties/":"assets/kingdoms/")+key+".png",key]);
   }
@@ -252,11 +261,11 @@ function pay(side, cost) {
   addRes(side, -(cost.gold || 0), -(cost.food || 0));
 }
 function bonusOf(side, key) {
-  const f = FACTIONS[side === "player" ? game.faction : (game.faction === "chu" ? "qin" : "chu")];
+  const f = FACTIONS[factionOf(side)];
   return f.bonus[key] || 1;
 }
 function nameOfUnit(side, key) {
-  const f = FACTIONS[side === "player" ? game.faction : (game.faction === "chu" ? "qin" : "chu")];
+  const f = FACTIONS[factionOf(side)];
   return f.unitNames[key]||names[key];
 }
 // 兵种配置顺序：生命、攻击、射程、移速、人口、金、粮、攻击间隔。
@@ -268,16 +277,20 @@ const troopStats={
  lancer:[355,41,54,95,3,245,112,1.35,"重"],rider:[151,15,175,123,2,180,79,1.05,"骑"],
  drummer:[112,0,138,70,1,105,45,1,"鼓"],medic:[85,0,132,78,1,120,55,1.35,"医"],
  phoenix:[176,26,40,95,2,160,70,.67,"羽"],chuVolley:[103,13,164,72,2,165,64,.94,"连"],
- fire:[88,15,192,71,1,125,56,1.24,"火"],banner:[136,0,142,68,1,120,60,1,"旗"]
+ fire:[88,15,192,71,1,125,56,1.24,"火"],banner:[136,0,142,68,1,120,60,1,"旗"],
+ // 齐国三种专属兵。
+ jiji:[150,25,36,90,1,120,50,.8,"技"],shore:[92,17,235,72,1,120,48,1.3,"海"],porter:[110,0,130,74,1,95,40,1.3,"运"]
 };
 for(const [k,[hp,dmg,range,speed,pop,gold,food,atkCd,ico]] of Object.entries(troopStats))
 
 UT[k]={hp,dmg,range,speed,pop,cost:{gold,food},atkCd,ico,ranged:dmg>0&&range>100,support:dmg===0};
 UT.marine={...UT.pike,hp:155};names.marine="水军";traits.marine="近河作战增伤 30%";
 const armyTypes=["infantry","archer","cavalry","scout","swordsman","pike","ge","guard","crossbow","rider","medic","drummer"];
-const specialist={qin:["elite","heavybow","lancer"],chu:["phoenix","chuVolley","fire","banner","marine"]};
+const specialist={qin:["elite","heavybow","lancer"],chu:["phoenix","chuVolley","fire","banner","marine"],qi:["jiji","shore","porter"]};
 const factionOf=side=>side==="player"?game.faction:game.enemy;
 const armyFor=side=>[...armyTypes,...specialist[factionOf(side)],"siege"];
+// 弓弩研修惠及的兵种。
+const trainedBy={qin:["crossbow","heavybow"],chu:["archer","chuVolley","fire","rider"],qi:["archer","crossbow","shore"]};
 const mounted=k=>["cavalry","scout","lancer","rider"].includes(k);
 const reserved=side=>sideBuildings(side).reduce((n,b)=>n+b.queue.reduce((m,k)=>m+UT[k].pop,0),popUsed(side));
 function earn(u,n){
@@ -294,7 +307,7 @@ function animateUnit(u,name,duration){
 }
 function support(u){
  if(u.k!=="medic"){
-  if(u.cd<=0){animateUnit(u,u.k==="banner"?"signal":"roll",1);u.cd=1}
+  if(u.cd<=0){animateUnit(u,{banner:"signal",porter:"weigh"}[u.k]||"roll",u.k==="porter"?1.4:1);u.cd=u.k==="porter"?2.4:1}
   return
  }
  if(u.cd>0)return;
@@ -321,8 +334,8 @@ function formations(){
  game.formAt=game.time+.2;
  for(const u of game.units){
   if(!ambusher(u)||u.hp<=0)continue;
-  const qin=factionOf(u.side)==="qin",still=!(u.walkUntil>game.time)&&!u.tactic&&["idle","hold"].includes(u.task);
-  const forest=!qin&&still&&terrain.type(u.x,u.y)==="forest"&&!(u.revealUntil>game.time);
+  const nation=factionOf(u.side),qin=nation==="qin",still=!(u.walkUntil>game.time)&&!u.tactic&&["idle","hold"].includes(u.task);
+  const forest=nation==="chu"&&still&&terrain.type(u.x,u.y)==="forest"&&!(u.revealUntil>game.time);
   if(!forest)u.lurkAt=null;
   else if(u.lurkAt==null)u.lurkAt=game.time;
   u.ambush=forest&&game.time-u.lurkAt>=1.5;
@@ -341,6 +354,9 @@ function clash(u,t,hit){
  if(BT[t.k])return hit;
  if(u.ambush||u.ambushUntil>game.time){
   hit*=1.6;u.flash="伏击";u.flashEnd=game.time+.75;
+ }
+ if(u.k==="jiji"&&!(u.strikeAt>game.time)){
+  u.strikeAt=game.time+6;hit*=1.6;animateUnit(u,"bash",.7);u.flash="技击";u.flashEnd=game.time+.75;
  }
  if(["crossbow","heavybow"].includes(u.k)&&["guard","elite","lancer"].includes(t.k))hit*=1.45;
  if(shockHorse(u)&&UT[t.k].ranged)hit*=1.25;
@@ -384,7 +400,7 @@ function fight(u,target,mult){
  
  if(d.ranged){
   const shots=u.k==="chuVolley"?2:1;
-  for(let i=0;i<shots;i++)fireProjectile(u,target,hit,u.side,{siege:d.siege&&building,speed:d.siege?220:380-i*95,color:u.k==="fire"?"#ff7a33":u.side==="player"?"#ffe5ac":"#ff8068"});
+  for(let i=0;i<shots;i++)fireProjectile(u,target,hit,u.side,{siege:d.siege&&building,speed:d.siege?220:380-i*95,slow:u.k==="shore"&&mounted(target.k)?.9:0,color:u.k==="fire"?"#ff7a33":u.side==="player"?"#ffe5ac":"#ff8068"});
  }else{
   damage(target,hit,u.side,u);
   if(u.k==="ge")for(const v of game.units)if(v!==target&&v.side!==u.side&&dist(target,v)<43)damage(v,hit*.55,u.side,u);
@@ -456,7 +472,7 @@ function newVision(){
    }
    if(o.k==="scout"&&o.hp>0){row(o.k).explored+=count;earn(o,count/15)}
   }
-  for(const b of game.buildings)if(b.side==="player"&&b.built)reveal(b,b.k==="beacon"&&game.faction==="qin"?485:b.k==="hq"?405:300);
+  for(const b of game.buildings)if(b.side==="player"&&b.built)reveal(b,sightOf(b));
   for(const u of game.units)if(u.side==="player"&&u.hp>0)reveal(u,u.k==="scout"?475:Math.max(242,UT[u.k].range+74));
   for(const p of game.fields)if(p.owner==='player'&&fieldSight(p))reveal(p,fieldSight(p));
   for(const [key,o] of known)if(visible(o))known.delete(key);
@@ -557,7 +573,8 @@ let chapter=-1,preview=0,kit="base";
 const ranks=[[0,"新卒"],[60,"伍长"],[150,"什长"],[300,"百夫长"],[520,"校尉"],[850,"都尉"],[1250,"上卿"]];
 const paths={
  qin:["南渡先声","屯粮固本","护卫军营","拔除箭楼","玄甲东征"],
- chu:["北桥争渡","江畔积粟","烽火连营","火破城关","凤鸣河谷"]
+ chu:["北桥争渡","江畔积粟","烽火连营","火破城关","凤鸣河谷"],
+ qi:["临淄誓师","鱼盐足军","长城坚守","破关东进","稷下定策"]
 };
 const kits=[["base","常规行装",0],["horse","斥候先行 · 额外 1 骑",60],["coin","随军钱粮 · 各加 80",150],["aid","战地救援 · 额外军医",300]];
 const stars=n=>"★".repeat(n)+"☆".repeat(3-n);
@@ -576,7 +593,7 @@ function routeBook(f){
  });
 }
 function merit(){
- return ["qin","chu"].flatMap(routeBook).reduce((sum,e)=>sum+(e.stars?40+20*e.stars+tierScore[e.tier]:0),0);
+ return Object.keys(FACTIONS).flatMap(routeBook).reduce((sum,e)=>sum+(e.stars?40+20*e.stars+tierScore[e.tier]:0),0);
 }
 function rankOf(score){return ranks.filter(r=>r[0]<=score).at(-1)[1]}
 function plan(f,i){
@@ -693,7 +710,8 @@ function initGame(faction) {
   activeTab="build"; groups={}; mode=""; append=false; lastGroup=null;
   $("btnPause").textContent="暂停";
   $("result").style.display = "none";
-  const enemy = faction === "chu" ? "qin" : "chu";
+  // 战役沿用固定对手，遭遇战由玩家选择。
+  const enemy = chapter<0 ? foeFor(faction) : usualFoe(faction);
   game = {
     faction, enemy, level:selectedLevel,rules:levels[selectedLevel],record:newRecord(),seq: 0, time: 0, aiThink: 0,
     player: FACTIONS[faction].gold, playerFood: FACTIONS[faction].food,
@@ -875,7 +893,8 @@ function queueBuild(k, gx, gy, side) {
   if (side === "player") { beep(440, 0.08, 0.04); toast("开始建造 " + def.name); }
   return true;
 }
-const reinforcement=b=>game.defense[b.side].until>game.time&&["infantry","archer","pike","swordsman","crossbow","guard"].includes(b.queue[0])?1.5:1;
+const drill=b=>factionOf(b.side)==="qi"&&b.k!=="hq"&&facility(b.side,"logistics")?1.15:1;
+const reinforcement=b=>drill(b)*(game.defense[b.side].until>game.time&&["infantry","archer","pike","swordsman","crossbow","guard"].includes(b.queue[0])?1.5:1);
 const trainSeconds=k=>k==="scout"?3.5:k==="worker"?5:k==="siege"?13:3.9+UT[k].pop*1.3;
 function queueUnit(k, b) {
   const def = UT[k], side = b.side, pUsed = reserved(side);
@@ -909,6 +928,7 @@ function damage(target, amount, attackerSide,source) {
   if(target.line)amount*=.9;
   if(ambusher(target)&&factionOf(target.side)==="chu"&&terrain.type(target.x,target.y)==="forest")amount*=.8;
   if(foot(target)&&factionOf(target.side)==="qin"&&(target.side==="player"?game.defLv:game.enemyDefLv))amount*=.85;
+  if(UT[target.k]&&source&&UT[source.k]?.ranged&&!UT[source.k].siege&&factionOf(target.side)==="qi"&&(target.side==="player"?game.defLv:game.enemyDefLv))amount*=.85;
   if(target.k==="hq")amount*=1-protection(target.side)*(source?.k==="siege" ? .45:1);
   if (gameOver||target.hp<=0)return;
   game.record.firstContact??=game.time;
@@ -949,6 +969,7 @@ function damage(target, amount, attackerSide,source) {
     if(target.side==="enemy"&&target.frontline)game.record.firstBreach??=game.time;
     if(game.effects.length<200)game.effects.push({kind:"death",x:target.x,y:target.y,t:0,dur:.55,side:target.side});
     if(UT[target.k]){
+      if(attackerSide!==target.side&&factionOf(attackerSide)==="qi"&&facility(attackerSide,"guild"))addRes(attackerSide,6,0);
       if(target.side==="player")row(target.k).lost++;
       else if(own){
         row(source.k).kills++;
@@ -979,7 +1000,21 @@ function career(f,l){
   const num=v=>Number.isSafeInteger(v)&&v>=0?v:0;
   return {wins:num(saved.wins),played:num(saved.played),best:num(saved.best),medals:num(saved.medals)};
 }
+// 遭遇战对手。网址可用 ?enemy= 指定，没选或选到本国时用默认对手。
+const usualFoe=f=>f==="qin"?"chu":"qin";
+let selectedFoe=new URLSearchParams(location.search).get("enemy");
+const foeFor=f=>Object.hasOwn(FACTIONS,selectedFoe)&&selectedFoe!==f?selectedFoe:usualFoe(f);
+function foeView(){
+  const foe=foeFor(selectedFaction);
+  $("foes").innerHTML="<span>对手</span>"+Object.entries(FACTIONS).filter(([f])=>f!==selectedFaction)
+    .map(([f,v])=>`<button data-foe="${f}" aria-pressed="${f===foe}">${v.name}</button>`).join("");
+}
+$("foes").addEventListener("click",e=>{
+  const key=e.target.closest("[data-foe]")?.dataset.foe;
+  if(key){selectedFoe=key;foeView()}
+});
 function levelView(){
+  foeView();
   const history=career(selectedFaction,selectedLevel);
   $("levelHint").textContent=levels[selectedLevel].note+(history.played?" · "+history.wins+"胜/"+history.played+"局":"");
   document.querySelectorAll("[data-level]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.level===selectedLevel)));
@@ -1370,24 +1405,28 @@ function updateUnits(dt) {
   formations();coordinate();
   game.ruins=game.ruins.filter(b=>game.time-b.start<32);
   game.fallen=game.fallen.filter(u=>game.time-u.deadAt<1.2);
-  const buffs=game.units.filter(u=>u.hp>0&&["banner","drummer"].includes(u.k));
+  const aura={banner:"protectedBy",drummer:"drum",porter:"supply"};
+  const buffs=game.units.filter(u=>u.hp>0&&aura[u.k]);
+  const alarms=game.buildings.filter(b=>b.k==="beacon"&&b.built&&b.hp>0&&factionOf(b.side)==="qi");
   for(const u of game.units){
-    u.working=null;u.protectedBy=u.drum=null;
-    for(const b of buffs)if(b.side===u.side&&dist(u,b)<UT[b.k].range)u[b.k==="banner"?"protectedBy":"drum"]=b;
+    u.working=null;u.protectedBy=u.drum=u.supply=null;
+    u.rallied=alarms.some(b=>b.side===u.side&&dist(b,u)<200);
+    for(const b of buffs)if(b.side===u.side&&dist(u,b)<UT[b.k].range)u[aura[b.k]]=b;
   }
-  const merit={};
+  const merit={},smithy={};
   for(const side of ["player","enemy"])merit[side]=factionOf(side)==="qin"&&facility(side,"guild")?1+.03*Math.min(5,Math.floor((side==="player"?game.kills:game.losses)/5)):1;
+  for(const side of ["player","enemy"])smithy[side]=factionOf(side)==="qi"&&facility(side,"workshop");
   for (const u of game.units) {
     if (u.hp <= 0) continue;
-    u.cd = Math.max(0, u.cd - dt);
+    u.cd = Math.max(0, u.cd - dt*(u.supply&&UT[u.k].ranged?1.15:1));
     u.slowT = Math.max(0, u.slowT - dt);
     const def = UT[u.k];
     fireTick(u);if(u.hp<=0)continue
-    const qin=factionOf(u.side)==="qin";
-    const trained=(u.side==="player"?game.atkLv:game.enemyAtkLv)&&(qin?["crossbow","heavybow"]:["archer","chuVolley","fire","rider"]).includes(u.k);
-    const myAtkMult=merit[u.side]*(trained?1.2:1)*(u.k==="marine"&&riverGap(u.x,u.y)<365?1.3:1);
-    let dmgMult=myAtkMult*(u.drum?1.15:1)*[1,1,1.15,1.35][u.tier];
-    if(!qin&&ambusher(u)&&terrain.type(u.x,u.y)==="forest")dmgMult*=1.25;
+    const nation=factionOf(u.side),qin=nation==="qin";
+    const trained=(u.side==="player"?game.atkLv:game.enemyAtkLv)&&trainedBy[nation].includes(u.k);
+    const myAtkMult=merit[u.side]*(trained?1.2:1)*(u.k==="marine"&&riverGap(u.x,u.y)<365?1.3:1)*(smithy[u.side]&&foot(u)?1.08:1);
+    let dmgMult=myAtkMult*(u.drum?1.15:1)*(u.rallied?1.1:1)*[1,1,1.15,1.35][u.tier];
+    if(nation==="chu"&&ambusher(u)&&terrain.type(u.x,u.y)==="forest")dmgMult*=1.25;
     if(["archer","rider","fire"].includes(u.k))dmgMult*=bonusOf(u.side,"archerDmg");
     // 陷阱触发
     if (u.k !== "worker") {
@@ -1415,7 +1454,7 @@ function updateUnits(dt) {
         } else if(store) moveUnit(u,store.x,store.y+40,dt);
       } else {
         if (dist(u,node)<62) {
-          u.working=node.node==="gold"?"mine":"reap";u.gatherT += dt*(qin&&nearbySite(u,"vault",320)?1.4:1);
+          u.working=node.node==="gold"?"mine":"reap";u.gatherT += dt*bonusOf(u.side,"gather")*(qin&&nearbySite(u,"vault",320)?1.4:1);
           if (u.gatherT >= 1.0) { u.gatherT = 0; u.carry = 10; u.carryKind = node.node; }
         } else moveUnit(u, node.x, node.y + 40, dt);
       }
@@ -1440,7 +1479,7 @@ function updateUnits(dt) {
       if (!b || b.hp <= 0 || b.built) { finish(u); continue; }
       if (Math.hypot(u.x - b.x, u.y - (b.y + 24)) < 38) {
         u.working="build";cue("hammer",u);u.face=b.x<u.x?-1:1;b.worked=game.time;
-        const delta=Math.min(1-b.progress,def.build*(qin&&nearbySite(b,"logistics",320)?1.35:1)*(!qin&&b.k==="wall"?1.3:1)*bonusOf(u.side,"buildSpeed")*dt/Math.max(180,b.maxHp/4));
+        const delta=Math.min(1-b.progress,def.build*(qin&&nearbySite(b,"logistics",320)?1.35:1)*(nation==="chu"&&b.k==="wall"?1.3:1)*bonusOf(u.side,"buildSpeed")*dt/Math.max(180,b.maxHp/4));
         b.progress+=delta;b.hp=Math.min(b.maxHp,b.hp+.95*b.maxHp*delta);
         if(b.progress>=1){
           earn(u,35);b.built=true;b.progress=1;
@@ -1650,8 +1689,9 @@ function updateBuildings(dt) {
       if(b.k==="logistics"&&factionOf(b.side)==="chu"){
         for(const u of game.units)if(u.side===b.side&&u.hp>0&&u.k!=="siege"&&dist(b,u)<=210)u.hp=Math.min(u.maxHp,u.hp+4);
       }
-      if(b.k==="beacon"&&factionOf(b.side)==="qin"&&b.side==="player"&&game.units.some(u=>u.side==="enemy"&&u.hp>0&&dist(b,u)<485&&seen(u))&&game.time>=(b.warn||0)){
-        b.warn=game.time+15;toast("烽燧示警 · 敌军靠近");game.alarm={x:b.x,y:b.y,until:game.time+6,field:"烽燧"}
+      const watch=b.k==="beacon"&&watchtower[factionOf(b.side)];
+      if(watch&&b.side==="player"&&game.units.some(u=>u.side==="enemy"&&u.hp>0&&dist(b,u)<watch[0]&&seen(u))&&game.time>=(b.warn||0)){
+        b.warn=game.time+15;toast(watch[1]+"示警 · 敌军靠近");game.alarm={x:b.x,y:b.y,until:game.time+6,field:watch[1]}
       }
     }
     // 被动收入
@@ -1733,7 +1773,7 @@ function observeBattle(){
   const eyes=[];
   for(const o of [...sideUnits("enemy"),...sideBuildings("enemy")]){
     if(o.hp<=0||BT[o.k]&&!o.built)continue;
-    let radius=BT[o.k]?(o.k==="beacon"&&game.enemy==="qin"?485:o.k==="hq"?405:300):
+    let radius=BT[o.k]?sightOf(o):
       o.k==="scout"?475:Math.max(242,UT[o.k].range+74);
     if(UT[o.k]&&terrain.type(o.x,o.y)==="forest")radius*=.75;
     eyes.push({x:o.x,y:o.y,r2:radius*radius});
@@ -1821,7 +1861,7 @@ function aiThink() {
     const count=k=>roster.filter(v=>v===k).length;
     const pool=game.enemy==="qin"
       ?["infantry","heavybow","pike","elite","lancer","medic","siege","guard","drummer","crossbow"]
-      :["phoenix","rider","fire","pike","banner","medic","chuVolley","marine","cavalry","archer"];
+      :game.enemy==="qi"?["jiji","shore","pike","crossbow","porter","cavalry","infantry","medic","jiji","guard","drummer","shore"]:["phoenix","rider","fire","pike","banner","medic","chuVolley","marine","cavalry","archer"];
     const picks=[];
     if(siegeThreat&&!count("cavalry")&&army.length>=3)picks.push("cavalry");
     if(intruder&&count("infantry")<2)picks.push("infantry");
@@ -2078,15 +2118,14 @@ function buildingRect(b) {
   const im = structureArt(b);
   let h = 118 * BT[b.k].scale * cam.zoom;
   const ratio = im && im.width ? im.width / im.height : 1;
-  const cap=({hq:190,barracks:166,house:116,wall:126,gate:145,trap:110,barricade:114})[b.k]||136;
+  const cap=({hq:190,barracks:166,house:116,wall:128,gate:145,trap:110,barricade:114})[b.k]||136;
   const w = Math.min((b.side==="neutral"?190:cap)*cam.zoom,h*ratio);
   if(b.side!=="neutral")h=b.k==="wall"?Math.max(w/ratio,(TH+5)*cam.zoom):w/ratio;
   const cx = cam.x + b.x * cam.zoom, by = cam.y + b.y * cam.zoom;
   return { x: cx - w/2, y: by - h, w, h, cx, by };
 }
 function flagOf(side) {
-  return side === "player" ? FACTIONS[game.faction] :
-    FACTIONS[game.faction === "chu" ? "qin" : "chu"];
+  return FACTIONS[factionOf(side)];
 }
 function drawFlag(b, r) {
   const f = flagOf(b.side), fx = r.cx, fy = r.y - 6*cam.zoom, fh = 20*cam.zoom, fw = 26*cam.zoom;
@@ -2690,7 +2729,7 @@ function refreshUI() {
       const first=b.queue[0],undo=body.querySelector("#undoTrain");
       const seconds=first?Math.ceil((trainSeconds(first)-b.queueTime)/reinforcement(b)):0;
       const queue=body.querySelector(".queue");
-      queue.textContent=first?names[first]+" · "+seconds+"秒\n"+(reinforcement(b)>1?"加速训练":"训练中")+"　共"+b.queue.length+"人":"队列空闲";
+      queue.textContent=first?nameOfUnit("player",first)+" · "+seconds+"秒\n"+(reinforcement(b)>1?"加速训练":"训练中")+"　共"+b.queue.length+"人":"队列空闲";
       queue.style.setProperty("--trained",first?Math.min(100,100*b.queueTime/trainSeconds(first))+"%":"0%");
       const repeat=body.querySelector("#repeatTrain");
       if(repeat){
@@ -2699,7 +2738,7 @@ function refreshUI() {
         repeat.textContent=b.choosingRepeat?"请选择兵种 · 点此取消":k?"停连训 · "+names[k]+(wait?" · "+wait:""):first?"连续训练"+names[b.queue.at(-1)]:"连训 · 点此再选兵种";
       }
       undo.disabled=!first;
-      undo.textContent=first?"撤回\n"+names[b.queue.at(-1)]:"撤回";
+      undo.textContent=first?"撤回\n"+nameOfUnit("player",b.queue.at(-1)):"撤回";
 
     }
   } else {
@@ -3255,7 +3294,7 @@ loadAssets(() => {
   landscape??=paintValley(terrain,WORLD_W,WORLD_H);
   $("loading").style.display = "none";
   const auto = new URLSearchParams(location.search).get("autostart");
-  if (auto === "chu" || auto === "qin") {
+  if (Object.hasOwn(FACTIONS,auto)) {
     selectedFaction = auto;
     document.querySelectorAll(".card").forEach(x => x.classList.toggle("selected", x.dataset.faction === auto));
     $("btnStart").click();
