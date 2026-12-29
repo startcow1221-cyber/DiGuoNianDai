@@ -7,7 +7,7 @@ nation("zhao",{
  colors:{color:"#6a2f63",light:"#ffe0a6",cloth:"#743a6b",dark:"#2b1630",hud:"#6a2f63"},
  points:["胡服骑射","铁骑冲阵","烽火照敌","边市通商"],
  help:"赵骑兵移动快 8%、生命多 15%、伤害高 10%。诱骑投矛后撤并使敌军减速，牧马役让周围骑兵加速 10%、每秒恢复 4 生命，候火卒照出周围 230 内敌军，使其受伤增加 10%，也能照破埋伏。",
- foe:"qin",
+ foe:"qin",online:true,
  bonus:{speed:{who:"horse",x:1.08},hp:{who:"horse",x:1.15},hit:{who:"horse",x:1.1}},
  without:["drummer"],troops:["lancer","border","remount","beaconer"],
  units:{worker:"漳水农夫",infantry:"邯郸盾卒",swordsman:"城门剑士",pike:"漳岸矛手",ge:"边戈卒",guard:"百金士",archer:"雁门弓手",crossbow:"关塞弩手",scout:"代北候骑",rider:"代地骑射",cavalry:"云中突骑",lancer:"上党冲骑",medic:"行医"},

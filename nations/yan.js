@@ -7,7 +7,7 @@ nation("yan",{
  colors:{color:"#2c4a8a",light:"#eaf0f2",cloth:"#3a5c9c",dark:"#14203f",hud:"#2c4a8a"},
  points:["守塞坚阵","筑城修缮","死士突袭","金台养士"],
  help:"燕城防生命多 10%，骑兵生命多 8%。守塞卒站定时减伤 30% 并能拒骑，筑城卒自动修复周围城池，死士每 9 秒一次突袭，伤害 2.4 倍。",
- foe:"qi",
+ foe:"qi",online:true,
  bonus:{fort:1.1,hp:{who:"horse",x:1.08}},
  troops:["bastion","mason","dare"],
  units:{worker:"易水田夫",scout:"渔阳候骑",infantry:"蓟城盾卒",swordsman:"蓟门剑卒",pike:"北境矛卒",ge:"武阳戈手",guard:"燕王甲士",cavalry:"辽东轻骑",rider:"辽西骑射",archer:"易水弓手",crossbow:"武阳弩手",medic:"随军医者",drummer:"阵鼓手",siege:"抛石机"},

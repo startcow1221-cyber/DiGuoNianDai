@@ -7,7 +7,7 @@ nation("wei",{
  colors:{color:"#7c4a22",light:"#ffe6b4",cloth:"#92602f",dark:"#2b180c",hud:"#7c4a22"},
  points:["武卒重装","苍头成群","奋击破阵","平籴足食"],
  help:"魏盾兵、重甲兵和武卒生命多 8%。武卒不受迟滞，苍头便宜，身边同伴越多打得越狠，奋击每 7 秒一次冲阵，伤害 1.9 倍。",
- foe:"qin",
+ foe:"qin",online:true,
  bonus:{hp:{who:["infantry","guard","wuzu"],x:1.08}},
  troops:["wuzu","cangtou","fenji"],
  units:{worker:"安邑农夫",scout:"西河候骑",infantry:"大梁盾卒",swordsman:"梁城剑卒",pike:"河内矛手",ge:"长戈卒",guard:"宫卫戟士",cavalry:"河东轻骑",rider:"河西骑射",archer:"邺城弓手",crossbow:"大梁弩士",medic:"军中医工",drummer:"阵鼓手",siege:"四轮抛石车"},

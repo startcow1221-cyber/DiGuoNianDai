@@ -7,7 +7,7 @@ nation("yuan",{
  colors:{color:"#1c4c92",light:"#ffe0a6",cloth:"#20529a",dark:"#0c1a33",hud:"#1c4c92"},
  points:["怯薛冲阵","骑射游走","手铳破甲","回回巨炮"],
  help:"元骑兵移动加快 6%，骑射手伤害多 25%，射完会后撤。怯薛重甲冲阵，不会被减速，手铳手近距轰开重甲，回回炮匠站在攻城器旁边，会让它们打得更快。",
- foe:"qin",
+ foe:"qin",online:true,
  bonus:{speed:{who:"horse",x:1.06},hit:{who:"rider",x:1.25}},skirmish:true,
  without:["crossbow"],troops:["lancer","qiexue","chong","huihui"],
  units:{worker:"大都农户",scout:"探骑",infantry:"汉军刀盾卒",swordsman:"腰刀手",pike:"长枪卒",ge:"长柄刀手",guard:"宿卫斧士",cavalry:"轻装刀骑",lancer:"披甲矛骑",rider:"蒙古骑射",archer:"汉军弓手",medic:"军医",drummer:"战鼓手",siege:"回回炮"},

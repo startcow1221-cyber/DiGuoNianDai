@@ -7,7 +7,7 @@ nation("tang",{
  colors:{color:"#d2471c",light:"#ffe7ae",cloth:"#c8481f",dark:"#3a130a",hud:"#b83c18"},
  points:["玄甲冲阵","陌刀如墙","跳荡先登","丝路通商"],
  help:"唐骑兵伤害多 6%。玄甲骑冲锋最重，陌刀手一刀扫倒一片，克制骑兵，跳荡跑得快，每隔几秒打出一次重击。",
- foe:"qin",
+ foe:"qin",online:true,
  bonus:{hit:{who:"horse",x:1.06}},
  troops:["xuanjia","modao","tiaodang"],
  units:{worker:"关中田夫",scout:"安西候骑",infantry:"长安盾兵",swordsman:"横刀手",pike:"长枪手",ge:"钩戟手",guard:"执钺卫",cavalry:"陇右轻骑",rider:"飞骑射手",archer:"长弓手",crossbow:"伏远弩手",medic:"随军医工",drummer:"军鼓手",siege:"抛车"},

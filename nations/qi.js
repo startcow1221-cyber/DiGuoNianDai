@@ -7,7 +7,7 @@ nation("qi",{
  colors:{color:"#176b6b",light:"#ffdf9a",cloth:"#1f7470",dark:"#0b3036",hud:"#1d5a80"},
  points:["技击重击","海防远射","鱼盐富国","斩敌得金"],
  help:"齐技击士每 6 秒一次重击，增伤 80%。海防射手射中骑兵可使其减速，盐运役让周围射手与投石车攻速加快 15%。",
- foe:"qin",
+ foe:"qin",online:true,
  bonus:{gather:1.1},
  troops:["jiji","shore","porter"],
  units:{worker:"淄田农夫",swordsman:"市卫",infantry:"闾盾卒",pike:"长铍手",ge:"钩戈手",guard:"临淄甲卒",archer:"海隅弓手",crossbow:"蹶弩手",scout:"驿骑",cavalry:"淄水轻骑",rider:"游射骑",medic:"随军医工",drummer:"即墨鼓手"},
