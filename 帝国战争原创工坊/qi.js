@@ -8,7 +8,7 @@ formations.shore=[qiRoles.shore,"bow","放箭",formations.archer[3]];
 formations.porter=[qiRoles.porter,"staff","递送",{carry:["挑运",1,true],weigh:["称盐",1.4,false]}];
 for(const id of ["jiji","shore","porter"])types[id]=qiRoles[id];
 const qiService=["scout","medic","drummer","porter"];
-registerNation("QI",{name:"齐军",roles:qiRoles,defaultRole:"jiji",helm:"arc",coat:"shell",
+registerNation("QI",{name:"齐军",roles:qiRoles,twoHanded:["ge","halberd"],defaultRole:"jiji",helm:"arc",coat:"shell",
  helmFor:u=>qiService.includes(u.role)?(u.tier===3?"hood":"wrap"):u.tier===3?"slats":"arc",
  helms:{wrap:"束巾",arc:"弧额盔",reed:"苇肩折巾"},
  helmsFor(u){

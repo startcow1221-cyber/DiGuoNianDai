@@ -112,8 +112,7 @@ function panel(){
    const l=tag(colors,"label",label),c=tag(l,"input");c.type="color";c.value=u[key];c.onchange=()=>change(key,c.value)
   }
   const nation=nations.get(u.side),twoHanded=["bow","cross","siegeBow","repeat","banner","pi"];
-  if(u.side==="ZHAO")twoHanded.push("shaft","ge","halberd","lance","spear","hoe");
-  if(u.side==="QI")twoHanded.push("ge","halberd");
+  twoHanded.push(...nation.twoHanded??[]);
   for(const [key,title,list] of [["helm","头饰",nation.helmsFor?.(u)??nation.helms],["coat","甲衣",nation.coats],["weapon","兵器",nation.weaponsFor?.(u)??nation.weapons],["shield","副手",{tower:"漆饰大盾",round:"小盾",none:"无盾"}]]){
    tag(box,"label",title);const row=tag(box,"div");row.className="choices";
    for(const [id,name] of Object.entries(list)){

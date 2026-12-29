@@ -1,0 +1,22 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>帝国战争 · 原创建筑工坊</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111c1b;color:#f6dfaf;font:14px system-ui}header,nav,footer{display:flex;align-items:center;gap:8px;padding:10px 2vw;background:#1f2c29;border-bottom:1px solid #977347}b,h2{font:700 23px KaiTi,serif;margin:0 auto 0 0}button,select,input{accent-color:#bb602f;cursor:pointer}button,select{font:600 14px system-ui;background:#303b34;color:#ffe7b4;border:1px solid #826840;padding:7px 12px;min-height:40px;border-radius:4px}button.on{background:#912f1e;border-color:#ffc880}#save{background:linear-gradient(#ffe49f,#c58e47);color:#331f0e}main{display:grid;grid-template-columns:1fr 265px;max-width:1600px;margin:auto}nav{background:none;flex-wrap:wrap}section{min-width:0}article{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:16px}figure{margin:0;background:radial-gradient(ellipse,#dac58c,#a99865);border:2px solid #635535;position:relative;cursor:pointer}figure.on{border-color:#ffdb83;box-shadow:0 0 0 3px #ab522f}canvas{display:block;width:100%}figcaption{padding:8px;background:#222e28;text-align:center;font:700 17px KaiTi}aside{padding:15px;background:#1c2725;border-left:1px solid #715734}label{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:7px 0;color:#f4d7a5}input{max-width:62%;min-height:29px}input[type=color]{width:90px;border:none;background:none}small,p{color:#c6bfaa;line-height:1.7}footer{flex-wrap:wrap}footer canvas{width:auto;height:86px}#hint{padding:0 18px}body.blind canvas{filter:grayscale(1)}.blind figcaption{visibility:hidden}.blind figure{background:#c4c0b2}button:hover{filter:brightness(1.18)}@media(max-width:930px){main{grid-template-columns:1fr 210px}header,nav,footer,article{padding:6px;gap:4px}button,select{font-size:12px;padding:5px}aside{padding:8px}b,h2{font-size:16px}footer canvas{height:60px}aside input{max-width:53%}}@media(max-width:600px){main{display:block}header{flex-wrap:wrap}}
+
+header{flex-wrap:wrap}article{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+nav button{flex:1 0 auto}#types{gap:5px}#types button{padding:5px 10px;min-height:34px}
+#controls select{max-width:65%}figure{min-width:0}#notice{color:#ffcf80}#notice:empty{display:none}
+@media(max-width:1100px){article{grid-template-columns:repeat(auto-fit,minmax(154px,1fr))}#types{flex-wrap:nowrap;overflow-x:auto}header{gap:4px}header b{font-size:16px}header button,header select{min-height:34px;font-size:12px;padding:4px}}
+@media(max-height:370px) and (orientation:landscape){#hint{display:none}}
+@media(max-height:550px) and (orientation:landscape){main{height:calc(100dvh - 48px)}aside,section{overflow:auto}figcaption{font-size:14px;padding:4px}footer canvas{height:44px}#hint{margin:3px}#controls label{margin:4px 0}}
+article:has(figure:nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-height:550px) and (orientation:landscape){article:has(figure:nth-child(4)) figcaption{font-size:12px}}
+article:has(figure:nth-child(5)){grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}footer{flex-wrap:wrap}
+</style>
+<header><b>帝国战争　·　建筑工坊</b><button id="load">导入工程</button><input type="file" id="file" hidden accept=".json"><button id="project">保存工程</button>
+<select id="output" aria-label="导出内容"><option value="current">本座 PNG</option><option value="list">建筑清单</option><option value="default">全国家默认图包</option><option value="edited">全国家编辑图包</option></select>
+<button id="blind">无标识对照</button><button id="reset">还原本座</button><button id="save">导出</button></header>
+<main><section><nav id="types"></nav><article></article><footer>横屏缩略预览</footer><p id="hint"></p></section>
+<aside><p id="notice" role="status"></p><h2 id="title"></h2><div id="controls"></div><small>点选建筑单独调整，修改自动保存在本机。图包为内嵌透明 PNG 的 JSON。默认图不含投影。</small></aside></main>
+<script>
+/*CODE*/
+</script></html>
