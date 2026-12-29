@@ -1,0 +1,30 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>帝国战争 · 原创人物工坊 2.2</title><style>/*STYLE*/</style>
+<body>
+<header><b class="seal">帝</b><h1>帝国战争 <em>原创人物工坊</em></h1><span id="status">正在绘制…</span><i></i>
+<button id="undo">撤销</button><button id="redo">重做</button><button id="open">导入</button><input hidden type="file" id="file" accept=".json"><button id="save">保存工程</button><button class="gold" id="output">导出素材 ↗</button></header>
+<main>
+<aside><h2>兵种册 <small id="total"></small></h2><div class="row" id="nations"><button data-n="QIN">秦军</button><button data-n="CHU">楚军</button><button data-n="ROME">罗马</button><button data-n="ALL">全部</button><button data-n="OWN">自建</button></div>
+<input type="search" placeholder="搜索名称或编号" id="search"><div class="row"><select id="kind"></select><select id="tier"></select></div>
+<div id="roster"></div></aside>
+<section>
+<div id="stage"><div id="ring"></div><canvas id="view"></canvas>
+<div id="levels"></div><div id="label"><small id="serial"></small><h3 id="title"></h3></div>
+<div class="bar"><button id="flip">⇄ 翻转</button><button id="debug">骨架</button><button id="reset">复位</button></div>
+<div class="zoom"><button id="minus">−</button><span id="percent"></span><button id="plus">＋</button></div>
+<span id="hint">拖动平移 · 滚轮缩放</span></div>
+<footer><div class="row"><button class="gold" id="play">暂停</button><select id="motion"></select><select id="speed"><option value=".25">¼ 倍</option><option value=".5">½ 倍</option><option selected value="1">1 倍</option><option value="2">2 倍</option></select><i></i><span id="clock"></span></div>
+<div id="track"><div id="marks"></div><input id="time" type="range" min="0" max="1000" value="0"></div>
+<div class="row" id="states"></div></footer>
+</section>
+<aside id="right"><div class="row"><input maxlength="32" id="name"><button id="clone">＋ 新建副本</button></div>
+<nav id="tabs"><button data-t="kit">换装</button><button data-t="bones">骨骼</button><button data-t="keys">关键帧</button><button data-t="bind">游戏</button></nav>
+<div id="edit"></div></aside>
+</main>
+<dialog id="modal"><h2>导出游戏素材<button id="close">关闭</button></h2>
+<p>透明底图，自动适配画幅。按当前朝向导出，不含辅助线和骨架。</p>
+<div class="row"><select id="size"><option>128</option><option selected>256</option><option>512</option></select>像素<select id="fps"><option>8</option><option selected>12</option><option>16</option><option>24</option></select>帧/秒</div>
+<button id="still">当前姿势 · PNG</button><button id="sheet">当前动作 · 序列帧 PNG</button><button class="gold" id="pack">全部已绑定动作 · 游戏资源 JSON</button>
+<p id="estimate"></p></dialog>
+<div id="toast" hidden></div>
+<script type="module">/*CODE*/</script></body></html>
+
