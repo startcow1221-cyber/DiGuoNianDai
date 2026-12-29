@@ -1,8 +1,7 @@
-// 第一轮。工坊地址加 ?yanPalace=B 可看第二案。两案仍使用同一个 yan-hq。
+// 燕国。武阳双阙、青灰陶瓦与半瓦当。
 (()=>{
- const twin=new URLSearchParams(globalThis.location?.search).get('yanPalace')==='B';
  function yanBuilding(key,t){
-  const {wood,roof,wall,stage,orn}=o,thatch=o.material==='茅草',palace=key==='hq',mint=key==='guild';
+  const {wood,roof,wall,stage,orn}=o,thatch=o.material==='茅草',palace=key==='hq',mint=key==='goldvault';
   const start=stage==='施工',fix=stage==='维修',burn=stage==='燃烧',fall=stage==='坍塌',ash=stage==='废墟';
   const broken=Math.max(o.damage,stage==='受损'?82:fix?52:burn?38:0);
   const coal='#271f27',paper='#ffedc0',deep='#273044',bark='#945033',bronze='#d69e50';
@@ -79,7 +78,7 @@
      line(X+3,-rise+4,x+4,Y+4+(j*j%5),gold,2.7);
     }else{
      c.beginPath();c.arc(x,Y+3,step*.46,Math.PI,2*Math.PI);c.closePath();c.fillStyle=a;c.fill();c.strokeStyle=ink;c.lineWidth=1.2;c.stroke();
-     if(orn){dot(x-1.5,Y+1,1,b);dot(x+1.5,Y+1,1,b)}
+     if(orn){dot(x-1.5,Y+1,1,b);dot(x+1.5,Y+1,1,b);line(x,Y-1,x,Y+3,b,1)}
     }
    }
    if(flat)path([[-r,-rise],[-r+10,-rise-8],[r-10,-rise-8],[r,-rise]],a);
@@ -92,7 +91,7 @@
     box(w-6,-11,8,8,b);
     if(!thatch&&orn){
      box(r-5,-rise-7,10,8,tile);
-     if(birds)local(r-8,-rise-5,1,()=>{
+     if(birds)local(r-8,-rise-5,.65,()=>{
       // 楼阙铜饰件的立鸟意象。
       path([[-9,0],[-4,-6],[-16,-18],[-1,-12],[2,-19],[8,-19],[10,-15],[16,-13],[8,-11],[8,-5],[4,0]],bronze);
       dot(6,-16,1.4,ink);line(-8,-13,2,-7,paper,1.8)
@@ -296,30 +295,10 @@
    for(let j=0;j<11;j++)dot(80+8*j,-6-(j%3)*8,10,j%2?coal:deep,7)
   }
   function court(){
-   const ledge=-25*base,Y=ledge-(twin?96:60)*base;
+   const ledge=-25*base,Y=ledge-96*base;
    earth(0,209,-ledge);
-   earth(ledge-8,twin?141:185,ledge-Y-8);
-   hall(0,Y-7,twin?113:161,twin?85:108,twin?64:75,5);
-   if(!twin){
-    both(()=>{
-     flight(84,ledge-3,26,ledge-Y+1);
-     flight(84,5,41,10-ledge);
-     if(!ash&&!fall){
-      parapet(121,Y-4,50);
-      parapet(139,ledge-2,54);
-      timber(116,Y-20,134,ledge-17,4);
-      timber(126,(Y+ledge)/2-18,126,(Y+ledge)/2,4)
-     }
-     box(137,ledge-24,22,12,'#7c5e51');dot(148,ledge-18,6,coal,5)
-    });
-    if(orn){
-     const mid=(ledge+Y)/2-5;
-     box(-35,mid-14,70,28,'#754630');
-     box(-32,mid-12,64,24,deep);beast(0,mid+2,.88,false);
-     both(()=>{line(18,mid,26,mid-6,gold,2);line(18,mid+4,27,mid+4,gold,2)})
-    }
-    if(!ash&&!fall)parapet(-44,Y-4,88)
-   }else{
+   earth(ledge-8,141,ledge-Y-8);
+   hall(0,Y-7,113,85,64,5);
     flight(0,ledge,25,ledge-Y+3);
     both(()=>{
      box(44,ledge-54,104,48,wall);
@@ -335,7 +314,6 @@
     });
     hall(0,ledge-1,53,62,34,3,'gate');
     flight(0,6,23,8-ledge)
-   }
   }
   function flame(x,y,s){
    local(x,y,s,()=>{
@@ -350,17 +328,352 @@
     })
    })
   }
-  if(palace)court();else if(mint)foundry();else home();
+  const lost=ash||fall,ready=!start&&!lost;
+  function jar(x,y,s){
+   local(x,y,s,()=>{
+    path([[-14,0],[-23,-27],[-20,-39],[-10,-48],[-12,-53],[12,-53],[10,-48],[20,-39],[23,-27],[14,0]],wash(-52,54,'#cd8462','#82432f'));
+    dot(0,-52,12,coal,3);line(-20,-32,20,-32,gold,3);line(-13,-24,-10,-11,paper,2)
+   })
+  }
+  function sack(x,y,s=1){
+   local(x,y,s,()=>{
+    path([[-16,0],[-21,-13],[-17,-34],[-6,-42],[-11,-51],[10,-51],[6,-42],[17,-35],[21,-10],[16,0]],'#d8a65d');
+    line(-9,-42,9,-42,ink,4);line(-12,-28,-14,-12,paper,3);line(5,-37,11,-31,bark,2)
+   })
+  }
+  function rack(x,y,n,h){
+   for(let j=0;j<n;j++)local(x+j*19,y,1,()=>{
+    timber(0,0,0,-h,4,bark);
+    path([[-6,-h],[0,-h-22],[6,-h],[0,-h+6]],'#bbc4c3');
+    if(j%2===0)path([[-5,-h+5],[19,-h+7],[4,-h+14],[0,-h+20]],bronze)
+   });
+   for(const k of [12,h*.63])timber(x-11,y-k,x+19*n-8,y-k,5)
+  }
+  function camp(){
+   const range=key==='rangeCamp',stable=key==='stable',y=-21*base;
+   earth(0,180,-y);
+   if(range){
+    hall(70,y-8,66,76,44,3);
+    if(ready)rack(78,-9,4,65);
+    for(const x of [-128,-50,21]){
+     if(ash)break;
+     local(x,-5,x===-50?1:.82,()=>{
+      timber(-23,0,0,fall?-21:-92);timber(23,0,0,fall?-21:-92);
+      if(!start)for(let i=5;i>0;i--)dot(0,fall?-20:-78,i*7,[ink,wood,paper,wood,paper,bark][i]);
+      if(ready)timber(3,-80,32,-102,3,deep)
+     })
+    }
+   }else if(stable){
+    hall(0,y-9,143,106,55,4,'shop');
+    if(ready)for(const [j,x] of [-106,-35,36,107].entries())local(x,y-72,j%2?1:-1,()=>{
+     path([[-24,46],[-22,-4],[-27,-32],[-13,-24],[-7,-37],[1,-21],[17,-11],[29,19],[15,29],[0,22],[8,46]],j%2?'#a85c39':'#c38b62');
+     path([[-25,0],[-31,-13],[-6,-23],[14,-18],[4,-10],[-9,-8]],coal);
+     dot(4,0,4,coal);dot(5,-1,1,paper);dot(18,19,9,'#e3b67d',7);dot(22,17,2,ink);
+     line(-18,-10,9,18,coal,4);line(9,18,23,10,coal,4)
+    });
+    if(!ash)parapet(-152,y-1,304);
+    box(-74,-32,148,31,bark);box(-70,-29,140,8,'#799499');
+    if(ready)sack(-126,2,.83)
+   }else{
+    hall(-57,y-7,88,96,60,3);hall(102,y-8,43,78,43,2,'shop');
+    if(ready){
+     rack(65,-7,5,91);
+     for(const x of [-142,-95])local(x,-2,.86,()=>{
+      timber(0,0,0,-83,10);timber(-26,-57,26,-57,7);
+      path([[-21,-65],[21,-65],[17,-18],[-17,-18]],deep);
+      dot(0,-79,15,bark);box(-18,-81,36,6,coal);beast(0,-43,.8,false)
+     })
+    }
+    flight(-28,6,21,12-y)
+   }
+  }
+  function grain(){
+   const y=-45*base;
+   earth(0,173,14);
+   for(const x of [-87,87])local(x,0,1,()=>{
+    both(()=>{
+     timber(48,-12,48,y,11);timber(48,-13,0,y,6);
+     box(36,y+3,24,5,coal)
+    });
+    timber(-68,y,68,y,11);
+    hall(0,y-6,59,102,64,3);
+    if(ready){timber(-55,y-81,55,y-22,5);timber(55,y-81,-55,y-22,5)}
+   });
+   if(!start){sack(-24,-13);sack(10,-9);sack(-8,-49,.79)}
+  }
+  function kiln(){
+   const y=-22*base;
+   earth(0,185,-y);
+   hall(85,y-7,63,80,46,2,'shop');
+   local(-77,y,1,()=>{
+    if(!lost){
+     box(-17,-154,40,76,bark);box(-22,-156,50,10,'#654839')
+    }
+    const h=lost?38:start?76:119;
+    path([[-80,0],[-73,-h*.57],[-52,-h*.9],[-23,-h],[24,-h],[56,-h*.85],[72,-h*.6],[80,0]],wash(-h,h,'#d38954','#834330'));
+    for(let i=1;i<6;i++){
+     const w=42+i*6;
+     line(-w,-h+i*h/6,w,-h+i*h/6,'#72392c',2)
+    }
+    if(ready){
+     dot(0,-32,29,coal);box(-29,-33,58,33,coal,null);
+     dot(0,-15,23,'#f38536',12);dot(0,-12,14,paper,7);
+     for(let i=-2;i<=2;i++)dot(i*18,-86,5,coal,8)
+    }else if(lost)wreck(0,5,66)
+   });
+   if(!start){
+    if(!lost){
+     timber(22,y-28,147,y-28,6);timber(49,y-27,49,y-4,5);timber(127,y-27,127,y-4,5);
+     for(let j=0;j<4;j++)jar(41+j*30,y-30,.55)
+    }
+    jar(50,2,1.12);jar(102,-3,.86);jar(140,2,.74)
+   }
+  }
+  function quay(){
+   earth(-24,164,40*base);
+   hall(-55,-30-40*base,79,71,47,3);
+   dot(0,-8,192,'#558384',19);
+   for(const x of [-140,-40,54,113])line(x,-4,x+30,-4,'#b2cccc',3);
+   if(!ash){
+    timber(81,-21,81,fall?-57:-164,10);
+    if(!fall){
+     timber(37,-143,150,-172,8);timber(81,-94,135,-168,6);
+     line(142,-170,142,-88,coal,3);loop(142,-87,6);
+     if(ready)sack(142,-40,.9)
+    }
+    timber(-160,-34,150,-34,10)
+   }
+   if(!start){
+    for(const x of [-85,-44,-5,37])sack(x,-17,.82);
+    path([[-161,-48],[-112,-29],[85,-28],[119,-51],[110,-16],[82,1],[-110,1],[-145,-17]],bark);
+    timber(-134,-18,101,-18,4,'#de9d57');
+    timber(-49,-44,-106,6,6)
+   }
+  }
+  function smith(){
+   const y=-24*base;
+   earth(0,188,-y);hall(45,y-8,107,113,65,3,'shop');
+   local(-117,y,1,()=>{
+    const h=ash?23:fall?55:start?86:156;
+    path([[-46,0],[-52,-h*.45],[-28,-h],[28,-h],[52,-h*.45],[46,0]],wash(-h,h,'#ad5a3b','#6b3f34'));
+    box(-34,-h-4,68,8,coal);
+    for(const j of [.32,.6])timber(-47,-h*j,47,-h*j,7,coal);
+    if(ready){
+     box(-25,-51,50,51,coal);dot(0,-19,19,'#e15920');dot(0,-14,13,paper,10);
+     timber(40,-36,81,-64,9)
+    }
+   });
+   if(ready){
+    rack(78,-12,5,101);
+    for(const i of [-1,1])timber(-7,-22,i*35-7,-106,6);
+    path([[-60,-51],[43,-51],[26,-29],[5,-25],[12,-4],[-41,-4],[-33,-27]],'#5a6263');
+    box(-49,-111,53,20,'#858d8f');
+    timber(-25,-103,22,-55,6);
+    timber(-55,-48,34,-48,4,'#879996');
+    for(const x of [64,119])timber(x,-40,x,-6,6)
+   }
+  }
+  function guild(){
+   const y=-115*base;
+   earth(0,170,33*base);earth(-33*base-5,137,77*base);
+   flight(0,5,24,6-y);
+   hall(0,y,87,82,55,3,'shop');
+   if(ready){
+    both(()=>parapet(49,y,64));
+    box(-50,y-38,100,38,wood);
+    for(let i=0;i<3;i++)for(let j=0;j<4-i;j++){
+     const x=-36+i*12+j*24,b=y-39-i*13;
+     path([[x-11,b],[x-9,b-12],[x+9,b-12],[x+11,b]],gold);
+     line(x-8,b-9,x+7,b-9,paper,3)
+    }
+    both(()=>{box(57,y+15,48,51,deep);beast(81,y+41,1.1,false)})
+   }
+  }
+  function school(){
+   const y=-39*base;
+   earth(0,169,-y);hall(0,y-6,123,101,55,5);
+   if(!start)both(()=>parapet(90,y,58));
+   flight(0,4,23,9-y);
+   if(ready)both(()=>{
+    box(42,-53,92,44,'#965336');
+    for(let j=0;j<8;j++){
+     const x=48+j*11;
+     box(x,-85+j%2*4,10,43,'#d8b577');
+     for(let i=0;i<4;i++)line(x+3,-74+i*7,x+7,-76+i*7,coal,1.8)
+    }
+    timber(39,-42,138,-42,5)
+   })
+  }
+  // 横向裁边只用整像素色块。首尾留出同高、同色的搭接段。
+  function rampart(){
+   const h=Math.round((ash?30:fall?62:start?83:142)*H);
+   box(-106,-h,212,h,wash(-h,h,tint(wall,-106),tint(wall,-52)),null);
+   for(let j=0;j<h-4;j+=10){
+    box(-106,-h+j,212,1,'#50372b77',null);
+    for(let x=-94+j%21;x<90;x+=24)line(x,-h+j+3,x+7,-h+j+3,'#e3c49999')
+   }
+   for(const j of [-h,-h+22,-9])box(-106,j,212,7,wood,null);
+   if(!lost&&!start){
+    for(let x=-84;x<=84;x+=42){
+     timber(x,-h+5,x,-h+33,6);box(x-12,-h+2,24,18,tint(wall,-42));
+     if(orn)box(x-4,-h+5,8,11,deep)
+    }
+    both(()=>timber(73,-h+37,73,-12,10))
+   }
+   if(broken||lost){
+    if(!lost)path([[-29,-h],[-7,-h+24],[-14,-h+43],[16,-h+broken],[7,-h+36],[36,-h]],coal);
+    wreck(0,0,68)
+   }
+   if(start||fix)scaffold(-55,0,110,h+5)
+  }
+  function gate(){
+   const h=106*base;
+   both(()=>{
+    path([[43,0],[48,-h],[151,-h],[173,0]],wash(-h,h,'#856248','#be925e'));
+    for(let i=1;i<9;i++)line(50,-h*i/9,170-i*2,-h*i/9,'#7f533e',2);
+    if(orn)beast(102,-h*.5,1,false)
+   });
+   box(-50,-h,100,h,coal);
+   if(!ash){
+    box(-48,-h,96,h,coal);
+    for(let j=0;j<10;j++)box(-47+j*9.4,-h,9,h,wood);
+    for(const j of [.2,.69])timber(-49,-h*j,49,-h*j,7,bark);
+    both(()=>{timber(49,-h,49,0,11);if(orn)beast(19,-h*.49,.72)})
+   }
+   timber(-150,-h,150,-h,10);
+   hall(0,-h-9,97,73,53,3,'tower');
+   if(ready)both(()=>parapet(97,-h-6,45))
+  }
+  function outpost(){
+   const signal=key==='beacon',bolt=key==='ballista',y=-(bolt?95:signal?128:140)*base;
+   if(signal){
+    earth(0,165,51);hall(-81,-55,54,65,43,3);
+    flight(-81,4,17,63)
+   }
+   local(signal?66:0,0,1,()=>{
+    const w=bolt?118:signal?78:70;
+    earth(0,w,-y);
+    for(let i=0;i<3;i++)box(-w+13,y+16+i*22,2*w-26,5,wood);
+    for(let j=-1;j<2;j++)box(j*28-5,y+24,10,13,coal);
+    if(orn)beast(0,-26,.83,false);
+    if(signal||bolt){
+     if(ash){wreck(0,y,w-12);return}
+     if(start||fix)scaffold(-w+8,y,w+29,65);
+     if(start)return;
+     if(fall){wreck(0,y,w-10);timber(-62,y-51,54,y-3,12);return}
+     parapet(-w+12,y-6,2*w-24);
+     if(signal){
+      for(let j=-3;j<=3;j++)timber(j*9,y-23,j*14,y-73+(j%2)*9,9,bark);
+      timber(-48,y-37,48,y-37,8,coal);
+      if(!broken)for(let j=0;j<5;j++)dot(4*j+Math.sin(j*2)*11,y-86-j*20,18+3*j,'#515358ac',22);
+     }else{
+      timber(0,y-19,0,y-80,20);
+      both(()=>timber(48,y-10,0,y-74,9));
+      local(0,y-80,1,()=>{
+       c.rotate(-.32);
+       timber(-101,0,98,0,15);
+       both(()=>{
+        const end=broken?17:27;
+        timber(64,0,61,39,10);
+        timber(61,39,end,72,9);
+        line(end,72,-76,-6,coal,3)
+       });
+       timber(-91,-10,112,-10,5,'#dbc085');
+       path([[106,-21],[141,-10],[106,1]],'#a3b9bc')
+      })
+     }
+     if(broken)wreck(0,1,68)
+    }else{
+     timber(-87,y-5,87,y-5,10);
+     hall(0,y-8,62,79,54,3,'shop');
+     if(ready){parapet(-83,y-6,166);rack(-34,y-11,4,51)}
+    }
+   })
+  }
+  function obstacle(){
+   const trap=key==='trap';
+   if(trap){
+    path([[-150,-49],[-93,-103],[106,-98],[151,-43],[93,0],[-106,0]],tint(wall,-82));
+    dot(0,-47,123,coal,41)
+   }
+   if(!ash&&!start)for(let j=-2;j<=2;j++){
+    if(broken&&j===1)continue;
+    local(j*52,trap?-25:0,1,()=>{
+     const h=fall?30:trap?61:106;
+     for(const s of [-1,1]){
+      timber(-s*21,0,19*s,-h+12,11);
+      path([[s*12,-h+16],[s*22,-h-13],[s*25,-h+14]],paper)
+     }
+     if(orn)timber(-9,-h/2,10,-h/2+10,4,gold)
+    })
+   }
+   if(trap){
+    path([[-133,-33],[-82,-38],[-56,-17],[27,-30],[61,-15],[125,-35],[95,0],[-101,0]],'#8e874b');
+    for(let j=-4;j<=4;j++)line(24*j,-18,24*j-11,-31,'#d8bf73',4)
+   }else{
+    for(const y of [-33,-51]){
+     box(-146,y,292,11,coal,null);box(-146,y+2,292,6,wood,null)
+    }
+   }
+   if(lost||broken)wreck(0,0,90);
+   if(start||fix)scaffold(-108,0,180,57)
+  }
+  const drawings={hq:court,house:home,barracks:camp,stable:camp,rangeCamp:camp,grainvault:grain,goldvault:foundry,
+   vault:kiln,logistics:quay,workshop:smith,guild,academy:school,wall:rampart,gate,tower:outpost,ballista:outpost,
+   beacon:outpost,barricade:obstacle,trap:obstacle};
+  drawings[key]();
   if(burn){
-   const points=palace?(twin?[[69,-201,1],[-148,-146,.95],[21,-65,.92]]:[[92,-186,1.12],[-110,-133,.88],[-9,-110,1]]):
-    mint?[[-89,-102,1],[115,-159,.84],[0,-55,.9]]:[[-73,-88,.84],[66,-99,.93],[17,-53,.86]];
-   for(const a of points)flame(...a)
+   const points={hq:[[69,-201,1],[-148,-146,.95],[21,-65,.92]],goldvault:[[-89,-102,1],[115,-159,.84],[0,-55,.9]],
+    house:[[-73,-88,.84],[66,-99,.93],[17,-53,.86]],guild:[[63,-168,.98],[-37,-130,.92]],tower:[[28,-190,1],[-35,-143,.85]],
+    beacon:[[66,-174,1],[-92,-93,.82]],ballista:[[35,-141,1],[-54,-102,.87]],wall:[[-56,-112,.9],[30,-100,.9]],
+    gate:[[59,-156,.9],[-9,-83,1]],rangeCamp:[[-80,-48,.85],[89,-95,.95]],vault:[[-85,-91,.9],[89,-82,.8]],
+    trap:[[-60,-54,.8],[41,-25,.8]],barricade:[[-41,-64,1],[79,-36,.84]]};
+   for(const a of points[key]||[[-68,-89,.9],[49,-104,1],[16,-39,.76]])flame(...a)
   }
  }
- const house='roof wood wall material rise body door window base';
- // core 在登记时会对 ownStages 做全 19 类校验。样稿先登记实有三类，绘制时启用独立七态。
- registerRealm('yan',{name:'燕',colors:['#324463','#edd6ab','#9b4028'],draw:yanBuilding,
-  labels:{hq:'武阳王宫',house:'易水田舍',guild:'高陌铸钱坊'},
-  options:{hq:house+' orn',house:house,guild:'roof wood material rise body base orn'}});
- realms.yan.ownStages=true
+ function siege(){
+  const oak='#aa6036',iron='#34313a',rope='#e1ae66';
+  function beam(x,y,X,Y,w=12,color=oak){
+   line(x,y,X,Y,ink,w+4);line(x,y,X,Y,color,w);line(x,y-3,X,Y-3,tint(color,50),2)
+  }
+  function pin(x,y){
+   dot(x,y,9,iron);dot(x,y,5,gold);dot(x-1,y-1,2,'#fff1cc')
+  }
+  // 侧视木座，双叉支架夹横轴，短端系牵索，长臂接装石皮兜。
+  function trestle(x,y,far){
+   local(x,y,1,()=>{
+    const color=far?'#71432e':oak;
+    beam(-121,-9,119,-9,14,color);
+    both(()=>{
+     beam(88,-11,0,-126,14,color);beam(45,-11,11,-73,8,color);
+     beam(104,-25,104,-1,9,iron);pin(88,-11)
+    });
+    beam(-53,-55,53,-55,8,color)
+   })
+  }
+  trestle(14,-15,true);
+  for(const x of [-108,-53,60,112])beam(x-15,-7,x+16,-23,12);
+  beam(-87,-71,124,-193,13);
+  for(let i=0;i<4;i++)line(-84,-76,-130+i*13,-12,rope,4);
+  beam(120,-195,129,-181,7,iron);
+  line(124,-190,92,-157,ink,4);line(127,-189,145,-161,ink,4);
+  dot(117,-152,19,iron);dot(116,-155,15,'#827f78');dot(110,-161,6,'#bfb9a5',4);
+  path([[90,-158],[111,-144],[145,-161],[139,-137],[115,-128],[96,-138]],'#864531');
+  line(97,-151,116,-137,gold,3);line(116,-137,139,-149,gold,3);
+  trestle(-14,1,false);beam(-15,-124,15,-142,12,iron);
+  dot(-15,-125,18,ink);dot(-15,-125,15,'#576366');pin(-15,-125);
+  for(const x of [-48,-42,61,67,73])line(x-4,-127-x*.58,x+4,-115-x*.58,rope,3);
+  for(const x of [70,92,114]){dot(x,-18,12,iron);dot(x,-21,9,'#868987')}
+ }
+ const hallFields='roof wood wall material rise body door window base',shed='roof wood material rise body base orn';
+ registerRealm('yan',{name:'燕',colors:['#555f60','#e5e1d5','#96442e'],draw:yanBuilding,ownStages:true,
+  labels:{hq:'武阳王宫',house:'易水田舍',barracks:'蓟城步营',rangeCamp:'易水射圃',stable:'渔阳马厩',
+   grainvault:'易水粟仓',goldvault:'高陌铸钱坊',vault:'郎井陶窑',logistics:'武阳河埠',workshop:'武阳兵坊',
+   guild:'黄金台',academy:'邹衍讲堂',wall:'北塞夯垣',gate:'蓟门',tower:'候楼',ballista:'木弩台',
+   beacon:'辽东障塞',barricade:'联木拒马',trap:'覆草陷坑'},
+  straw:['grainvault','stable'],siege,siegeName:'木架抛石机',
+  options:{hq:hallFields+' orn',house:hallFields,barracks:hallFields+' orn',rangeCamp:hallFields+' orn',stable:shed,
+   grainvault:hallFields,goldvault:shed,vault:shed,logistics:hallFields+' orn',workshop:shed,guild:shed,
+   academy:hallFields+' orn',wall:'wood wall body orn',gate:'roof wood wall material rise body window base orn',
+   tower:shed,ballista:'wood base orn',beacon:hallFields+' orn',barricade:'wood orn',trap:'wood wall orn'}})
 })();
