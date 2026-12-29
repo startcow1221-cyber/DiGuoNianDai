@@ -36,7 +36,7 @@ function dismantle(b){
  if(!b||b.side!=="player"||b.hp<=0||!game.buildings.includes(b)||b.k==="hq"||game.mission?.id===2&&game.mission.home===b)return false;
  const cost=spec(b.k).cost,ratio=.5*b.hp/b.maxHp;
  let gold=Math.floor((cost.gold||0)*ratio),food=Math.floor((cost.food||0)*ratio);
- for(const k of b.queue){gold+=UT[k].cost.gold||0;food+=UT[k].cost.food||0}
+ for(const k of b.queue){const c=costOf(b.side,k);gold+=c.gold||0;food+=c.food||0}
  addRes(b.side,gold,food);b.hp=0;b.dead=true;b.queue=[];b.repeatUnit=null;
  game.ruins.push({k:b.k,x:b.x,y:b.y,side:b.side,progress:b.progress,start:game.time,id:b.id});
  game.buildings=game.buildings.filter(v=>v!==b);
@@ -182,6 +182,7 @@ const sounds={
  bow:[.11,[3100,680,.21,.095,"noise"],[710,220,.08,.038,"triangle"]],
  clash:[.14,[3600,940,.14,.14,"noise"],[1720,1480,.19,.044],[830,680,.1,.035]],
  hoof:[.18,[124,58,.11,.1],[710,180,.09,.11,"noise"],[145,68,.1,.08,"sine",.085]],
+ gun:[.07,[2400,150,.16,.16,"noise"],[190,55,.17,.13,"triangle"]],
  stone:[.29,[116,33,.52,.26],[980,92,.56,.27,"noise"]],
  collapse:[.55,[169,36,.84,.26],[1300,80,.91,.31,"noise"],[580,100,.56,.18,"noise",.18]],
  hammer:[.34,[1140,340,.11,.1,"noise"],[490,235,.09,.055,"triangle"]],
@@ -236,16 +237,24 @@ const factionOf=side=>side==="player"?game.faction:game.enemy;
 const nationOf=side=>FACTIONS[factionOf(side)];
 const armyFor=side=>nationOf(side).troops;
 const mounted=k=>!!UT[k]?.horse;
-// 效果作用于哪些兵：all、foot 近战步兵、horse 骑兵、ranged 远程、siege 攻城器，或直接列出兵种。
-const kinds={all:()=>true,foot,horse:u=>mounted(u.k),ranged:u=>UT[u.k].ranged,siege:u=>u.k==="siege"};
-const fits=(u,who="all")=>Array.isArray(who)?who.includes(u.k):kinds[who](u);
+// 效果作用于哪些兵：下面这些类别，或兵种代号，也可以混着列成数组。fort 是城防建筑。
+const kinds={all:u=>!!UT[u.k],foot,horse:u=>mounted(u.k),ranged:u=>!!UT[u.k]?.ranged,siege:u=>u.k==="siege",
+ bow:u=>!!UT[u.k]?.bow,bolt:u=>!!UT[u.k]?.flat&&!UT[u.k].gun,gun:u=>!!UT[u.k]?.gun,fort:u=>!!BT[u.k]&&spec(u.k,u.side).cat==="def"};
+const fits=(u,who="all")=>Array.isArray(who)?who.some(w=>fits(u,w)):kinds[who]?kinds[who](u):who===u.k;
+// 本国特长，写作 {who,x}。
+const gift=(u,key)=>{const g=nationOf(u.side).bonus[key];return g&&fits(u,g.who)?g.x:1};
+// 训练花费，有的国家某类兵更便宜。
+function costOf(side,k){
+ const c=UT[k].cost,p=perk(side,"cheap");
+ return p&&fits({k,side},p.who)?{gold:Math.round((c.gold||0)*(p.gold||1)),food:Math.round((c.food||0)*(p.food||1))}:c;
+}
 // 命中后的迟滞时间。
 const hobble=(u,t)=>{const h=UT[u.k].hobble;return h&&fits(t,h.who)?h.time:0};
 const eyesOf=k=>UT[k].sight||Math.max(242,UT[k].range+74);
 const reserved=side=>sideBuildings(side).reduce((n,b)=>n+b.queue.reduce((m,k)=>m+UT[k].pop,0),popUsed(side));
 function earn(u,n){
  if(!u||u.hp<=0||u.tier>=3||u.k==="siege")return;
- u.xp+=n;
+ u.xp+=n*(perk(u.side,"veteran")||1);
  if(u.xp>=(u.tier===1?100:300)){
   u.tier++;const hp=Math.round(u.baseHp*(u.tier===2?1.2:1.5));
   u.hp+=hp-u.maxHp;u.maxHp=hp;
@@ -296,6 +305,9 @@ function formations(){
         for(const v of sectors[y*sectorCols+x])if(v!==u&&u.side===v.side&&foot(v)&&dist(u,v)<74){u.line=nation.formation;break outer}
   }
   u.braced=!!UT[u.k].brace&&still;
+  u.steady=still&&UT[u.k].steady||0;
+  const swarm=UT[u.k].swarm;
+  if(swarm)u.swarm=1+swarm[1]*Math.min(swarm[2],game.units.reduce((n,v)=>n+(v!==u&&v.k===u.k&&v.side===u.side&&v.hp>0&&dist(u,v)<swarm[0]),0));
  }
 }
 function clash(u,t,hit){
@@ -349,7 +361,7 @@ function fight(u,target,mult){
  
  if(d.ranged){
   const shots=d.shots||1;
-  for(let i=0;i<shots;i++)fireProjectile(u,target,hit,u.side,{siege:d.siege&&building,speed:d.siege?220:380-i*95,slow:hobble(u,target),color:d.burns?"#ff7a33":u.side==="player"?"#ffe5ac":"#ff8068"});
+  for(let i=0;i<shots;i++)fireProjectile(u,target,hit,u.side,{siege:d.siege&&building,splash:d.splash,speed:d.siege?220:d.gun?900-i*140:d.bomb?260:380-i*95,slow:hobble(u,target),color:d.burns?"#ff7a33":u.side==="player"?"#ffe5ac":"#ff8068"});
  }else{
   damage(target,hit,u.side,u);
   if(d.sweep)for(const v of game.units)if(v!==target&&v.side!==u.side&&dist(target,v)<d.sweep[0])damage(v,hit*d.sweep[1],u.side,u);
@@ -497,7 +509,7 @@ function unitRadius(b) {
 // ==================== 初始化 ====================
 function makeBuilding(k, gx, gy, side, built) {
   const def=spec(k,side);
-  const maxHp=def.hp;
+  const maxHp=def.cat==="def"?Math.round(def.hp*bonusOf(side,"fort")):def.hp;
   return { id: ++game.seq, k, gx, gy, side, trap:def.trap, slowField:def.slowField,
     x: tileCX(gx), y: tileBY(gy),
     hp: built ? maxHp : Math.max(1, maxHp * 0.05), maxHp,
@@ -505,7 +517,7 @@ function makeBuilding(k, gx, gy, side, built) {
     repeatUnit:null, retryAt:0, queue: [], queueTime: 0, triggerCd: 0 };
 }
 function makeUnit(k, side, x, y) {
-  const def = UT[k], b = bonusOf(side, k === "infantry" ? "infantryHp" : "");
+  const def = UT[k], b = gift({k,side},"hp");
   return { id: ++game.seq, k, side, x, y,
     hp: def.hp * b, maxHp: def.hp * b,baseHp:def.hp*b,tier:1,xp:0,
     task: "idle", target: null, tx: null, ty: null,
@@ -847,9 +859,10 @@ function queueUnit(k, b) {
   const def = UT[k], side = b.side, pUsed = reserved(side);
   if(!def||!b.built||b.hp<=0||!recruits(b).includes(k))return false;
   if (pUsed + def.pop > popCap(side)) { if (side === "player") toast("人口不足，请先建造民居"); return false; }
-  if (!canAfford(side, def.cost)) { if (side === "player") toast("资源不足"); return false; }
+  const cost=costOf(side,k);
+  if (!canAfford(side, cost)) { if (side === "player") toast("资源不足"); return false; }
 
-  pay(side, def.cost);
+  pay(side, cost);
   b.queue.push(k);
   if (side === "player"&&!b.repeatUnit) beep(560, 0.06, 0.03);
   return true;
@@ -873,7 +886,9 @@ function protection(side){
 function damage(target, amount, attackerSide,source) {
   if(BT[target.k]&&source?.k==="siege")amount*=perk(attackerSide,"siegeHit")||1;
   if(target.line)amount*=target.line;
-  if(UT[target.k]){
+  if(target.steady)amount*=target.steady;
+  if(target.covered)amount*=target.covered;
+  if(target.side!=="neutral"){
     const nation=nationOf(target.side),drilled=nation.tech.def;
     if(nation.woods&&ambusher(target)&&terrain.type(target.x,target.y)==="forest")amount*=nation.woods.guard;
     const arrow=source&&UT[source.k]?.ranged&&!UT[source.k].siege;
@@ -1112,11 +1127,15 @@ function fireProjectile(from, to, dmg, attackerSide, opts) {
   opts = opts || {};
   const stone=from.k==="siege"||opts.siege;
  if(from.k==="siege"&&from.deployAt>game.time)return;
-  if(!stone)cue("bow",from);
   const ox=from.x,oy=from.y-(BT[from.k]?30:14);
   const span=Math.hypot(to.x-ox,to.y-oy);
-  game.projectiles.push({ox,oy,stone,fire:UT[from.k]?.burns||spec(from.k,attackerSide)?.incendiary,pierce:spec(from.k,attackerSide)?.piercing,
-    arc:Math.min(stone?125:66,span*(stone ? .4:UT[from.k]?.flat||from.k==="ballista" ? .085:.23)),
+  // 火器：铳和炮有硝烟，弹道平直；震天雷抛出去炸开。
+  const type=UT[from.k]||spec(from.k,attackerSide)||{},cannon=stone&&nationOf(attackerSide).cannon,gun=type.gun||cannon,bomb=type.bomb;
+  if(gun||!stone)cue(gun?"gun":"bow",from);
+  if(gun&&game.effects.length<200)game.effects.push({kind:"smoke",x:ox+(to.x-ox)/(span||1)*20,y:oy+(to.y-oy)/(span||1)*14,vx:(to.x-ox)/(span||1),vy:(to.y-oy)/(span||1),big:cannon||!!BT[from.k],t:0,dur:.6});
+  if(cannon)opts.speed=520;
+  game.projectiles.push({ox,oy,stone,gun,bomb,fire:type.burns||type.incendiary,pierce:type.pierce||type.piercing,
+    arc:gun?Math.min(18,span*.05):Math.min(stone?125:66,span*(stone ? .4:type.flat||from.k==="ballista" ? .085:.23)),
     x: from.x, y: from.y - (from.k && BT[from.k] ? 30 : 14),
     tx: to.x, ty: to.y - (to.k && BT[to.k] ? 18 : 10),
     speed: opts.speed || 340, dmg, attackerSide, source:UT[from.k]?from:null,release:game.time,
@@ -1135,12 +1154,17 @@ function applyHit(p) {
     game.effects.push({kind:"crash",x:p.tx,y:p.ty,t:0,dur:.72});
     game.effects.push({kind:"boom",x:p.tx,y:p.ty-8,r:8,max:29,t:0,dur:.24});
   }
+  if(p.bomb&&game.effects.length<230){
+    cue("stone",p);
+    game.effects.push({kind:"boom",x:p.tx,y:p.ty-6,r:6,max:p.splash||26,t:0,dur:.3});
+    game.effects.push({kind:"crash",x:p.tx,y:p.ty,t:0,dur:.5});
+  }
   const mainDmg = (p.siege && t.k && BT[t.k]) ? p.dmg * 2.3 : p.dmg;
   if (t && t.hp > 0 && Math.hypot(t.x - p.x, t.y - p.y) < 90){
     const block=shield(t)&&!p.stone&&!p.pierce&&!p.splash&&!UT[p.source?.k]?.breaksShield;
     if(block){t.shieldUntil=game.time+.4;t.blockDir=p.ox<t.x?-1:1}
     if(block){t.shieldUntil=game.time+.45;t.blockDir=p.ox<t.x?-1:1;game.effects.push({kind:"impact",x:t.x,y:t.y-18,t:0,dur:.22,shield:true,angle:p.ox<t.x?Math.PI:0})}
-    damage(t,mainDmg*(block?(t.line ? .5 : .65):1),p.attackerSide,p.source);ignite(t,p);
+    damage(t,mainDmg*(block?(t.line ? .5 : UT[t.k].block||.65):1),p.attackerSide,p.source);ignite(t,p);
     if(p.pierce){
       const dx=p.tx-p.ox,dy=p.ty-p.oy,d=Math.hypot(dx,dy)||1;
       const rear=game.units.find(v=>v.hp>0&&v.side===t.side&&v!==t&&dist(t,v)<105&&(v.x-t.x)*dx+(v.y-t.y)*dy>0&&Math.abs((v.x-t.x)*dy-(v.y-t.y)*dx)<22*d);
@@ -1157,13 +1181,13 @@ function applyHit(p) {
 // 身边辅助兵的加成。同一种辅助兵不叠加。
 const aided=(u,key)=>(u.helpers||[]).reduce((x,b)=>{const a=UT[b.k].aura;return a[key]&&fits(u,a.who)?x*a[key]:x},1);
 function pace(u){
-  return (mounted(u.k)?bonusOf(u.side,"horseSpeed"):1)*aided(u,"speed")*(u.k!=="worker"&&game.haste?.[u.side]||1);
+  return gift(u,"speed")*aided(u,"speed")*(u.k!=="worker"&&game.haste?.[u.side]||1);
 }
 function moveUnit(u,x,y,dt){
   const oldX=u.x,oldY=u.y;
   const marching=x===u.tx&&y===u.ty&&u.marchSpeed&&terrain.type(u.x,u.y)!=="bridge";
   const speed=marching?Math.min(UT[u.k].speed,u.marchSpeed*1.08):UT[u.k].speed;
-  const done=nav.move(u,x,y,speed*(u.k!=="worker"&&techOn(u.side,"def")&&nationOf(u.side).tech.def.speed||1)*pace(u)*(u.slowT>0 ? .45 : 1)*dt);
+  const done=nav.move(u,x,y,speed*(u.k!=="worker"&&techOn(u.side,"def")&&nationOf(u.side).tech.def.speed||1)*pace(u)*(u.slowT>0&&!UT[u.k].steadfast ? .45 : 1)*dt);
   if(UT[u.k].charge&&(u.x!==oldX||u.y!==oldY)){
     const dx=u.x-oldX,dy=u.y-oldY,len=Math.hypot(dx,dy);
     const straight=u.lastRun>game.time-.35&&dx*u.runX+dy*u.runY>len*.75;
@@ -1395,13 +1419,16 @@ function updateUnits(dt) {
   game.fallen=game.fallen.filter(u=>game.time-u.deadAt<1.2);
   const helpers=game.units.filter(u=>u.hp>0&&UT[u.k].aura);
   const torches=game.units.filter(u=>u.hp>0&&UT[u.k].mark);
-  const alarms=game.buildings.filter(b=>b.k==="beacon"&&b.built&&b.hp>0&&spec(b.k,b.side).rally);
+  const def=b=>spec(b.k,b.side),posts=game.buildings.filter(b=>b.built&&b.hp>0&&(def(b).rally||def(b).mark||def(b).cover));
   for(const u of game.units){
     u.working=null;u.helpers=null;
     const seenBy=torches.find(b=>b.side!==u.side&&dist(b,u)<UT[b.k].mark[0]);
-    u.exposed=seenBy?UT[seenBy.k].mark[1]:0;
-    const drum=alarms.find(b=>b.side===u.side&&dist(b,u)<spec(b.k,b.side).rally[0]);
-    u.rallied=drum?spec(drum.k,drum.side).rally[1]:1;
+    const glare=!seenBy&&posts.find(b=>b.side!==u.side&&def(b).mark&&dist(b,u)<def(b).mark[0]);
+    u.exposed=seenBy?UT[seenBy.k].mark[1]:glare?def(glare).mark[1]:0;
+    const shelter=posts.find(b=>b.side===u.side&&def(b).cover&&dist(b,u)<def(b).cover[0]);
+    u.covered=shelter?def(shelter).cover[1]:0;
+    const drum=posts.find(b=>b.side===u.side&&def(b).rally&&dist(b,u)<def(b).rally[0]);
+    u.rallied=drum?def(drum).rally[1]:1;
     for(const b of helpers)if(b.side===u.side&&dist(u,b)<UT[b.k].range){
       const l=u.helpers??=[],i=l.findIndex(v=>v.k===b.k);
       if(i<0)l.push(b);else l[i]=b;
@@ -1423,9 +1450,10 @@ function updateUnits(dt) {
     const nation=nationOf(u.side);
     const trained=techOn(u.side,"atk")&&fits(u,nation.tech.atk.who);
     const f=forge[u.side],myAtkMult=merit[u.side]*(trained?1.2:1)*(def.nearRiver&&riverGap(u.x,u.y)<365?def.nearRiver:1)*(f&&fits(u,f.who)?f.x:1);
-    let dmgMult=myAtkMult*aided(u,"hit")*u.rallied*[1,1,1.15,1.35][u.tier];
+    let dmgMult=myAtkMult*aided(u,"hit")*u.rallied*[1,1,1.15,1.35][u.tier]*(u.swarm||1);
     if(nation.woods&&ambusher(u)&&terrain.type(u.x,u.y)==="forest")dmgMult*=nation.woods.hit;
-    if(def.bow)dmgMult*=bonusOf(u.side,"archerDmg");
+    dmgMult*=gift(u,"hit");
+    if(def.farm&&["idle","hold"].includes(u.task)&&!(u.walkUntil>game.time)&&!u.tactic){addRes(u.side,0,def.farm*dt);u.working=def.act?.[0]||null}
     // 陷阱触发
     if (u.k !== "worker") {
       for (const b of game.buildings) {
@@ -1677,6 +1705,7 @@ function bridgeSupply(dt){
 }
 function updateBuildings(dt) {
   fieldTick(dt);bridgeSupply(dt);
+  const menders=game.units.filter(u=>u.hp>0&&UT[u.k].aura?.mend);
 
   for (const b of game.buildings) {
     if (b.side === "neutral"||b.hp<=0) continue;
@@ -1690,6 +1719,14 @@ function updateBuildings(dt) {
         b.warn=game.time+15;toast(watch[1]+"示警 · 敌军靠近");game.alarm={x:b.x,y:b.y,until:game.time+6,field:watch[1]}
       }
     }
+    if(b.built){
+      // 筑城卒和本国后勤修缮城防，商市按产业、钱庄按存款生利。
+      const wright=menders.find(u=>u.side===b.side&&dist(u,b)<UT[u.k].range);
+      const mend=(wright?UT[wright.k].aura.mend:0)+(def.cat==="def"?perk(b.side,"mend"):0);
+      if(mend&&b.hp<b.maxHp&&!b.trap)b.hp=Math.min(b.maxHp,b.hp+mend*dt);
+      if(def.market)addRes(b.side,def.market*dt*Math.min(6,game.buildings.filter(v=>v.side===b.side&&v.built&&v.hp>0&&spec(v.k,v.side).cat==="eco").length),0);
+      if(def.interest)addRes(b.side,Math.min(def.interest[1],getGold(b.side)*def.interest[0])*dt,0);
+    }
     if(b.built&&def.toll)addRes(b.side,def.toll*dt*game.bridges.filter(p=>p.owner===b.side&&!p.contested&&!p.claim).length,0);
     // 被动收入
     if (b.built && def.income) {
@@ -1700,7 +1737,7 @@ function updateBuildings(dt) {
     if(b.built&&b.hp>0&&b.repeatUnit&&!b.queue.length&&game.time>=b.retryAt){
       const d=UT[b.repeatUnit];
       b.retryAt=game.time+.4;
-      if(canAfford(b.side,d.cost)&&reserved(b.side)+d.pop<=popCap(b.side))
+      if(canAfford(b.side,costOf(b.side,b.repeatUnit))&&reserved(b.side)+d.pop<=popCap(b.side))
         queueUnit(b.repeatUnit,b);
     }
     if (b.built && b.queue.length) {
@@ -1739,7 +1776,7 @@ function updateBuildings(dt) {
           const mult = bonusOf(b.side, "siegeDmg");
           fireProjectile(b, foe, def.dmg * mult, b.side, {
             splash: def.splash, siege: def.siege, slow: def.slow,
-            speed: def.siege ? 210 : 420,
+            speed: def.siege ? 210 : def.gun ? 900 : 420,
             color: def.magic ? "#9ad7f0" : (def.siege ? "#c8a878" : (b.side === "player" ? "#f3d89b" : "#e07b64"))
           });
         }
@@ -1876,7 +1913,7 @@ function aiThink() {
     if(count("cavalry")<2&&army.length>=3)picks.push("cavalry");
     const choice=[...picks,pool[a.production%pool.length],...pool].find(k=>availableCamps.some(b=>recruits(b).includes(k))&&reserved(S)+UT[k].pop<=cap);
     const bar=availableCamps.find(b=>recruits(b).includes(choice));
-    if(bar&&canAfford(S,UT[choice].cost)&&queueUnit(choice,bar)){
+    if(bar&&canAfford(S,costOf(S,choice))&&queueUnit(choice,bar)){
       a.recruitAt=now+8;
       if(choice==="scout")a.nextScout=now+game.rules.scout;
       a.production++;
@@ -2401,6 +2438,10 @@ function drawEffects() {
         puff(Math.cos(a)*d,Math.sin(a)*d*.45,5+9*p,"#d5b588",.48*(1-p));
         puff(Math.cos(a)*d,Math.sin(a)*d*.45-105*p*(1-p),2+i%3,"#524537",1-p);
       }
+    }else if(e.kind==="smoke"){
+      ctx.translate(x,y);ctx.scale(cam.zoom,cam.zoom);const k=e.big?1.9:1;
+      if(p<.22){puff(0,0,7*k,"#ffb347",.9);puff(e.vx*7*k,e.vy*7*k,4*k,"#fff0b0",1)}
+      for(let i=0;i<4;i++)puff(e.vx*(6+i*9)*k*(.4+p),e.vy*(6+i*9)*k*(.4+p)-9*p,(4+i*1.5+9*p)*k,i%2?"#d9d4c8":"#a9a397",.5*(1-p));
     }else if(e.kind==="impact"){
       ctx.translate(x,y);ctx.scale(cam.zoom,cam.zoom);ctx.globalAlpha=1-p;
       for(let i=0;i<(e.shield?8:5);i++){
@@ -2471,7 +2512,10 @@ function drawProjectiles(){
     ctx.save();ctx.translate(cam.x+p.x*s,cam.y+p.y*s);ctx.scale(s,s);
     puff(0,9,p.stone?6:2,"#282010",.22);ctx.globalAlpha=1;
     ctx.translate(0,-z);ctx.rotate(Math.atan2(dy-4*p.arc*(1-2*t),dx));
-    if(p.stone){
+    if(p.gun||p.bomb){
+      if(p.bomb)puff(-5,-5,3,"#ffb53d",1);
+      puff(0,0,p.stone?6:p.bomb?5:2.4,"#26221f",1);puff(-1,-1,p.stone?3:p.bomb?2.4:1.1,"#8d8578",1);
+    }else if(p.stone){
       puff(0,0,8,"#342f28",1);puff(-1,-1,6,"#817768",1);puff(-2,-3,3,"#beb090",1);
     }else{
       ctx.fillStyle="#38271a";ctx.fillRect(-21,-1.7,23,3.4);
@@ -2513,7 +2557,7 @@ function drawSelectionBox() {
   ctx.restore();
 }
 function drawVolleyWakes(){
- const recent=game.projectiles.filter(p=>!p.stone&&p.release!=null&&game.time-p.release<.11);
+ const recent=game.projectiles.filter(p=>!p.stone&&!p.gun&&!p.bomb&&p.release!=null&&game.time-p.release<.11);
  if(!recent.length)return;ctx.save();ctx.lineCap="round";
  for(const p of recent){if(!seen(p))continue;const k=Math.min(1,(game.time-p.release)/.11),x=cam.x+p.ox*cam.zoom,y=cam.y+(p.oy-8)*cam.zoom;
   ctx.globalAlpha=.26*(1-k);ctx.strokeStyle=p.fire?"#ffba68":"#f5edd7";ctx.lineWidth=1.2*cam.zoom;ctx.beginPath();ctx.moveTo(x-6*cam.zoom,y);ctx.lineTo(x+(p.tx-p.ox)*.035,y+(p.ty-p.oy)*.035);ctx.stroke()}ctx.restore();
@@ -2668,7 +2712,7 @@ function refreshUI() {
     const o = sel[0], multi = sel.length > 1 ? ` <span style="color:#a89a82;font-size:11px">等 ${sel.length} 个单位</span>` : "";
     const isB = !!BT[o.k], nm = isB ? spec(o.k,o.side).name : nameOfUnit(o.side, o.k);
     const dsc=isB?spec(o.k,o.side).desc:UT[o.k].trait;
-    const cover=o.ambush?"伏 · ":o.braced?"拒 · ":o.line?"阵 · ":o.tactic?o.tactic.kind+" · ":o.escape?"避险 · ":o.guardPost?.returning?"归队 · ":o.guardPost?.foe?.hp>0?"迎敌 · ":!isB&&terrain.type(o.x,o.y)==="forest"?"林中 · ":"";
+    const cover=o.ambush?"伏 · ":o.steady?"守 · ":o.braced?"拒 · ":o.line?"阵 · ":o.tactic?o.tactic.kind+" · ":o.escape?"避险 · ":o.guardPost?.returning?"归队 · ":o.guardPost?.foe?.hp>0?"迎敌 · ":!isB&&terrain.type(o.x,o.y)==="forest"?"林中 · ":"";
     summary = `<div class="title">${cover}${nm}${isB||o.k==="siege"?"":" Lv."+o.tier}${multi}</div>
       <div class="sub">${isB||o.k==="siege"?"我方":o.tier===3?"精锐":Math.floor(o.xp)+"/"+(o.tier===1?100:300)+"经验"} · ${o.k==="hq"?"减伤"+Math.round(protection(o.side)*100)+"%":isB&&!o.built?"施工 "+Math.floor(o.progress*100)+"%":isB&&game.time-o.repaired<.25?"维修中":label[o.task]||"生命"}${o.orders?.length?" +"+o.orders.length:""} · ${Math.ceil(o.hp)}/${Math.ceil(o.maxHp)}</div>
       <div class="desc">${dsc}</div>
@@ -2714,10 +2758,10 @@ function refreshUI() {
       let html='<div class="trainingBar"><div class="queue"></div><button id="undoTrain">撤回</button></div>';
       if(camps.includes(b.k))html+='<button id="repeatTrain" aria-pressed="'+!!b.repeatUnit+'"></button>';
       for (const k of allowed) {
-        const d = UT[k], ok = canAfford("player", d.cost) && reserved("player")+d.pop <= popCap("player");
+        const d = UT[k], price = costOf("player",k), ok = canAfford("player", price) && reserved("player")+d.pop <= popCap("player");
         html += `<div class="item ${ok ? "":"disabled"}" data-act="train" data-k="${k}" data-id="${b.id}">
           ${k==="siege"?'<div class="ico">攻</div>':'<canvas class="soldier" width="92" height="92"></canvas>'}<div class="txt"><div class="nm">${nameOfUnit("player",k)}</div><div class="skill">${UT[k].trait}</div>
-          <div class="cost">${fmtCost(d.cost)}</div><span class="unitPop" title="人口">♟${d.pop}</span></div></div>`;
+          <div class="cost">${fmtCost(price)}</div><span class="unitPop" title="人口">♟${d.pop}</span></div></div>`;
       }
 
       if(body._html!==html){body.innerHTML=html;body._html=html;for(const c of body.querySelectorAll(".soldier")){const k=c.parentElement.dataset.k;BattleArt.icon(c,game.faction,UT[k].art||k,1)}}
@@ -2729,7 +2773,7 @@ function refreshUI() {
       const repeat=body.querySelector("#repeatTrain");
       if(repeat){
         const k=b.repeatUnit,d=UT[k];
-        const wait=k&&!first?(reserved("player")+d.pop>popCap("player")?"等人口":!canAfford("player",d.cost)?"等钱粮":"准备中"):"";
+        const wait=k&&!first?(reserved("player")+d.pop>popCap("player")?"等人口":!canAfford("player",costOf("player",k))?"等钱粮":"准备中"):"";
         repeat.textContent=b.choosingRepeat?"请选择兵种 · 点此取消":k?"停连训 · "+nameOfUnit("player",k)+(wait?" · "+wait:""):first?"连续训练"+nameOfUnit("player",b.queue.at(-1)):"连训 · 点此再选兵种";
       }
       undo.disabled=!first;
@@ -2905,7 +2949,7 @@ $("panelBody").addEventListener("click", e => {
   }
   if(e.target.id==="undoTrain"){
     const b=producer();if(!b?.queue.length)return;
-    const k=b.queue.pop(),cost=UT[k].cost;
+    const k=b.queue.pop(),cost=costOf(b.side,k);
     if(!b.queue.length){b.queueTime=0;b.repeatUnit=null;}
     addRes("player",cost.gold||0,cost.food||0);
     toast("已撤回"+nameOfUnit("player",k)+" · 资源已退回");refreshUI();return;

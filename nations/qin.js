@@ -7,7 +7,7 @@ nation("qin",{
  points:["步兵靠拢","结阵减伤","强弩破甲","重骑冲锋"],
  help:"秦步兵相距 74 以内减伤 10%。强弩破重甲，军功府随击败人数增伤。",
  foe:"chu",south:true,
- bonus:{infantryHp:1.15,buildSpeed:1.2},
+ bonus:{hp:{who:"infantry",x:1.15},buildSpeed:1.2},
  formation:.9,
  troops:["elite","heavybow","lancer"],
  buildings:{

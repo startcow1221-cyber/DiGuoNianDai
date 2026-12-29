@@ -10,7 +10,7 @@ nation("chu",{
  points:["林中伏击","火箭烧营","骑射游击","凤旗护军"],
  help:"楚步射林中增伤 25%、减伤 20%，待命 1.5 秒可伏击，出击两秒内首击增伤 60%。骑射推进时射后退避，火箭点燃木构。",
  foe:"qin",
- bonus:{archerDmg:1.15},
+ bonus:{hit:{who:"bow",x:1.15}},
  woods:{hit:1.25,guard:.8},skirmish:true,
  troops:["phoenix","chuVolley","fire","banner","marine"],
  buildings:{
