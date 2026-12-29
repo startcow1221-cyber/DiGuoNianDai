@@ -1568,12 +1568,13 @@ function fireProjectile(from, to, dmg, attackerSide, opts) {
   const ox=from.x,oy=from.y-(BT[from.k]?30:14);
   const span=Math.hypot(to.x-ox,to.y-oy);
   // 火器：铳和炮有硝烟，弹道平直；震天雷抛出去炸开。
-  const type=UT[from.k]||spec(from.k,attackerSide)||{},cannon=stone&&nationOf(attackerSide).cannon,gun=type.gun||cannon,bomb=type.bomb;
+  const type=UT[from.k]||spec(from.k,attackerSide)||{},cannon=stone&&nationOf(attackerSide).cannon,gun=type.gun||cannon,bomb=type.bomb,bolt=stone&&nationOf(attackerSide).bolts;
   if(gun||!stone)cue(gun?"gun":"bow",from);
   if(gun&&game.effects.length<200)game.effects.push({kind:"smoke",x:ox+(to.x-ox)/(span||1)*20,y:oy+(to.y-oy)/(span||1)*14,vx:(to.x-ox)/(span||1),vy:(to.y-oy)/(span||1),max:cannon||BT[from.k]?2:1,t:0,dur:.6});
   if(cannon)opts.speed=520;
-  game.projectiles.push({ox,oy,stone,gun,bomb,fire:type.burns||type.incendiary,pierce:type.pierce||type.piercing,
-    arc:gun?Math.min(18,span*.05):Math.min(stone?125:66,span*(stone ? .4:type.flat||from.k==="ballista" ? .085:.23)),
+  if(bolt)opts.speed=430;
+  game.projectiles.push({ox,oy,stone,gun,bomb,bolt,fire:type.burns||type.incendiary,pierce:type.pierce||type.piercing,
+    arc:gun?Math.min(18,span*.05):bolt?Math.min(34,span*.1):Math.min(stone?125:66,span*(stone ? .4:type.flat||from.k==="ballista" ? .085:.23)),
     x: from.x, y: from.y - (from.k && BT[from.k] ? 30 : 14),
     tx: to.x, ty: to.y - (to.k && BT[to.k] ? 18 : 10),
     speed: opts.speed || 340, dmg, attackerSide, source:UT[from.k]?from:null,release:game.time,
@@ -3647,6 +3648,10 @@ function drawEffects() {
         ctx.save();ctx.rotate(i*.36);const d=(28+12*Math.cos(i*9))*p;
         ctx.beginPath();ctx.moveTo(d,-2);ctx.lineTo(d+25*(1-p),0);ctx.lineTo(d,2);ctx.fill();ctx.restore()
       }
+    }else if(e.kind==="smoke"){
+      ctx.translate(x,y);ctx.scale(cam.zoom,cam.zoom);const k=e.max>1?1.9:1;
+      if(p<.22){mist(0,0,17*k,3,.95);puff(e.vx*7*k,e.vy*7*k,4*k,"#fff0b0",1)}
+      for(let i=0;i<4;i++)puff(e.vx*(6+i*9)*k*(.4+p),e.vy*(6+i*9)*k*(.4+p)-9*p,(4+i*1.5+9*p)*k,i%2?"#d9d4c8":"#a9a397",.5*(1-p));
     }else if(e.kind==="crash"){
       ctx.translate(x,y);ctx.scale(cam.zoom,cam.zoom);
       mist(0,0,54,3,.85*(1-p)**5);
@@ -3736,6 +3741,13 @@ function drawProjectiles(){
     const z=4*p.arc*t*(1-t),s=cam.zoom;
     ctx.save();ctx.translate(cam.x+p.x*s,cam.y+p.y*s);ctx.scale(s,s);
     puff(0,9,p.stone?6:2,"#282010",.22);ctx.globalAlpha=1;
+    // 铳弹和炮弹太快，只画弹丸；震天雷带火星。
+    if(p.gun||p.bomb){
+      ctx.translate(0,-z);
+      if(p.bomb){ctx.save();ctx.rotate(t*8);puff(-5,-5,3,"#ffb53d",1);mist(-6,-6,9,3,.8);ctx.restore()}
+      puff(0,0,p.stone?6:p.bomb?5:2.6,"#26221f",1);puff(-1,-1,p.stone?3:p.bomb?2.4:1.1,"#8d8578",1);
+      ctx.restore();continue;
+    }
     if(quality!=="low"&&(!crowded||p.fire||p.stone)){
       const span=Math.min(t,(p.stone?84:p.fire?89:69)/Math.max(1,Math.hypot(dx,dy)));
       let x0=0,y0=-z;
@@ -3753,7 +3765,13 @@ function drawProjectiles(){
     }
     ctx.globalAlpha=1;
     ctx.translate(0,-z);ctx.rotate(Math.atan2(dy-4*p.arc*(1-2*t),dx));
-    if(p.stone){
+    if(p.bolt){
+      // 弩车的大箭：粗杆、铁镞、三片尾羽。
+      ctx.fillStyle="#38271a";ctx.fillRect(-34,-2.6,38,5.2);ctx.fillStyle="#b9773f";ctx.fillRect(-33,-1.5,36,3);
+      ctx.fillStyle="#f0dcae";ctx.fillRect(-35,-5,10,3);ctx.fillRect(-35,2,10,3);
+      ctx.fillStyle="#26221f";ctx.beginPath();ctx.moveTo(15,0);ctx.lineTo(1,-6);ctx.lineTo(4,0);ctx.lineTo(1,6);ctx.fill();
+      ctx.fillStyle="#c9d0cd";ctx.beginPath();ctx.moveTo(12,0);ctx.lineTo(3,-3.6);ctx.lineTo(5,0);ctx.lineTo(3,3.6);ctx.fill();
+    }else if(p.stone){
       ctx.rotate(t*9);ctx.fillStyle="#382f27";ctx.beginPath();ctx.moveTo(-10,-3);ctx.lineTo(-4,-10);
       ctx.lineTo(6,-8);ctx.lineTo(11,2);ctx.lineTo(4,10);ctx.lineTo(-8,7);ctx.fill();
       ctx.scale(.76,.76);ctx.fillStyle="#887964";ctx.fill();ctx.fillStyle="#ddd0ae";ctx.fillRect(-4,-7,8,3);
@@ -3797,7 +3815,7 @@ function drawSelectionBox() {
   ctx.restore();
 }
 function drawVolleyWakes(){
- const recent=game.projectiles.filter(p=>!p.stone&&p.release!=null&&game.time-p.release<.11);
+ const recent=game.projectiles.filter(p=>!p.stone&&!p.gun&&!p.bomb&&p.release!=null&&game.time-p.release<.11);
  if(!recent.length)return;ctx.save();ctx.lineCap="round";
  for(const p of recent){if(!seen(p))continue;const k=Math.min(1,(game.time-p.release)/.11),x=cam.x+p.ox*cam.zoom,y=cam.y+(p.oy-8)*cam.zoom;
   ctx.globalAlpha=.26*(1-k);ctx.strokeStyle=p.fire?"#ffba68":"#f5edd7";ctx.lineWidth=1.2*cam.zoom;ctx.beginPath();ctx.moveTo(x-6*cam.zoom,y);ctx.lineTo(x+(p.tx-p.ox)*.035,y+(p.ty-p.oy)*.035);ctx.stroke()}ctx.restore();
@@ -4868,7 +4886,7 @@ function undoRecruit(b){
 // Live protocol 2. Only visual state and local command previews cross the wire.
 // The simulation, path search, AI links and object graphs stay on the host.
 const unitCols=("x y hp face walkUntil hitUntil action actionStart actionEnd task tx ty line ambush braced steady exposed feintUntil shieldUntil blockDir burnUntil chargeAt run slowT carry working tier xp marchSpeed lane flash flashEnd deadAt routing role rallyUntil revealUntil cd k side maxHp tactic target orders guardPost vx vy cargoOre").split(" ");
-const arrowCols="x y ox oy tx ty arc stone gun bomb fire color release attackerSide".split(" ");
+const arrowCols="x y ox oy tx ty arc stone gun bomb bolt fire color release attackerSide".split(" ");
 const effectCols="kind x y t dur angle shield stopped r max color vx vy phase".split(" ");
 const positionCols=new Set(["x","y","ox","oy","tx","ty","arc"]);
 function packVisual(o,cols){
