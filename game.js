@@ -1570,10 +1570,11 @@ function fireProjectile(from, to, dmg, attackerSide, opts) {
   // 火器：铳和炮有硝烟，弹道平直；震天雷抛出去炸开。
   const type=UT[from.k]||spec(from.k,attackerSide)||{},cannon=stone&&nationOf(attackerSide).cannon,gun=type.gun||cannon,bomb=type.bomb,bolt=stone&&nationOf(attackerSide).bolts;
   if(gun||!stone)cue(gun?"gun":"bow",from);
-  if(gun&&game.effects.length<200)game.effects.push({kind:"smoke",x:ox+(to.x-ox)/(span||1)*20,y:oy+(to.y-oy)/(span||1)*14,vx:(to.x-ox)/(span||1),vy:(to.y-oy)/(span||1),max:cannon||BT[from.k]?2:1,t:0,dur:.6});
+  const lift=gun&&!stone&&BT[from.k]?70:0; // 炮台的炮口高出地面，只影响画面
+  if(gun&&game.effects.length<200)game.effects.push({kind:"smoke",x:lift?ox+44:ox+(to.x-ox)/(span||1)*20,y:lift?oy-lift:oy+(to.y-oy)/(span||1)*14,vx:(to.x-ox)/(span||1),vy:(to.y-oy)/(span||1),max:cannon||BT[from.k]?2:1,t:0,dur:.6});
   if(cannon)opts.speed=520;
   if(bolt)opts.speed=430;
-  game.projectiles.push({ox,oy,stone,gun,bomb,bolt,fire:type.burns||type.incendiary,pierce:type.pierce||type.piercing,
+  game.projectiles.push({ox,oy,stone,gun,bomb,bolt,lift,fire:type.burns||type.incendiary,pierce:type.pierce||type.piercing,
     arc:gun?Math.min(18,span*.05):bolt?Math.min(34,span*.1):Math.min(stone?125:66,span*(stone ? .4:type.flat||from.k==="ballista" ? .085:.23)),
     x: from.x, y: from.y - (from.k && BT[from.k] ? 30 : 14),
     tx: to.x, ty: to.y - (to.k && BT[to.k] ? 18 : 10),
@@ -3738,7 +3739,7 @@ function drawProjectiles(){
     if(!fxInView(p))continue;
     const dx=p.tx-p.ox,dy=p.ty-p.oy;
     const t=Math.min(1,Math.hypot(p.x-p.ox,p.y-p.oy)/Math.max(1,Math.hypot(dx,dy)));
-    const z=4*p.arc*t*(1-t),s=cam.zoom;
+    const z=4*p.arc*t*(1-t)+(p.lift||0)*(1-t),s=cam.zoom;
     ctx.save();ctx.translate(cam.x+p.x*s,cam.y+p.y*s);ctx.scale(s,s);
     puff(0,9,p.stone?6:2,"#282010",.22);ctx.globalAlpha=1;
     // 铳弹和炮弹太快，只画弹丸；震天雷带火星。
