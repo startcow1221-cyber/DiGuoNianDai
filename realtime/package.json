@@ -1,0 +1,1 @@
+{"name":"diguo-relay","private":true,"dependencies":{"ws":"8.23.4"},"scripts":{"start":"node relay.cjs"}}

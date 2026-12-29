@@ -1,7 +1,7 @@
 function paintValley(terrain,WORLD_W,WORLD_H,scale=.75){
   const image=document.createElement("canvas");
   image.width=WORLD_W*scale;image.height=WORLD_H*scale;
-  const c=image.getContext("2d",{alpha:false});c.scale(scale,scale);
+  const c=image.getContext("2d",{alpha:false,willReadFrequently:true});c.scale(scale,scale);
   c.lineJoin=c.lineCap="round";
   let seed=719;
   const r=(a=0,b=1)=>a+(b-a)*((seed=seed*16807%2147483647)/2147483647);
@@ -28,11 +28,13 @@ function paintValley(terrain,WORLD_W,WORLD_H,scale=.75){
     draw([[x-s,y],[x-s*.56,y-s*.8],[x+s*.38,y-s],[x+s,y-.2*s],[x+.4*s,y+.24*s]],"#726d57");
     draw([[x-s,y],[x-.5*s,y-.8*s],[x+.38*s,y-s],[x+.1*s,y-.4*s]],"#cfc59a");
   }
+  const preview=terrain.roads&&scale<.2;
+  const density=preview?.24:WORLD_W*WORLD_H/(3328*1536);
   // 草甸由大块色带、短笔触和稀疏野花组成。
   const base=c.createLinearGradient(0,0,400,WORLD_H);
   ["#849762","#a8b373","#98a565","#83935b"].forEach((v,i)=>base.addColorStop(i/3,v));
   c.fillStyle=base;c.fillRect(0,0,WORLD_W,WORLD_H);
-  for(let i=0;i<1350;i++){
+  for(let i=0;i<1350*density;i++){
     const x=r(0,WORLD_W),y=r(0,WORLD_H),s=r(25,170);
     patch(x,y,s,s*r(.2,.62),pick(["#536d4515","#daba681a","#f3e5a318","#45755416"]));
     for(let j=0;j<9;j++)wash(x+r(-s,s),y+r(-25,25),r(3,23),r(1,4),"#f9e7a21c",-.16);
@@ -44,7 +46,7 @@ function paintValley(terrain,WORLD_W,WORLD_H,scale=.75){
     }
   }
   // 疏密成片的野草、裸土和细砾。
-  for(let i=0;i<430;i++){
+  for(let i=0;i<430*density;i++){
     const x=r(0,WORLD_W),y=r(0,WORLD_H),mud=i%6===0;
     if(mud)patch(x,y,r(18,60),r(8,22),"#a3744230");
     for(let j=0;j<12;j++){
@@ -76,6 +78,38 @@ function paintValley(terrain,WORLD_W,WORLD_H,scale=.75){
       wash(x+r(-12,12),y+r(-12,12),r(1,4),1.6,"#89673666");
     }
   }
+  if(terrain.roads){
+    for(const pts of terrain.roads)road(pts);
+    // 中央会盟台：风化的同心铺石、八方刻纹和断续台阶。
+    const mid=WORLD_W/2;
+    c.save();c.translate(mid,mid);
+    for(const [radius,ink] of [[273,"#68583755"],[262,"#948263"],[254,"#c6b587"],[230,"#b4a276"],[163,"#948261"],[156,"#d4c090"],[142,"#ad9969"]])wash(0,0,radius,radius,ink);
+    for(let i=0;i<48;i++){
+      c.rotate(Math.PI/24);
+      stroke(0,231,0,24,"#64523d88",3);
+      if(i%6===0){
+        draw([[-29,174],[0,218],[29,174],[0,187]],"#786343");
+        draw([[0,182],[0,209],[19,182]],"#e9d091");
+        for(let j=0;j<4;j++)stroke(-45,259+j*9,90,0,j%2?"#a18f69":"#d1bd91",8);
+      }
+    }
+    for(let j=0;j<700;j++)wash(r(-210,210),r(-210,210),r(1,6),1.6,"#634f331c");
+    c.restore();
+    // 驿道旁梯田，远离主城与采集点。
+    for(const [x,y] of terrain.fields){
+      c.save();c.translate(x,y);c.rotate(r(-.22,.22));
+      for(let row=-1;row<=1;row++){
+        const v=row*43;
+        draw([[-91,v],[-66,v-39],[99,v-39],[74,v]],"#817847");
+        for(let j=0;j<8;j++){
+          const u=-82+j*2.7;
+          stroke(u,v-4-j*4.5,149,0,pick(["#ceb353","#cca445","#b99b39","#ddc266"]),4);
+          for(let k=0;k<19;k++)stroke(u+k*8,v-4-j*4.5,2,-r(3,8),"#f2dc81",1.5);
+        }
+      }
+      c.restore();
+    }
+  }else{
   road([[430,1040],[720,949],[1030,945],[1260,1005],[1435,1104],[1790,1104],[2140,1080],[2320,900],[2360,610],[2540,532],[2860,553]]);
   road([[1010,942],[1020,693],[1130,489],[1320,432],[1850,432],[2090,535],[2320,563],[2480,548]]);
   const stream=Array.from({length:199},(_,i)=>[terrain.river(i*8-16),i*8-16]);
@@ -168,6 +202,7 @@ function paintValley(terrain,WORLD_W,WORLD_H,scale=.75){
     }
     c.restore();
   }
+  }
   function pine(x,y,s){
     stroke(x,y,0,-36*s,"#493e2a",4*s);
     for(let j=0;j<4;j++){
@@ -215,6 +250,7 @@ function paintValley(terrain,WORLD_W,WORLD_H,scale=.75){
     const shade=c.createRadialGradient(0,0,.4,0,0,1.11);
     shade.addColorStop(0,"#37583b");shade.addColorStop(.6,"#4c683de8");shade.addColorStop(1,"#4d6c3900");
     c.save();c.translate(x,y);c.scale(w,h);c.fillStyle=shade;c.fillRect(-1.12,-1.12,2.24,2.24);c.restore();
+    if(preview)continue;
     for(let i=0;i<w*h/360;i++){
       const t=r(0,Math.PI*2),d=Math.sqrt(r());
       const a=x+w*d*Math.cos(t),b=y+h*d*Math.sin(t);
@@ -271,7 +307,7 @@ function paintValley(terrain,WORLD_W,WORLD_H,scale=.75){
     }
   }
   // 柳枝沿水面垂落，不覆盖桥口。
-  for(const [y,d] of [[318,-1],[585,1],[990,1],[1260,-1],[825,-1],[1450,1]]){
+  if(terrain.river)for(const [y,d] of [[318,-1],[585,1],[990,1],[1260,-1],[825,-1],[1450,1]]){
     const x=terrain.river(y)+d*102;
     c.save();c.translate(x,y);c.scale(d,1);
     wash(-12,6,42,12,"#25433452");
@@ -291,4 +327,32 @@ function paintValley(terrain,WORLD_W,WORLD_H,scale=.75){
     c.restore();
   }
   return image;
+}
+
+function realmLandscape({size,tiles}){
+ const woods=[],ridges=[],fields=[],roads=[],mid=size/2,step=size/5;
+ const polar=(i,r)=>[mid+size*r*Math.cos(i*Math.PI/4),mid+size*r*Math.sin(i*Math.PI/4)];
+ const ring=[];
+ for(let i=0;i<8;i++){
+  const base=polar(i,.398);
+  roads.push([base,polar(i+.045,.32),polar(i,.235),polar(i-.09,.152),polar(i,245/size)]);
+  ring.push(base,polar(i+.5,.374));
+  fields.push(polar(i+.21,.418));
+  woods.push([...polar(i-.205,.396),187,111]);
+  ridges.push([...polar(i+.5,.197),130,62]);
+ }
+ roads.push([...ring,ring[0]]);
+ for(let i=0;i<25;i++){
+  const x=(i%5+.5)*step,y=(Math.floor(i/5)+.5)*step;
+  if(!tiles[i])continue;
+  for(let j=0;j<4;j++){
+   const a=j*Math.PI/2+.55+i*.34,u=x+.322*step*Math.cos(a),v=y+.322*step*Math.sin(a);
+   const radius=Math.hypot(u-mid,v-mid)/size,angle=Math.atan2(v-mid,u-mid);
+   if(radius<.12||Math.abs(radius-.39)<.05||radius<.39&&Math.abs(Math.sin(angle*4))*radius<.12)continue;
+   (tiles[i]===1?woods:ridges).push([u,v,145+31*(j%3),70+17*(j%2)]);
+  }
+ }
+ return {roads,woods,ridges,fields,type(x,y){
+   return ['grass','forest','rock'][tiles[Math.floor(y/step)*5+Math.floor(x/step)]||0];
+ }};
 }

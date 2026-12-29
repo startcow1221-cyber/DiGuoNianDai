@@ -92,7 +92,12 @@
 <div id="rotate"><strong>帝 国 战 争</strong>请将手机横过来继续游戏</div>
 <div id="saved" hidden><button data-order="1">一队</button><button data-order="2">二队</button><button data-order="3">三队</button></div>
 <div id="tools" hidden><button data-order="home">回城</button><button data-order="camp">军营</button><button data-order="army">全军</button><button data-order="box">框选</button><button data-order="append">追加</button><button data-order="cancel">取消</button></div>
-<div id="loading">正在载入素材…<small id="loadPct"></small></div>
+<style>
+#artProgress{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:8px;z-index:42;background:#102a27e8;color:#ffedbc;font-size:12px;padding:4px 10px;pointer-events:none;border-radius:4px}
+#loading button{padding:10px 24px;border:1px solid #d4b073;background:#1d3b34;color:#ffedba;font-size:15px}
+</style>
+<span id="artProgress">整备战场</span>
+<div id="loading">正在整备战场…<small id="loadPct" role="status"></small><button id="retryArt" hidden>重新加载</button><button id="cancelLoad">返回菜单</button></div>
 
 <div id="start">
   <h1>帝国战争</h1>
@@ -108,7 +113,7 @@
     <button data-level="easy">初战</button><button data-level="normal" aria-pressed="true">标准</button><button data-level="hard">百战</button>
   </div>
   <div id="levelHint"></div>
-  <div id="modeRow"><button id="btnStart">遭遇战</button><button id="story">战役征程</button></div>
+  <div id="modeRow"><button id="btnStart">遭遇战</button><button id="ally">联机对战</button><button id="story">战役征程</button></div>
   <div class="start-note">双桥河谷 · 点对岸自动寻桥 · 林中减速减视野 · 摧毁敌方王宫获胜</div>
 </div>
 
@@ -124,7 +129,9 @@
   <span class="res">粮食 <b id="food">0</b></span>
   <span class="res">人口 <b id="pop">0/0</b></span>
   <span class="res">时间 <b id="clock">00:00</b></span>
-  <span id="supply"></span><span class="spacer"></span>
+  <span id="netBadge" hidden></span><span id="supply"></span><span class="spacer"></span>
+  <button id="cameraMode" class="fieldControl">全景</button>
+  <button id="screenMode" class="fieldControl" title="全屏" aria-label="全屏"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 8V2H8M12 2H18V8M18 12V18H12M8 18H2V12"/></svg></button>
   <button class="hud-btn" id="fold" aria-controls="panel" aria-expanded="true" title="收起军令栏">收起军令栏</button>
   <button class="hud-btn" id="btnSound" title="开关音效">音效:开</button>
   <button class="hud-btn" id="btnAgainTop" title="重开">重开</button>
@@ -176,16 +183,56 @@
   <label>画面模式<select id="quality"><option value="auto">均衡</option><option value="low">省电</option><option value="high">清晰</option></select></label>
   <button id="leaveStory" hidden>退出本关，返回战役</button><button id="resume">继续战斗</button>
 </dialog>
+<button id="quickBuild" hidden>建造</button>
 <canvas id="game"></canvas>
-<script src="navigation.js"></script>
+<style>
+#start #modeRow button{font-size:clamp(12px,3.6vh,22px);letter-spacing:1px;white-space:nowrap}
+#start #modeRow #ally{background:linear-gradient(#306257,#163832);color:#ffe6b3}
+#pact{width:min(440px,88vw);max-height:88dvh;box-sizing:border-box;background:#132825;color:#f8e6bd;border:1px solid #bc9764;padding:18px 24px;box-shadow:inset 0 0 0 5px #17211e,inset 0 0 0 6px #8c7649;text-align:center}
+#pact::backdrop{background:#081619cc}
+#pact h2{font:700 23px var(--brush);letter-spacing:5px;margin:3px}
+#pact p{font-size:14px;margin:10px 0;color:#e2d1ab}
+#pact button,#pact input{font:600 15px system-ui;padding:8px;min-height:40px;border:1px solid #b39663;color:#f7dfaa;background:#233c36;border-radius:3px}
+#pact input{width:58%;background:#0d201d;user-select:text;touch-action:auto}
+#pact #duelRoom,#pact #copyRoom{background:#e6c384;color:#362813}
+#pact button{cursor:pointer}
+#pact [hidden]{display:none}
+#pact #roomStatus{color:#99e4c6;min-height:19px}
+#hud #netBadge{font:600 clamp(10px,1.6vw,14px) system-ui;color:#ffe4ac;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:25vw}
+#hud #netBadge:not([hidden])+#supply{display:none}
+#btnAgain:disabled{opacity:.75;cursor:default}
+@media(max-width:620px){#hud #netBadge{max-width:15vw;font-size:10px}}
+</style>
+<style>
+#netWait:not([hidden]){display:grid;place-content:center;justify-items:center;position:fixed;inset:0;z-index:110;background:#0a161cd9;color:#f9e7bf;text-align:center;gap:12px}
+#netWait strong{font:700 24px var(--brush)}
+#netWait small{font-size:14px}
+#netExit{color:#ffe4ac;border:1px solid #ad8554;padding:10px 22px;background:#203b35}
+#hud #netBadge.slow{color:#ffa978}
+</style>
+<div id="netWait" hidden role="status"><strong id="netText"></strong><small id="netDetail"></small><button id="netExit">退出本局</button></div>
+<dialog id="pact">
+<h2 id="roomTitle">联机对战</h2>
+<p id="pactInfo">共用城池与资源，各自调兵，一起攻破敌国王宫</p>
+<div id="roomForm"><button id="duelRoom">好友对战 · 1v1</button> <button id="createRoom">双人同盟</button>
+<p><button id="realmOpen">群雄会战 · 2–8人自定义房间</button></p>
+<p>或输入好友发来的房间口令</p>
+<input id="joinCode" maxlength="12" placeholder="12 位口令" autocomplete="off"> <button id="joinRoom">加入</button></div>
+<div id="invitation" hidden><input id="roomLink" readonly aria-label="邀请链接"> <button id="copyRoom">复制邀请</button></div>
+<p id="roomStatus" role="status"></p>
+<button id="closeRoom">返回</button>
+</dialog>
+
+<script src="navigation.js?v=crowd1"></script>
 <script src="valley.js"></script>
-<script src="battle-art.js"></script>
 <script src="nations/common.js"></script>
 <script src="nations/qin.js"></script>
 <script src="nations/chu.js"></script>
 <script src="nations/qi.js"></script>
 <script src="nations/zhao.js"></script>
+<script src="battle-art.js?v=nations1"></script>
 <script src="war-ui.js"></script>
-<script src="game.js"></script>
+<script src="realm.js"></script>
+<script src="game.js?v=nations1"></script>
 </body>
 </html>

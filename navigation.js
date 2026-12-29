@@ -25,10 +25,18 @@ function battlefieldNav(width,height,terrain=riverValley()) {
   const center=i=>({x:(i%cols+.5)*size,y:(Math.floor(i/cols)+.5)*size});
   const costs=new Float32Array(count), parent=new Int32Array(count);
   const blocked=new Uint8Array(count),weight=new Float32Array(count);
+  // 只存第一象限的格距，保留 Math.hypot 的双精度结果和等距时的选路顺序。
+  const distances=new Float64Array(count), visited=new Uint16Array(count);
+  let search=0;
   for(let i=0;i<count;i++){
     const {x,y}=center(i),kind=terrain.type(x,y);
     blocked[i]=kind==='water'||kind==='rock';
     weight[i]=kind==='forest'?1.4:1;
+    distances[i]=Math.hypot(i%cols,Math.floor(i/cols));
+  }
+  function distance(dx,dy){
+    dx=Math.abs(dx);dy=Math.abs(dy);
+    return dx<cols&&dy<rows?distances[dy*cols+dx]:Math.hypot(dx,dy);
   }
   let signature, maps, version=0;
   function sync(buildings) {
@@ -47,56 +55,65 @@ function battlefieldNav(width,height,terrain=riverValley()) {
     }
   }
   const free=(side,x,y)=>x>=0&&x<width&&y>=0&&y<height&&!maps[side][cell(x,y)];
+  // 各次寻路共用一个小顶堆。仅重置有效长度，三列数字分别记录格号、估价和入堆时的实际代价。
+  const cells=[],estimates=[],travel=[];
+  let pending=0;
+  function push(i,f){
+    let j=pending++;
+    while(j){
+      const k=(j-1)>>1;
+      if(estimates[k]<=f)break;
+      cells[j]=cells[k];estimates[j]=estimates[k];travel[j]=travel[k];j=k;
+    }
+    cells[j]=i;estimates[j]=f;travel[j]=costs[i];
+  }
+  function pop(){
+    const last=--pending;
+    if(!last)return;
+    let j=0;
+    while(j*2+1<last){
+      let k=j*2+1;
+      if(k+1<last&&estimates[k+1]<estimates[k])k++;
+      if(estimates[k]>=estimates[last])break;
+      cells[j]=cells[k];estimates[j]=estimates[k];travel[j]=travel[k];j=k;
+    }
+    cells[j]=cells[last];estimates[j]=estimates[last];travel[j]=travel[last];
+  }
   // 八方向 A*，禁止斜穿墙角。封闭目标退到最近可达位置。
   function route(u,x,y){
     const start=cell(u.x,u.y), goal=cell(x,y), grid=maps[u.side];
-    const h=i=>Math.hypot(i%cols-goal%cols,Math.floor(i/cols)-Math.floor(goal/cols));
-    costs.fill(Infinity); costs[start]=0;
-    let best=start, min=h(start);
+    const gx=goal%cols,gy=Math.floor(goal/cols);
+    // 只读本轮访问过的代价，短距离移动不必清空全地图。
+    if(++search>65535){visited.fill(0);search=1}
+    visited[start]=search;costs[start]=0;
+    let best=start,min=distance(start%cols-gx,Math.floor(start/cols)-gy);
     // 目标在建筑内时，先求最近外沿距离，避免为一次近战搜索整张地图。
     let stop=0;
     if(grid[goal]){
       stop=Infinity;
       for(let dy=-6;dy<=6;dy++)for(let dx=-6;dx<=6;dx++){
         const j=goal+dy*cols+dx;
-        if(goal%cols+dx>=0&&goal%cols+dx<cols&&grid[j]===0)stop=Math.min(stop,Math.hypot(dx,dy));
+        if(gx+dx>=0&&gx+dx<cols&&grid[j]===0)stop=Math.min(stop,distance(dx,dy));
       }
       if(!Number.isFinite(stop))stop=0;
     }
-    const heap=[];
-    function push(i,f){
-      let j=heap.length;
-      while(j&&heap[(j-1)>>1].f>f){heap[j]=heap[(j-1)>>1];j=(j-1)>>1}
-      heap[j]={i,f,g:costs[i]};
-    }
-    function pop(){
-      const first=heap[0],last=heap.pop();
-      if(heap.length){
-        let j=0;
-        while(j*2+1<heap.length){
-          let k=j*2+1;
-          if(heap[k+1]?.f<heap[k].f)k++;
-          if(heap[k].f>=last.f)break;
-          heap[j]=heap[k];j=k;
-        }
-        heap[j]=last;
-      }
-      return first;
-    }
+    pending=0;
     push(start,min);
-    while(heap.length){
-      const {i,g}=pop();
+    while(pending){
+      const i=cells[0],g=travel[0];pop();
       if(g!==costs[i])continue;
-      const d=h(i);
+      const col=i%cols,row=Math.floor(i/cols);
+      const d=distance(col-gx,row-gy);
       if(d<min){min=d;best=i}
       if(d<=stop)break;
       for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
         const j=i+dy*cols+dx;
-        if(i%cols+dx<0||i%cols+dx>=cols||j<0||j>=count||grid[j])continue;
+        if(col+dx<0||col+dx>=cols||j<0||j>=count||grid[j])continue;
         if(dx&&dy&&(grid[i+dx]||grid[i+dy*cols]))continue;
         const next=g+weight[j]*(dx&&dy?Math.SQRT2:1);
-        if(costs[j]<=next+.00001)continue;
-        costs[j]=next; parent[j]=i; push(j,next+h(j));
+        if(visited[j]===search&&costs[j]<=next+.00001)continue;
+        visited[j]=search;costs[j]=next;parent[j]=i;
+        push(j,next+distance(j%cols-gx,Math.floor(j/cols)-gy));
       }
     }
     const path=[];

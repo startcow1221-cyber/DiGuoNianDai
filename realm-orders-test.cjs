@@ -1,0 +1,32 @@
+const assert=require("node:assert/strict");
+const {seat,start,tick,act}=require("./realtime/realm.cjs");
+const {UT,buildingsByNation}=require("./realtime/realm-rules.json");
+for(const field of ["realm","valley"]){
+ const p=seat(0),q=seat(1);p.spot=1;q.spot=2;
+ const r={opts:{field,size:5400,rich:1,tiles:Array(25).fill(0)},people:[p,q]};
+ start(r);
+ const run=n=>{while(n--)tick(r)};
+ const send=(op,m)=>act(r,p,{op,...m});
+ const {x,y}=p.hq;
+ send("build",{x:x-128,y,k:"barracks"});run(110);
+ const b=p.base.find(b=>b.k==="barracks");assert(b&&!b.site);
+ const id=b.id;
+ send("train",{id,k:"infantry"});assert.equal(b.q.length,1);
+ send("cancel",{id});assert.equal(b.q.length,0);
+ send("rally",{id,x:x-128,y:y+160});
+ send("repeat",{id,k:"infantry"});run(63);send("repeat",{id,k:null});
+ const u=p.units.find(v=>v.k==="infantry");assert.equal(u.order.x,x-128);
+ const ids=[u.id];send("halt",{ids,k:"hold"});assert(u.hold);
+ send("move",{ids,k:"move",x:x-128,y:y+100});send("move",{ids,k:"advance",add:true,x:x-128,y:y+200});
+ run(100);assert(Math.abs(u.y-y-200)<12);
+ send("move",{ids,k:"patrol",x:x-128,y:y+100});run(35);assert(u.order.back);
+ send("halt",{ids});assert(!u.order&&!u.hold);
+ p.gold=2000;send("build",{x:x-128,y:y+192,k:"academy"});run(160);
+ const ac=p.base.find(v=>v.k==="academy");assert(ac&&!ac.site);
+ send("tech",{id:ac.id,k:"atk"});assert.equal(p.atk,1);
+ act(r,q,{op:"remove",id});assert(b.hp>0);
+ b.hp-=30;send("fix",{id,ids:[p.units[0].id]});run(140);assert.equal(b.hp,b.max);
+ send("remove",{id});assert.equal(b.hp,0);
+ const post=r.posts[0];u.x=post.x;u.y=post.y;run(70);assert.equal(post.owner,p);
+ console.log(field,'orders OK',Object.keys(buildingsByNation.qin).length);
+}

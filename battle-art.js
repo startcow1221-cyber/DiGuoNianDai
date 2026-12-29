@@ -2273,31 +2273,97 @@ function zhaoArt(g,u,act,f,{path,line,oval,local,grad,pose}){
  }
 }
 
+const boxes={
+"QI_archer":{"withdraw":[44,84,100,88],"idle":[44,88,96,88],"move":[44,88,96,92],"attack":[44,84,100,84],"hit":[48,84,100,84],"death":[64,84,116,120],"nock":[44,84,96,84],"aim":[44,84,96,84]},
+"QI_cavalry":{"withdraw":[48,108,96,112],"idle":[44,108,96,112],"move":[48,108,96,112],"attack":[40,108,116,112],"hit":[40,108,88,112],"death":[68,108,116,140],"dash":[48,108,108,112]},
+"QI_crossbow":{"withdraw":[40,84,92,84],"idle":[40,84,92,84],"move":[40,88,92,88],"attack":[44,84,96,84],"hit":[44,84,96,84],"death":[64,84,116,120],"load":[40,84,92,88],"sight":[40,84,92,84]},
+"QI_drummer":{"withdraw":[28,84,64,88],"idle":[28,88,64,88],"move":[28,88,64,92],"attack":[28,84,68,84],"hit":[32,84,68,84],"death":[64,84,100,108],"roll":[28,84,64,84]},
+"QI_ge":{"withdraw":[28,84,88,88],"idle":[28,88,88,88],"move":[28,88,88,92],"attack":[28,84,96,84],"hit":[32,84,92,84],"death":[64,84,124,108],"hook":[32,84,100,84]},
+"QI_guard":{"withdraw":[28,84,80,84],"idle":[28,84,80,84],"move":[28,88,80,92],"attack":[28,84,96,84],"hit":[32,84,84,84],"death":[64,88,116,116],"breach":[28,84,104,84]},
+"QI_infantry":{"withdraw":[56,84,104,88],"idle":[56,84,104,84],"move":[60,88,108,92],"attack":[56,84,112,84],"hit":[64,84,108,84],"death":[64,84,108,108],"guard":[56,84,104,84],"bash":[56,84,116,84]},
+"QI_jiji":{"withdraw":[28,84,72,88],"idle":[28,88,72,88],"move":[28,88,72,92],"attack":[32,84,84,84],"hit":[32,84,72,84],"death":[64,84,104,108],"stab":[28,84,80,84],"bash":[24,84,80,84]},
+"QI_medic":{"withdraw":[36,84,72,88],"idle":[36,88,64,88],"move":[36,88,68,92],"attack":[36,84,76,88],"hit":[40,84,68,84],"death":[64,84,92,116],"dress":[36,84,68,84]},
+"QI_pike":{"withdraw":[32,84,96,88],"idle":[36,88,100,88],"move":[36,88,96,92],"attack":[44,84,124,84],"hit":[32,84,96,84],"death":[68,88,132,112],"brace":[40,84,108,88]},
+"QI_porter":{"withdraw":[44,84,100,92],"idle":[48,88,100,88],"move":[52,88,104,92],"attack":[52,84,104,88],"hit":[52,84,104,84],"death":[64,84,116,128],"carry":[48,88,104,92],"weigh":[52,84,104,84]},
+"QI_rider":{"withdraw":[60,108,116,112],"idle":[60,108,116,112],"move":[60,108,116,112],"attack":[52,108,108,112],"hit":[52,104,108,108],"death":[68,104,124,144],"gallopShot":[60,108,116,112]},
+"QI_scout":{"withdraw":[60,108,116,112],"idle":[60,108,116,112],"move":[60,108,116,112],"attack":[56,108,112,112],"hit":[56,108,112,112],"death":[64,104,120,140],"look":[56,108,112,112],"dash":[60,108,116,112]},
+"QI_shore":{"withdraw":[36,84,88,96],"idle":[40,88,88,88],"move":[36,88,84,92],"attack":[36,88,88,88],"hit":[40,88,84,88],"death":[68,84,112,116],"nock":[36,88,80,88],"aim":[36,88,84,88]},
+"QI_swordsman":{"withdraw":[44,84,88,88],"idle":[44,88,88,88],"move":[44,88,88,92],"attack":[44,84,100,84],"hit":[48,84,88,84],"death":[64,84,104,124],"stab":[44,84,104,84]},
+"QI_worker":{"withdraw":[36,92,80,96],"idle":[40,88,80,88],"move":[36,88,80,92],"attack":[36,92,92,100],"hit":[40,88,80,88],"death":[68,88,108,120],"mine":[36,92,72,92],"reap":[36,88,76,88],"carry":[36,88,68,92],"build":[36,92,72,92],"repair":[36,92,72,92]},
+"ZHAO_archer":{"withdraw":[40,88,92,88],"idle":[40,88,88,88],"move":[40,88,88,88],"attack":[40,84,92,84],"hit":[40,84,88,84],"death":[64,84,112,116],"nock":[40,84,88,84],"aim":[40,84,88,84]},
+"ZHAO_beaconer":{"withdraw":[32,88,76,88],"idle":[32,88,76,88],"move":[32,88,76,88],"attack":[32,108,76,108],"hit":[36,88,76,88],"death":[64,92,104,120],"warn":[32,100,96,100]},
+"ZHAO_border":{"withdraw":[56,108,116,112],"idle":[52,104,112,108],"move":[56,104,116,108],"attack":[52,104,112,108],"hit":[52,104,112,108],"death":[64,104,124,144]},
+"ZHAO_cavalry":{"withdraw":[56,108,128,112],"idle":[52,104,120,108],"move":[56,104,128,108],"attack":[52,104,140,108],"hit":[52,104,120,108],"death":[60,104,128,136],"dash":[56,104,132,108]},
+"ZHAO_crossbow":{"withdraw":[32,88,76,88],"idle":[32,88,76,88],"move":[32,88,76,88],"attack":[32,84,84,84],"hit":[32,84,76,84],"death":[68,84,112,108],"load":[32,84,80,88],"sight":[32,84,80,84]},
+"ZHAO_ge":{"withdraw":[28,88,76,88],"idle":[20,88,68,88],"move":[28,88,76,88],"attack":[20,84,88,84],"hit":[28,84,76,84],"death":[68,84,116,100],"hook":[20,84,84,84]},
+"ZHAO_guard":{"withdraw":[28,88,76,88],"idle":[24,88,72,88],"move":[28,88,76,88],"attack":[24,84,104,84],"hit":[28,84,76,84],"death":[68,84,116,104],"breach":[24,84,100,84]},
+"ZHAO_infantry":{"withdraw":[40,88,84,88],"idle":[40,84,84,84],"move":[40,88,84,88],"attack":[40,84,92,84],"hit":[44,84,88,84],"death":[64,84,108,120],"guard":[40,84,88,84],"bash":[40,84,96,88]},
+"ZHAO_lancer":{"withdraw":[56,108,136,112],"idle":[52,108,120,112],"move":[56,108,136,112],"attack":[52,104,144,108],"hit":[52,104,120,108],"death":[64,108,132,144],"charge":[56,104,144,108]},
+"ZHAO_medic":{"withdraw":[56,88,88,88],"idle":[56,84,88,88],"move":[56,84,88,84],"attack":[56,80,96,84],"hit":[56,80,84,84],"death":[68,80,96,128],"dress":[56,80,88,84]},
+"ZHAO_pike":{"withdraw":[28,88,88,88],"idle":[24,88,84,88],"move":[28,88,88,88],"attack":[20,84,108,84],"hit":[28,84,88,84],"death":[68,84,128,100],"brace":[24,84,92,88]},
+"ZHAO_remount":{"withdraw":[56,108,112,112],"idle":[52,108,108,112],"move":[56,108,112,112],"attack":[52,104,108,108],"hit":[52,104,108,108],"death":[64,104,120,132],"lead":[52,104,108,108]},
+"ZHAO_rider":{"withdraw":[56,108,112,112],"idle":[52,104,108,108],"move":[56,104,112,108],"attack":[52,104,108,108],"hit":[52,104,108,108],"death":[68,104,120,136],"gallopShot":[56,108,112,112]},
+"ZHAO_scout":{"withdraw":[56,108,116,112],"idle":[52,104,112,108],"move":[56,104,116,108],"attack":[52,104,112,108],"hit":[52,104,112,108],"death":[60,100,120,124],"look":[52,104,112,108],"dash":[56,104,116,108]},
+"ZHAO_swordsman":{"withdraw":[28,88,76,92],"idle":[20,88,68,92],"move":[28,88,76,92],"attack":[24,84,76,84],"hit":[28,84,72,88],"death":[68,84,116,96],"stab":[20,84,88,84]},
+"ZHAO_worker":{"withdraw":[44,84,84,84],"idle":[44,84,88,84],"move":[44,84,88,84],"attack":[44,84,96,88],"hit":[44,84,80,84],"death":[64,84,100,120],"mine":[44,84,92,88],"reap":[44,80,92,92],"carry":[44,84,76,88],"build":[44,84,92,84],"repair":[44,84,92,88]}
+};
 const models=new Map(roster.filter(v=>v.side!=="ROME").map(v=>[v.id,{v,actions:actionsFor(v)}]));
 const frames=new Map();
-function sprite(side,role,tier,motion,elapsed){
+// Same pixel budget as the original 150 full canvases. Remove transparent
+// margins, keeping the world anchor and extra space for long weapons and falls.
+const pixelBudget=150*192*184;
+let framePixels=0;
+// 其他国家每个动作的画面范围由 放进游戏.cjs 量好，写在 人物边界.json。没量过的用整张画布。
+function bounds(v,motion){
+ const box=boxes[v.side+"_"+v.role]?.[motion];
+ if(box)return box;
+ if(v.side!=="QIN"&&v.side!=="CHU")return [96,142,192,184];
+ const role=v.role,wide=v.horse||role==="banner"||role==="phoenix";
+ if(motion==="death")return wide?[88,112,152,160]:[80,104,144,144];
+ if(role==="phoenix")return [72,120,144,128];
+ if(wide)return [56,120,136,128];
+ if(role==="guard")return [56,104,128,112];
+ if(role==="pike"&&motion==="attack")return [48,96,128,104];
+ if(role==="ge"||role==="swordsman")return [48,96,112,112];
+ if(role==="heavybow"||role==="fire")return [48,96,120,104];
+ return [48,96,104,104];
+}
+const withdrawClip=["撤护",.63,true];
+function sprite(side,role,tier,motion,elapsed,r=1,team=-1){
  const id=side.toUpperCase()+"_"+role+"_L"+tier;
  const model=models.get(id);if(!model)return;
  const {v,actions}=model;
- if(!Object.hasOwn(actions,motion))motion="idle";
- const [,duration,loop]=actions[motion];
+ if(motion!=="withdraw"&&!Object.hasOwn(actions,motion))motion=motion==="carry"?"move":"idle";
+ const [,duration,loop]=motion==="withdraw"?withdrawClip:actions[motion];
  const count=Math.max(4,Math.round(duration*(motion==="idle"?5:12)));
  const progress=Math.max(0,elapsed)/duration;
  const n=loop?Math.floor(progress*count)%count:Math.min(count-1,Math.floor(progress*count));
- const key=id+motion+n;
+ // A single closed-eye frame every third breath; share all the other poses.
+ const blink=motion==="idle"&&n===count-1&&Math.floor(progress)%3===2;
+ const base=id+":"+team+":"+motion+(blink?"blink":n);
+ // On a resolution drop, keep using larger poses until their normal eviction.
+ // Never magnify a lower resolution pose when zooming back in.
+ const key=base+(r===1?"":r===.75||frames.has(base+"s")?"s":"xs");
  if(frames.has(key)){const hit=frames.get(key);frames.delete(key);frames.set(key,hit);return hit}
- const c=document.createElement("canvas");c.width=192;c.height=184;
- const g=c.getContext("2d");g.translate(96,142);g.scale(.36,.36);
- paint(g,v,motion,n/(loop?count:count-1));
- if(frames.size>=150)frames.delete(frames.keys().next().value);
+ const [left,top,w,h]=bounds(v,motion);
+ const c=document.createElement("canvas");c.width=w*r;c.height=h*r;
+ c.leftPx=left;c.topPx=top;c.worldWidth=w;c.worldHeight=h;
+ const g=c.getContext("2d",{willReadFrequently:true});g.translate(left*r,top*r);g.scale(.36*r,.36*r);
+ paint(g,uniformColors[team]?{...v,uniform:uniformColors[team]}:v,motion,blink ? .95 : n/(loop?count:count-1),false,"",false);
+ framePixels+=c.width*c.height;
+ while(framePixels>pixelBudget){
+   const oldest=frames.keys().next().value,old=frames.get(oldest);
+   framePixels-=old.width*old.height;frames.delete(oldest);
+ }
  frames.set(key,c);return c;
 }
-function icon(canvas,side,role,tier){
+function icon(canvas,side,role,tier,team=-1){
  const model=models.get(side.toUpperCase()+"_"+role+"_L"+tier);if(!model)return;
  const g=canvas.getContext("2d");g.resetTransform();g.clearRect(0,0,canvas.width,canvas.height);
  const s=Math.min(canvas.width/310,canvas.height/(model.v.horse?333:272));
- g.translate(canvas.width*(role==="banner"?.36:.48),canvas.height*.94);g.scale(s,s);paint(g,model.v,"idle",.1);
+ g.translate(canvas.width*(role==="banner"?.36:.48),canvas.height*.94);g.scale(s,s);paint(g,uniformColors[team]?{...model.v,uniform:uniformColors[team]}:model.v,"idle",.1);
 }
-return {sprite,icon};
+const has=(side,role,motion)=>!!models.get(side.toUpperCase()+"_"+role+"_L1")&&Object.hasOwn(models.get(side.toUpperCase()+"_"+role+"_L1").actions,motion);
+return {sprite,icon,has,uniformColors};
 
 })();

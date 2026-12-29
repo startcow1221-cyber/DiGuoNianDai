@@ -1,0 +1,249 @@
+'use strict';
+function mountRealm({controls,valley,whenReady,imgs,deposits,nations:roster,faction,openPair}){
+ const $=id=>document.getElementById(id);
+ const colors=['#52caff','#ff645e','#ffdf36','#7fee75','#c59aff','#ff9940','#ff85ce','#edfafa'];
+ const root=document.createElement('dialog');root.id='realm';
+ root.innerHTML=`<section id="rView"></section><div id="rNotice" role="status" hidden></div>`;
+ document.body.append(root);
+ const view=$('rView'),col=i=>colors[i],marker=i=>'<i style="background:'+col(i)+'"></i>';
+ const types={human:'真人',easy:'初战',normal:'标准',hard:'百战'};
+ const nations=Object.fromEntries(Object.values(roster).map(f=>[f.id,f.name])),teamName=t=>t==='N'?'独立':t==='A'||t==='B'?t+'队':t;
+ const safeName=n=>/^[a-zA-Z]{1,16}$/.test(n||'')?n:'';
+ const title=p=>p.name||(p.kind==='human'?'等候加入':'电脑'+(p.i+1));
+ let sock,seat=null,room,frame,token,noticeTimer,retryTimer,retries=0,quitting=false;
+ let panel='',confirmExit=false;
+ const send=m=>{if(sock?.readyState===1)sock.send(JSON.stringify(m));else note('正在恢复连接')};
+ function note(t){
+  const el=$('rNotice');el.textContent=t;el.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>el.hidden=true,3300);
+ }
+ function read(key,local=false){try{return (local?localStorage:sessionStorage).getItem(key)}catch{return ''}}
+ function write(key,v,local=false){try{(local?localStorage:sessionStorage).setItem(key,v)}catch{}}
+ function key(){return Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('')}
+ function hash(){return /^#realm=K[0-9a-f]{10}$/.test(location.hash)?location.hash.slice(7):''}
+ function opts(values,current){
+  return Object.entries(values).map(([v,label])=>'<option value="'+v+'" '+(String(current)===v?'selected':'')+'>'+label+'</option>').join('');
+ }
+ const select=(op,values,v,i='',disabled=false)=>'<select aria-label="'+op+i+'" data-op="'+op+'" data-i="'+i+'" '+(disabled?'disabled':'')+'>'+opts(values,v)+'</select>';
+ const isRiver=()=>room.opts.field==='valley',mapW=()=>isRiver()?valley.width:room.opts.size,mapH=()=>isRiver()?valley.height:room.opts.size;
+ function spawn(n){
+  if(isRiver())return valley.starts[n-1];
+  const a=Math.PI*(1+(n-1)/4);
+  return [.5+.398*Math.cos(a),.5+.398*Math.sin(a)];
+ }
+ function hall(){
+  mapOpen=false;token=key();
+  const suffix=Array.from(crypto.getRandomValues(new Uint8Array(5)),i=>String.fromCharCode(97+i%26)).join('');
+  connect('',safeName(read('realmName',true))||'Player'+suffix,faction());
+ }
+ function enter(code='',reason=''){
+  if(!root.open)root.showModal();
+  view.innerHTML=`<div class="rEntry"><small>九州逐鹿　/　2–8 人</small><h2>群雄会战</h2>
+   <form id="rForm"><label>主将昵称<input id="rName" required autocomplete="off" maxlength="16" pattern="[a-zA-Z]{1,16}" placeholder="英文或拼音，如 XiaoLong" value="${safeName(read('realmName',true))}"></label>
+   <label>出战国家${select('choose',nations,faction())}</label>
+   <label>房间口令<input id="rCode" maxlength="11" placeholder="留空创建，或填入口令" value="${code}"></label>
+   <div class="rLine"><button type="button" data-act="back">返回</button><button class="rGold" id="rEnter">${code?'加入房间':'创建房间'}</button></div></form>
+   <small>仅限 1–16 位英文字母，房内昵称不能重复</small></div>`;
+  $('rCode').oninput=()=>$('rEnter').textContent=$('rCode').value?'加入房间':'创建房间';
+  $('rForm').onsubmit=e=>{
+   e.preventDefault();const name=$('rName').value,code=$('rCode').value.trim();
+   if(!safeName(name))return note('请使用英文字母或无声调拼音');
+   if(code&&!/^K[0-9a-f]{10}$/.test(code))return note('请使用 K 开头的完整口令');
+   write('realmName',name,true);token=key();connect(code,name,view.querySelector('select').value);
+  };
+  if(reason)note(reason);
+ }
+ function clear(){
+  quitting=true;clearTimeout(retryTimer);if(root.classList.contains('playing')){controls.end();root.classList.remove('playing')}
+  if(sock){sock.onclose=sock.onmessage=null;sock.close();sock=null}
+  if(room)write('realm-'+room.code,'');
+  room=frame=null;seat=null;panel='';confirmExit=false;view.replaceChildren();
+  if(hash())history.replaceState({},'',location.pathname+location.search);
+  if(root.open)root.close();
+ }
+ function leave(){
+  if(room?.started&&!room.result&&!mine().dead&&!confirmExit){confirmExit=true;panel='exit';menu(true);return}
+  if(sock?.readyState===1)send({op:'leave'});clear();
+ }
+ root.oncancel=e=>{e.preventDefault();leave()};
+ function connect(code,name,nation){
+  quitting=false;
+  if(!root.open)root.showModal();
+  if(!room)view.innerHTML='<div class="rEntry"><h2>正在入营…</h2><button data-act="back">取消</button></div>';
+  const ws=sock=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/duo/live','kingdoms-v1');
+  ws.onopen=()=>ws.send(JSON.stringify({op:'enter',code,token,name,nation}));
+  ws.onmessage=e=>{
+   if(sock!==ws)return;
+   const m=JSON.parse(e.data);
+   if(m.fatal){clear();enter(code,m.fatal);return}
+   if(m.text)note(m.text);
+   if(m.seat!=null){
+    seat=m.seat;retries=0;write('realm-'+m.code,token);
+    history.replaceState({},'','#realm='+m.code);
+   }
+   if(m.lobby){
+    room=m.lobby;
+
+    if(room.people[seat]?.name)write('realmName',room.people[seat].name,true);
+    if(!room.started)lobby();
+    else if(!frame&&!$('rBattle'))view.innerHTML='<div class="rEntry">等待战况…</div>';
+    else if($('rBattle'))menu(true);
+   }
+   if(m.frame){
+    frame=m.frame;
+    if(!$('rBattle'))begin();controls.sync(frame,room);menu(false);
+   }
+  };
+  ws.onclose=()=>{
+   if(quitting||ws!==sock)return;
+   if(room&&retries++<15){
+    note('联机中断 · 正在重连');retryTimer=setTimeout(()=>connect(room.code,name,nation),Math.min(5000,900*retries));
+   }else{clear();enter(code,'连接失败，请重新进入')}
+  };
+ }
+ setInterval(()=>{if(sock?.readyState===1)send({op:'ping'})},1800);
+ let previewKey='',previewMap,mapOpen=false;
+ function lobby(){
+  const r=room,host=!seat,me=r.people[seat],human=r.people.filter(p=>p.kind==='human').length;
+  const old=view.querySelector('.rList')?.scrollTop||0,aside=view.querySelector('aside')?.scrollTop||0;
+  const waiting=r.people.filter(p=>p.kind==='human'&&(!p.online||p.i&&!p.ready)).length;
+  const count=r.opts.field==='valley'?2:8;
+  const line=p=>{
+   const bot=p.kind!=='human',vacant=!bot&&!p.name;
+   const status=!p.i?'房主':bot?'就绪':!p.online?p.name?'离线':'空席':p.ready?'已准备':'未准备';
+   return `<div class="rSeat ${vacant?'vacant':''}" style="--who:${col(p.i)}">
+    <div class="rCaptain"><em>${p.i+1}</em>${vacant?'':`<canvas width="108" height="108" data-portrait="${p.nation}"></canvas>`}
+     <span>${vacant?'等待加入':bot?'电脑 '+String.fromCharCode(65+p.i):title(p)}</span></div>
+    ${select('kind',types,p.kind,p.i,!host||!p.i||!!p.name)}
+    ${select('nation',nations,p.nation,p.i,p.i!==seat&&!(host&&bot))}
+    ${select('team',{N:'独立',A:'A队',B:'B队'},p.team,p.i,!host)}
+    <select data-op="spot" data-i="${p.i}" aria-label="席位${p.i+1}出生点" ${p.i===seat||host&&bot?'':'disabled'}>
+    <option value="0">随机</option>${Array.from({length:count},(_,i)=>'<option value="'+(i+1)+'" '+(p.spot===i+1?'selected':r.people.some(t=>t.spot===i+1)?'disabled':'')+'>'+(i+1)+'号</option>').join('')}</select>
+    <small class="${bot||p.online&&(!p.i||p.ready)?'ok':''}">${status}</small></div>`;
+  };
+  view.innerHTML=`<div class="rHall">
+   <header><strong>群雄会战</strong><span>房间　${r.code}</span>
+    ${host?'<button data-act="join">加入好友</button>':""}<button data-act="rename">改名</button><button data-act="back">${host?'解散房间':'退出房间'}</button></header>
+   <div class="rSetup">
+    <section class="rRoster">
+     <div class="rHead"><b>将士名册</b><span>席位</span><span>国家</span><span>队伍</span><span>出生点</span><span>状态</span></div>
+     <div class="rList">${r.people.map(line).join('')}</div>
+     <div class="rBrief"><b>真人 ${human}　电脑 ${r.people.length-human}</b><span>${waiting?'等待 '+waiting+' 人加入或准备':'全员就绪'}</span></div>
+    </section>
+    <aside class="${mapOpen?'mapOpen':''}"><b>${select('field',{realm:'九州逐鹿',valley:'双桥河谷'},r.opts.field||'realm','',!host)} <button data-act="expandMap" aria-expanded="${mapOpen}">${mapOpen?'收起':'放大'}</button></b>
+     <div class="rGrid ${isRiver()?"riverGrid":""}"><canvas width="420" height="420" aria-label="战场出生点预览"></canvas>
+      ${(isRiver()?[]:r.opts.tiles).map((v,i)=>'<button aria-label="地块'+(i+1)+' '+['平地','林地','丘陵'][v]+'" data-tile="'+i+'" '+(host?'':'disabled')+'></button>').join('')}</div>
+     <small>${isRiver()?'北石桥 · 南木桥':(host?'点格切换':'地形')+' · 平地 / 林 / 丘'}</small>
+     <div class="rRules">
+      <label>人数${select('size',Object.fromEntries(Array.from({length:count-1},(_,i)=>[i+2,i+2+' 人'])),r.people.length,'',!host)}</label>
+      <label>尺寸${isRiver()?'<span>3328 × 1536</span>':select('map',{4200:'紧凑 4200',5400:'辽阔 5400',6600:'超大 6600'},r.opts.size,'',!host)}</label>
+      <label>资源${select('rich',{'1':'标准 ×1','1.5':'丰饶 ×1.5','2':'富庶 ×2'},r.opts.rich,'',!host)}</label>
+     </div>
+    </aside>
+   </div>
+   <footer><small>${host?'切换席位可增减电脑，改配置后需重新准备':'可自选国家，队伍由房主安排'}<br>独立可协商结盟 · 每方上限 120 人口</small>
+    <button data-act="copy">复制邀请</button><button class="rGold" data-act="${host?'start':'ready'}">${host?'开战':me.ready?'取消准备':'准备'}</button></footer></div>`;
+  view.querySelectorAll('[data-portrait]').forEach(canvas=>{
+   const f=canvas.dataset.portrait;
+   BattleArt.icon(canvas,f,roster[f].leader,3,+canvas.closest('.rSeat').querySelector('[data-op=spot]').dataset.i);
+  });
+  const art=view.querySelector('.rGrid canvas'),g=art.getContext('2d');
+  const sig=mapW()+":"+count+":"+r.opts.tiles.join('');
+  if(previewKey!==sig){previewKey=sig;previewMap=isRiver()?valley.paint():paintValley(realmLandscape(r.opts),mapW(),mapH(),540/mapW())}
+  if(isRiver())art.height=194;
+  g.drawImage(previewMap,0,0,420,art.height);
+  g.fillStyle='#213c2b35';g.fillRect(0,0,420,420);
+  g.textAlign='center';g.textBaseline='middle';g.font='bold 29px sans-serif';
+  Array.from({length:count},(_,i)=>i+1).forEach(n=>{
+   const p=r.people.find(t=>t.spot===n);
+   const [u,v]=spawn(n),x=u*420,y=v*art.height;
+   g.beginPath();g.arc(x,y,21,0,Math.PI*2);g.fillStyle=p?col(p.i):"#fff2d1";g.fill();
+   g.lineWidth=5;g.strokeStyle='#17312f';g.stroke();g.fillStyle='#172925';g.fillText(n,x,y+2);
+  });
+  view.querySelector('.rList').scrollTop=old;view.querySelector('aside').scrollTop=aside;
+ }
+ root.onchange=e=>{
+  const {op,i}=e.target.dataset;if(!room||!op)return;
+  send({op,i:Number(i),v:['map','rich','size','spot'].includes(op)?Number(e.target.value):e.target.value});
+ };
+ const mine=()=>room.people[seat],ally=p=>p.i===seat||p.team!=='N'&&p.team===mine().team;
+ const button=(a,t,id='')=>'<button data-act="'+a+'" data-id="'+id+'">'+t+'</button>';
+ function begin(){
+  root.close();root.classList.add('playing');root.show();
+  view.innerHTML='<div id="rBattle"><div id="rPanel" hidden></div></div>';
+  const terrain=isRiver()?valley.terrain:realmLandscape(room.opts);
+  controls.begin({seat,send,leave,col,terrain,width:mapW(),height:mapH(),nation:mine().nation,nations:[...new Set(room.people.map(p=>p.nation))],
+   dip(){confirmExit=false;panel=panel==='dip'?'':'dip';menu(true)}});
+ }
+ function showPanel(html,force){
+  const el=$('rPanel');el.hidden=!html;
+  if(el._content!==html){const old=el.scrollTop;el.innerHTML=html;el._content=html;el.scrollTop=force?0:old}
+ }
+ function menu(force){
+  if(!frame||!$('rBattle'))return;
+  const me=mine();let html='';
+  $('btnPause').textContent=frame.offers.length?'邀'+frame.offers.length:'外交';
+  if(!isRiver())$('supply').textContent=title(me)+' · '+teamName(me.team);
+  if(room.result||me.dead){
+   const win=room.result?.includes(seat);
+   html='<h3>'+(win?'大获全胜':'王宫失守')+'</h3><p>击破 '+frame.kills+' 个目标</p>'+
+     (room.result?'胜者 '+room.result.map(i=>title(room.people[i])).join('、'):'本方已出局')+button('quit','返回主菜单');
+  }else if(panel==='exit')html='<h3>退出即投降</h3>'+button('quit','确认退出')+button('clear','继续作战');
+
+  else if(panel==='dip'){
+    html=button('clear','收起')+'<h3>外交 · '+teamName(me.team)+'</h3><small>同盟共享视野和胜利。结盟持续至本局结束。</small>';
+    for(const p of room.people)if(p.i!==seat){
+      const state=p.dead?'出局':ally(p)?'盟友':teamName(p.team);
+      html+='<div class="rOther">'+marker(p.i)+title(p)+' · '+state+(p.kind==='human'&&!p.online?' · 离线':'')+'</div>';
+      if(!p.dead&&!ally(p)&&(me.team==='N'||p.team==='N'))html+=frame.offers.includes(p.i)?
+       button('yes','同意结盟',p.i)+button('no','拒绝',p.i):button('offer',p.team==='N'?'邀请结盟':'申请加入'+p.team,p.i);
+    }
+  }
+  showPanel(html,force);
+ }
+
+ root.onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.tile!=null){send({op:'tile',i:+b.dataset.tile});return}
+  const act=b.dataset.act,id=b.dataset.id;
+  if(!act)return;
+  if(act==='join'){
+   const code=prompt('输入好友房间口令')?.trim().toLowerCase();
+   if(!code)return;
+   if(!/^(k[a-f0-9]{10}|[a-f0-9]{12})$/.test(code)||code===room.code.toLowerCase())return note('请填写其他房间的完整口令');
+   if(room.people.slice(1).some(p=>p.kind==='human'&&p.name)&&!confirm('加入好友将解散当前房间，继续吗？'))return;
+   const {name,nation}=mine();leave();
+   if(code.length===12)return openPair(nation,code,false);
+   token=key();connect('K'+code.slice(1),name,nation);return;
+  }
+  if(act==='expandMap'){mapOpen=!mapOpen;lobby();return}
+  if(act==='back'){mapOpen=false;leave();return}
+  if(act==='quit'){confirmExit=true;leave();return}
+  if(act==='copy'){
+   const url=location.origin+location.pathname+'#realm='+room.code;
+   try{await navigator.clipboard.writeText(url);note('已复制邀请链接')}catch{prompt('复制邀请链接',url)}return;
+  }
+  if(act==='rename'){
+   const name=prompt('1–16 位英文字母或拼音',mine().name);
+   if(name===null)return;
+   if(!safeName(name))return note('只能输入英文字母');
+   send({op:'rename',name});return;
+  }
+  if(act==='ready'||act==='start'){send({op:act});return}
+  if(!frame)return;
+  if(act!=='quit')confirmExit=false;
+  if(act==='clear')panel='';
+  if(act==='offer')send({op:'offer',i:+id});
+  if(act==='yes'||act==='no')send({op:'reply',i:+id,yes:act==='yes'});
+  menu(true);
+ };
+ $('ally').onclick=()=>whenReady(hall);
+ $('realmOpen').onclick=()=>{$('pact').close();whenReady(()=>enter())};
+ const oldJoin=$('joinRoom').onclick;
+ $('joinRoom').onclick=()=>{const code=$('joinCode').value.trim();if(/^K[0-9a-f]{10}$/.test(code)){$('pact').close();whenReady(()=>enter(code))}else oldJoin()};
+ $('joinCode').placeholder='好友房间口令';
+ const code=hash();
+ if(code)whenReady(()=>{
+  token=read('realm-'+code);
+  if(token)connect(code,safeName(read('realmName',true)),faction());else enter(code);
+ });
+}

@@ -1,14 +1,14 @@
-troop("elite","锐士","近战突击",[192,31,38,84,2,170,75,.85],{heavy:true});
-troop("heavybow","强弩兵","远射破重甲",[112,56,285,51,2,185,75,2.45],{antiArmor:1.45,breaksShield:true,flat:true});
+troop("elite","锐士","近战突击",[278,54,43,89,26,2,240,100,.85],{heavy:true,relic:"blade"});
+troop("heavybow","强弩兵","远射破重甲",[133,102,326,44,8,2,270,112,2.45],{antiArmor:1.45,breaksShield:true,flat:true,relic:"arrows"});
 
 nation("qin",{
  name:"秦国",crest:"秦",era:"战国",leader:"elite",
  colors:{color:"#232931",light:"#f3d89b",cloth:"#284049",dark:"#0d171e",hud:"#22655e"},
  points:["步兵靠拢","结阵减伤","强弩破甲","重骑冲锋"],
  help:"秦步兵相距 74 以内减伤 10%。强弩破重甲，军功府随击败人数增伤。",
- foe:"chu",south:true,
+ foe:"chu",online:true,south:true,
  bonus:{hp:{who:"infantry",x:1.15},buildSpeed:1.2},
- formation:.9,
+ formation:.9,lamps:[.449,.37,12],straightFlag:true,
  troops:["elite","heavybow","lancer"],
  buildings:{
   hq:["秦王宫"],house:["秦人民居"],grainvault:["官仓"],goldvault:["府库"],
@@ -26,5 +26,5 @@ nation("qin",{
   def:{name:"行军工法",desc:"近战步兵减伤 15%",who:"foot",guard:.85}
  },
  campaign:["南渡先声","屯粮固本","护卫军营","拔除箭楼","玄甲东征"],
- ai:{pool:["infantry","heavybow","pike","elite","lancer","medic","siege","guard","drummer","crossbow"],armor:"heavybow",horse:"lancer"}
+ ai:{corps:[["heavybow",36],["elite",40],["lancer",46],["crossbow",34],["guard",48],["ge",45]],aides:[["drummer",45]]}
 });
