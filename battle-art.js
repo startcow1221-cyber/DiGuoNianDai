@@ -1,4 +1,5 @@
 const BattleArt=(()=>{
+const uniformColors=['#287dcc','#cd3934','#dfaa25','#399754','#8955be','#de7023','#cb5393','#e7e8da'];
 // 原创角色绘制。以双足中点为原点，单位为设计像素，角度使用度。
 const baseClips={idle:["待机",1.8,true],move:["行军",.84,true],attack:["出击",.78,false],hit:["受击",.46,false],death:["阵亡",1.12,false]};
 const joints={root:"重心",chest:"上身",head:"头部",arm:"前肩",elbow:"前肘",hand:"手腕",back:"后肩",wrist:"后肘",leg:"前髋",knee:"前膝",far:"后髋",shin:"后膝",gear:"兵器"};
@@ -27,6 +28,27 @@ function poseFor(u,act,f){
  }
  // 双手握杆时，依据前手位置及枪杆朝向求后臂两节角度。
  specialize(p,u,act,f);if(u.side==="CHU")chuPose(p,u,act,f);
+ // Adjust the torso and weapon before solving the two-handed grip.
+ if(act==="idle"||act==="brace"||act==="guard"){
+  p.chest[1]-=2.8*s;
+  p.chest[2]+=1.7*c;
+  p.head[2]+=2.8*s;
+  if(act==="idle"&&!riding){
+   p.root[0]+=2.6*c;
+   p.arm[2]+=3*c;
+   if(pole)p.gear[2]-=8+5*c;
+  }
+ }
+ if(act==="move"&&!riding){
+  p.chest[2]+=2.6*s;
+  if(pole&&u.weapon!=="hoe")p.gear[2]-=15+5*c;
+ }
+ if(act==="withdraw"){
+  p.chest[2]=riding?21:18+4*s;
+  p.head[2]=-5-8*Math.max(0,c);
+  if(!riding){p.leg[2]+=8*s;p.far[2]-=8*s}
+  if(pole)p.gear[2]=30+9*s;
+ }
  if(pole||u.weapon==="banner"){
   const a=p.arm[2]*rad,b=a+p.elbow[2]*rad,w=(p.gear[2]-p.chest[2])*rad;
   const grip=u.weapon==="banner"?34:u.weapon==="hoe"?47:58;
@@ -37,6 +59,7 @@ function poseFor(u,act,f){
   p.wrist[2]=-Math.acos(Math.max(-1,Math.min(1,(d*d-1252)/1248)))/rad;
  }
  for(const k of Object.keys(joints)){
+  if(!u.bones[k]&&!u.frames[act]?.[k])continue;
   const base=u.bones[k]||[0,0,0], keys=u.frames[act]?.[k]||[];
   const next=keys.findIndex(a=>a[0]>=f);
   const a=next<0?keys.at(-1):keys[next-1],b=keys[next];
@@ -45,16 +68,28 @@ function poseFor(u,act,f){
  }
  return p;
 }
-function paint(g,u,act,f,debug=false,chosen=""){
+// Reuse outlines shared by armour, clothing and equipment; dynamic paths
+// such as bowstrings must not grow the cache for the life of the editor.
+const outlineCache=new Map();
+function paint(g,u,act,f,debug=false,chosen="",captureJoints=true){
  const ink="#302126",gold="#eab869",light="#ffe7a1",bronze="#99603a",hair="#302333",skin=u.skin,red=u.cloth,steel=u.armor,shade="#172335",shine="#ffffff50";
  const level=u.tier||1,qin=u.side==="QIN";
  const pose=poseFor(u,act,f),points={},matrix={};
  const start=g.getTransform(),inv=start.inverse();
- const path=(d,fill,line=ink,w=2)=>{const p=new Path2D(d);if(fill){g.fillStyle=fill;g.fill(p)}if(line){g.strokeStyle=line;g.lineWidth=w;g.stroke(p)}};
+ const path=(d,fill,line=ink,w=2)=>{
+  let p=outlineCache.get(d);
+  if(!p){
+   p=new Path2D(d);
+   if(outlineCache.size<1024&&!debug&&!d.includes("."))outlineCache.set(d,p);
+  }
+  if(fill){g.fillStyle=fill;g.fill(p)}
+  if(line){g.strokeStyle=line;g.lineWidth=w;g.stroke(p)}
+ };
  const line=(d,color=ink,w=1.6)=>path(d,null,color,w);
  const oval=(x,y,a,b,color,edge=ink,w=2)=>{g.beginPath();g.ellipse(x,y,a,b,0,0,Math.PI*2);g.fillStyle=color;g.fill();if(edge){g.strokeStyle=edge;g.lineWidth=w;g.stroke()}};
  function local(x,y,deg,fn){g.save();g.translate(x,y);g.rotate(deg*rad);fn();g.restore()}
  function joint(k,fn){
+  if(!captureJoints&&!debug){local(...pose[k],fn);return}
   matrix[k]=inv.multiply(g.getTransform());
   local(...pose[k],()=>{const m=inv.multiply(g.getTransform());points[k]=[m.e,m.f];fn()})
  }
@@ -136,10 +171,11 @@ function paint(g,u,act,f,debug=false,chosen=""){
   }
  }
  function robe(){
+  const fabric=u.uniform||red;
   const bottom=u.horse?7:29;
-  path("M-23-44L23-44L22-9L"+(u.horse?25:35)+" "+bottom+"H-"+(u.horse?25:35)+"L-23-7Z",u.coat==="fabric"?steel:red);
+  path("M-23-44L23-44L22-9L"+(u.horse?25:35)+" "+bottom+"H-"+(u.horse?25:35)+"L-23-7Z",u.uniform||(u.coat==="fabric"?steel:red));
   line("M-30 "+(bottom-5)+"H31",hair,3);
-  path("M-24-51L23-51L20-10L-20-9Z",red);
+  path("M-24-51L23-51L20-10L-20-9Z",fabric);
   line("M22-49L-16-12M-19-53L21-16",hair,8);
   line("M22-49L-16-12M-19-53L21-16","#eed5a9",3);
   if(u.coat==="scale"){
@@ -254,7 +290,7 @@ function paint(g,u,act,f,debug=false,chosen=""){
   path("M-25 0Q-40-9-36 7Q-34 17-23 14",skin);
   line("M-31 7Q-29 1-26 8","#a25a3f");
   path("M-32-16Q-16-30 10-23Q0-14-14-10L-19 10L-24 6L-26-3Z",hair);
-  const blink=act==="death"&&f>.28||act==="hit"&&f<.4||act==="idle"&&f>.925&&f<.96;
+  const blink=act==="death"&&f>.28||act==="hit"&&f<.4||act==="idle"&&f>.92&&f<.98;
   for(const [x,scale] of [[4,1],[29,.64]])local(x,4,0,()=>{
    g.scale(scale,1);
    if(!blink){
@@ -379,7 +415,7 @@ function paint(g,u,act,f,debug=false,chosen=""){
  let bowGrip;
  function arm(rear){
   joint(rear?"back":"arm",()=>{
-   path("M-10 0L11-4L10 28L-10 29Z",red);
+   path("M-10 0L11-4L10 28L-10 29Z",u.uniform||red);
    joint(rear?"wrist":"elbow",()=>{
     path("M-9-2L10-1L8 25L-7 24Z",steel);
     line("M-8 3L9 5M-7 16L9 18",gold,3);
@@ -436,7 +472,11 @@ function paint(g,u,act,f,debug=false,chosen=""){
   const hide=u.horseColor;
   local(0,-98,0,()=>{
    if(act==="death")g.globalAlpha=Math.max(0,1-f/.72);
-   path("M-52-16Q-95-37-107 24L-122 43Q-91 39-80 16L-83 34Q-65 26-62 1Z",hair);
+   const stride=Math.sin(f*2*Math.PI),canter=running(act);
+   const swish=canter?14+11*stride:act==="idle"?18*Math.max(0,stride)**2:0;
+   local(-56,-12,swish,()=>local(56,12,0,()=>{
+    path("M-52-16Q-95-37-107 24L-122 43Q-91 39-80 16L-83 34Q-65 26-62 1Z",hair)
+   }));
    function hoof(x,index){
     const phase=f*2*Math.PI+index*Math.PI*.59,canter=running(act);
     local(x,16,canter?Math.sin(phase)*30:0,()=>{
@@ -450,7 +490,7 @@ function paint(g,u,act,f,debug=false,chosen=""){
    hoof(-36,0);hoof(49,1);
    path("M-68 8Q-77-36-26-28L30-24Q59-35 68-78L98-71L83-13Q76 44 20 38L-36 34Q-64 36-68 8",grad(hide,"#663531",-60,75));
    path("M33-34Q41-83 86-88L72-64L57-31Z",hair);
-   local(78,-64,act==="move"?Math.sin(f*6.28)*6:0,()=>{
+   local(78,-64,canter?stride*7:act==="idle"?3+6*stride:0,()=>{
     path("M-11-5L-12-31L0-20L12-33L12-16Q23-13 39 28L30 39L18 35L4 18L-16 15Z",hide);
     path("M14 26L35 19L41 30L34 40L19 37Z","#e2aa76");
     oval(32,30,3,2,ink);oval(11,1,4,5,hair);oval(12,0,1,2,"white",null);
@@ -545,7 +585,7 @@ function actionsFor(u){
  return {...baseClips,attack:[row[2],duration,false],...row[3]};
 }
 let clips=baseClips;
-const running=id=>["move","charge","dash","carry","gallopShot"].includes(id);
+const running=id=>["move","charge","dash","carry","gallopShot","withdraw"].includes(id);
 const firing=id=>["attack","gallopShot"].includes(id);
 function specialize(p,u,id,f){
  const r=u.role,cycle=Math.sin(f*Math.PI*2),arc=Math.sin(f*Math.PI),hit=Math.exp(-(((f-.54)/.16)**2));
@@ -697,7 +737,7 @@ function chuArt(g,u,act,f,{path,line,oval,local,grad}){
  const bronzeTone="#b56d35";
  function robe(){
   const hem=u.horse?11:32;
-  path("M-22-53L21-51L21-10Q24 1 39 "+hem+"L8 "+(hem-6)+"Q-24 "+(hem+12)+"-48 "+(hem-5)+"L-26-10Z",grad(lac,red));
+  path("M-22-53L21-51L21-10Q24 1 39 "+hem+"L8 "+(hem-6)+"Q-24 "+(hem+12)+"-48 "+(hem-5)+"L-26-10Z",grad(lac,u.uniform||red));
   line("M-43 "+(hem-4)+"Q-22 "+(hem+7)+" 9 "+(hem-10)+"L35 "+(hem-4),coal,5);
   line("M-43 "+(hem-4)+"Q-22 "+(hem+7)+" 9 "+(hem-10)+"L35 "+(hem-4),gold,1.5);
   if(u.coat!=="fabric")for(let i=0;i<3+Number(L===3);i++){
@@ -705,10 +745,10 @@ function chuArt(g,u,act,f,{path,line,oval,local,grad}){
    path("M-23 "+y+"q23 11 46 0v10l-21 10l-25-10Z",lac);
    line("M-20 "+(y+8)+"l22 9l18-9",i%2?red:gold,1.8);
   }
-  path("M-25-52L-12-56L6-40L22-54L26-47L-6-22Z",red);
+  path("M-25-52L-12-56L6-40L22-54L26-47L-6-22Z",u.uniform||red);
   line("M-19-52L-6-29L21-51",pale,2);
   path("M-26-9L24-14L27-5L-26 1Z",ink);oval(2,-7,6,5,gold);
-  path("M9-7Q14 9 0 35L16 26L22 36L18-5Z",red);
+  path("M9-7Q14 9 0 35L16 26L22 36L18-5Z",u.uniform||red);
   if(L>=2)bird(14,8,.32);
   if(L===3)line("M-30 11q15-13 17 0q1 9-8 2",gold,2)
  }
@@ -812,29 +852,56 @@ function chuArt(g,u,act,f,{path,line,oval,local,grad}){
 }
 const models=new Map(roster.filter(v=>v.side!=="ROME").map(v=>[v.id,{v,actions:actionsFor(v)}]));
 const frames=new Map();
-function sprite(side,role,tier,motion,elapsed){
+// Same pixel budget as the original 150 full canvases. Remove transparent
+// margins, keeping the world anchor and extra space for long weapons and falls.
+const pixelBudget=150*192*184;
+let framePixels=0;
+function bounds(v,motion){
+ const role=v.role,wide=v.horse||role==="banner"||role==="phoenix";
+ if(motion==="death")return wide?[88,112,152,160]:[80,104,144,144];
+ if(role==="phoenix")return [72,120,144,128];
+ if(wide)return [56,120,136,128];
+ if(role==="guard")return [56,104,128,112];
+ if(role==="pike"&&motion==="attack")return [48,96,128,104];
+ if(role==="ge"||role==="swordsman")return [48,96,112,112];
+ if(role==="heavybow"||role==="fire")return [48,96,120,104];
+ return [48,96,104,104];
+}
+const withdrawClip=["撤护",.63,true];
+function sprite(side,role,tier,motion,elapsed,r=1,team=-1){
  const id=side.toUpperCase()+"_"+role+"_L"+tier;
  const model=models.get(id);if(!model)return;
  const {v,actions}=model;
- if(!Object.hasOwn(actions,motion))motion="idle";
- const [,duration,loop]=actions[motion];
+ if(motion!=="withdraw"&&!Object.hasOwn(actions,motion))motion="idle";
+ const [,duration,loop]=motion==="withdraw"?withdrawClip:actions[motion];
  const count=Math.max(4,Math.round(duration*(motion==="idle"?5:12)));
  const progress=Math.max(0,elapsed)/duration;
  const n=loop?Math.floor(progress*count)%count:Math.min(count-1,Math.floor(progress*count));
- const key=id+motion+n;
+ // A single closed-eye frame every third breath; share all the other poses.
+ const blink=motion==="idle"&&n===count-1&&Math.floor(progress)%3===2;
+ const base=id+":"+team+":"+motion+(blink?"blink":n);
+ // On a resolution drop, keep using larger poses until their normal eviction.
+ // Never magnify a lower resolution pose when zooming back in.
+ const key=base+(r===1?"":r===.75||frames.has(base+"s")?"s":"xs");
  if(frames.has(key)){const hit=frames.get(key);frames.delete(key);frames.set(key,hit);return hit}
- const c=document.createElement("canvas");c.width=192;c.height=184;
- const g=c.getContext("2d");g.translate(96,142);g.scale(.36,.36);
- paint(g,v,motion,n/(loop?count:count-1));
- if(frames.size>=150)frames.delete(frames.keys().next().value);
+ const [left,top,w,h]=bounds(v,motion);
+ const c=document.createElement("canvas");c.width=w*r;c.height=h*r;
+ c.leftPx=left;c.topPx=top;c.worldWidth=w;c.worldHeight=h;
+ const g=c.getContext("2d",{willReadFrequently:true});g.translate(left*r,top*r);g.scale(.36*r,.36*r);
+ paint(g,uniformColors[team]?{...v,uniform:uniformColors[team]}:v,motion,blink ? .95 : n/(loop?count:count-1),false,"",false);
+ framePixels+=c.width*c.height;
+ while(framePixels>pixelBudget){
+   const oldest=frames.keys().next().value,old=frames.get(oldest);
+   framePixels-=old.width*old.height;frames.delete(oldest);
+ }
  frames.set(key,c);return c;
 }
-function icon(canvas,side,role,tier){
+function icon(canvas,side,role,tier,team=-1){
  const model=models.get(side.toUpperCase()+"_"+role+"_L"+tier);if(!model)return;
  const g=canvas.getContext("2d");g.resetTransform();g.clearRect(0,0,canvas.width,canvas.height);
  const s=Math.min(canvas.width/310,canvas.height/(model.v.horse?333:272));
- g.translate(canvas.width*(role==="banner"?.36:.48),canvas.height*.94);g.scale(s,s);paint(g,model.v,"idle",.1);
+ g.translate(canvas.width*(role==="banner"?.36:.48),canvas.height*.94);g.scale(s,s);paint(g,uniformColors[team]?{...model.v,uniform:uniformColors[team]}:model.v,"idle",.1);
 }
-return {sprite,icon};
+return {sprite,icon,uniformColors};
 
 })();

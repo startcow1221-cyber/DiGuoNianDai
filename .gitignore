@@ -1,0 +1,11 @@
+node_modules/
+.duo/
+.env
+.env.*
+*.pem
+*.key
+*.service
+__pycache__/
+/mobile/
+/帝国战争-横屏试玩.html
+*.zip
