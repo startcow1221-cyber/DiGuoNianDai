@@ -5,7 +5,7 @@ troop("suolun","索伦骑射","骑射更远 · 射完后撤",[176,38,224,134,6,2
 nation("qing",{
  name:"清朝",crest:"清",era:"王朝",leader:"bayala",
  colors:{color:"#c4860f",light:"#fff4cf",cloth:"#c78c18",dark:"#14203a",hud:"#a8720c"},
- points:["巴牙喇进击","鸟枪破甲","索伦远射","红衣巨炮"],
+ points:["护军进击","鸟枪破甲","索伦远射","红衣巨炮"],
  help:"清弓手和骑射手伤害多 12%。巴牙喇披重甲，每隔几秒打出一次重击，鸟枪手射得远，专破重甲，索伦骑射比一般骑射手射得更远，射完就退。攻城用火炮，弹道平直。",
  foe:"qin",cannon:true,
  bonus:{hit:{who:["archer","rider","suolun"],x:1.12}},
