@@ -1,5 +1,6 @@
 'use strict';
 // 群雄会战。房间时钟、库存、可见性、伤害、外交均由服务器裁决。
+const morale=require('./morale.js');
 const tactics=require('./formation.js');
 const Cavalry=require('./cavalry.js');
 const crypto=require('node:crypto');
@@ -249,7 +250,10 @@ function act(r,p,m){
   if(!cmd)continue;
   if(m.add&&m.op!=='halt'&&(u.order||u.job||u.mine)){
    if((u.pending??=[]).length<16)u.pending.push(cmd);
-  }else{u.pending=[];assign(u,cmd)}
+  }else{
+   morale.command(u,cmd.order?.kind||(cmd.hold?'hold':'idle'),r.clock);
+   u.pending=[];assign(u,cmd);
+  }
  }
 }
 function orders(r,p,units,dest,kind,add){
@@ -287,10 +291,13 @@ function clampY(r,y){return Math.max(12,Math.min(height(r)-12,y))}
 
 // 200 像素分区。只向各方推送本方和盟友视野内的敌人。
 function sweep(r){
- const grid=new Map();r.buildings=[];
+ const grid=new Map(),lost=[];r.buildings=[];
  for(const p of r.people){p.base=[];p.units=[];p.seen.clear();p.cap=10;p.pop=0}
  for(const u of r.objects.values()){
-  if(u.hp<=0||!alive(u.p)){r.objects.delete(u.id);continue}
+  if(u.hp<=0||!alive(u.p)){
+   if(u.hp<=0&&morale.eligible(u,UT))lost.push(u);
+   r.objects.delete(u.id);continue;
+  }
   if(u.building){
    r.buildings.push(u);u.p.base.push(u);
    if(u.k==='house'&&!u.site)u.p.cap=Math.min(120,u.p.cap+5);
@@ -308,6 +315,9 @@ function sweep(r){
    for(const v of list)if((v.x-o.x)**2+(v.y-o.y)**2<=limit)fn(v);
   }
  };
+ for(const fallen of lost)r.near(fallen,morale.radius,v=>{
+  if(v.p===fallen.p)morale.casualty(v,fallen,UT);
+ });
  for(const p of r.people)if(alive(p)){
   for(const v of r.posts)if(v.owner===p&&!v.spent&&!v.contested&&!v.claim){
    const sight=v.kind==='watch'?465:132;
@@ -504,7 +514,7 @@ function protect(r,u){
  if(!danger||danger.screenedUntil>r.clock)return;
  let guard,best=Infinity;
  r.near(u,165,v=>{
-  if(v.p!==u.p||v.hp<=0||v.building||v.hold||v.rescue?.until>r.clock||
+  if(v.p!==u.p||v.hp<=0||v.routing||v.building||v.hold||v.rescue?.until>r.clock||
     (v.order&&!['advance','patrol'].includes(v.order.kind))||!(v.d.shield||v.d.vsHorse))return;
   const cost=dist(v,danger)-(danger.d.horse&&v.d.vsHorse?95:v.d.shield?50:0);
   if(cost<best){guard=v;best=cost}
@@ -512,6 +522,18 @@ function protect(r,u){
  if(guard){
   guard.rescue={target:danger,until:r.clock+1.3};
   danger.screenedUntil=r.clock+1.3;
+ }
+}
+function updateMorale(r){
+ for(const p of r.people)for(const u of p.units){
+  if(u.checkMoraleAt>r.clock+.00001&&!(u.routing&&u.routUntil<=r.clock))continue;
+  morale.update(u,r.clock,u.hold?'hold':u.order?.kind,UT,visit=>{
+   r.near(u,morale.radius,v=>{
+    if(v.building)return;
+    const ally=friendly(p,v.p);
+    if(ally||p.seen.has(v.id))visit(v,ally);
+   });
+  },p.hq,(x,y)=>openStep(r,u,x,y));
  }
 }
 function fight(r,u){
@@ -526,6 +548,10 @@ function fight(r,u){
   }
   return !r.walls.some(b=>!(b.k==='gate'&&friendly(p,b.p))&&Math.abs(x-b.x)<64&&Math.abs(y-b.y)<48);
  }))return;
+ if(u.routing){
+  if(u.retreatPoint&&dist(u,u.retreatPoint)>9)walk(r,u,u.retreatPoint);
+  u.run=0;return;
+ }
  if(!u.order&&!u.job&&!u.mine&&u.pending?.length)assign(u,u.pending.shift());
  if(u.site)return;
  if(u.k==='worker')return work(r,u);
@@ -697,13 +723,17 @@ function frames(r,fastOnly=false){
   const rows=[];
   for(const id of p.seen){
    const u=r.objects.get(id);if(!u||u.hp<=0||!alive(u.p))continue;
-   const row=[id,u.p.i,u.k,Math.round(u.x),Math.round(u.y),Math.ceil(u.hp),u.max,u.tier,u.site?'site':u.action,u.face||1];
+   const row=[id,u.p.i,u.k,Math.round(u.x),Math.round(u.y),Math.ceil(u.hp),u.max,u.tier,u.site?'site':u.routing?'rout':u.action,u.face||1];
    if(u.p===p){
     if(u.building)row.push(u.q.length,u.q[0],+u.time.toFixed(2),u.q.slice(),u.repeat,u.rally);
     else {
      const o=u.order;
      row.push(u.mine?.id,u.cargo||0,u.xp,o?.kind||(o?.target?'attack':u.hold?'hold':u.job?'repair':u.mine?'gather':'idle'),o?.x,o?.y,u.job?.id||o?.target?.id);
      if(u.pending?.length)row.push(u.pending.map(c=>[c.order?.x,c.order?.y]));
+     // 只把具体士气及原因发给指挥者。普通状态不扩展行。
+     if(u.morale!=null&&(u.morale!==morale.base||u.moraleCause)){
+      row[17]??=null;row[18]=Math.round(u.morale);row[19]=u.moraleCause||0;
+     }
     }
    }
    rows.push(row);
@@ -726,7 +756,7 @@ function posts(r){
   if(v.owner&&!alive(v.owner))v.owner=null;
   let claimant=null;v.contested=false;
   r.near(v,98,u=>{
-   if(u.building||u.k==='worker'||u.d.support||u.hp<=0||!alive(u.p))return;
+   if(u.building||u.routing||u.k==='worker'||u.d.support||u.hp<=0||!alive(u.p))return;
    if(claimant&&!friendly(claimant,u.p))v.contested=true;
    else claimant=u.p;
   });
@@ -761,7 +791,7 @@ function tick(r){
   }
  }
  if(r.result)return;
- sweep(r);fx.prepare(r,friendly);if(r.fort)fort.battle(r,friendly);posts(r);r.walls=r.buildings.filter(v=>!v.site&&v.d.block);
+ sweep(r);fx.prepare(r,friendly);updateMorale(r);if(r.fort)fort.battle(r,friendly);posts(r);r.walls=r.buildings.filter(v=>!v.site&&v.d.block);
  for(const p of r.people)if(alive(p)&&p.kind!=='human'&&p.aiAt<=r.clock){
   p.aiAt=r.clock+({easy:3,normal:1.6,hard:.8})[p.kind];bot(r,p);
  }

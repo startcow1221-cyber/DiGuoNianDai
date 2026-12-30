@@ -510,3 +510,8 @@ body #panel #panelBody.laborOverflow{padding-right:23px;scrollbar-width:none}
 body.realmPlaying #explore{display:flex}
 body.realmPlaying #hud #btnPause,body.realmPlaying #hud #btnAgainTop{font-size:12px!important;text-indent:0!important;color:#ffe5ad}
 body.realmPlaying #btnPause::before,body.realmPlaying #btnAgainTop::before{display:none}
+
+#selInfo .moraleLine{display:flex;align-items:center;gap:5px;color:var(--spirit);font:600 11px/15px "Microsoft YaHei UI",sans-serif;white-space:nowrap;margin-top:2px;font-variant-numeric:tabular-nums}
+#selInfo .moraleLine i{flex:1;height:4px;border-radius:2px;overflow:hidden;background:#071a1a}
+#selInfo .moraleLine b{display:block;height:100%;background:var(--spirit)}
+@media(max-height:360px){#selInfo .moraleLine{font-size:10px;line-height:12px;margin-top:0}}

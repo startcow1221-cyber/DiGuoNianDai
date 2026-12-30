@@ -21,7 +21,7 @@ function battle(r,friend){
   if(owner&&friend(owner,u.p)){if(owner===u.p&&u.k==='worker'&&dx<133&&dy<190)worker=u;return}
   if(dy>225)return;
   if(!target||dx<Math.abs(target.x-v.x))target=u;
-  if(!u.d.dmg||u.k==='worker'||u.d.support||u.cd>0||dx>76+(u.d.range||22))return;
+  if(u.routing||!u.d.dmg||u.k==='worker'||u.d.support||u.cd>0||dx>76+(u.d.range||22))return;
   const part=f.guard?'guard':dy>93&&f.wall?'wall':f.gate?'gate':null;
   if(!part)return;
   f[part]=Math.max(0,f[part]-u.d.dmg*(u.k==='siege'?2.5:1)*2**(u.tier-1));

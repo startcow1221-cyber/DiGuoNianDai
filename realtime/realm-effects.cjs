@@ -1,5 +1,6 @@
 'use strict';
 // 规则取自各国资料。房间以 0.1 秒为一步，伤害、库存、经验只在服务器结算。
+const morale=require('./morale.js');
 const tactics=require('./formation.js');
 const Cavalry=require('./cavalry.js');
 const {UT,profiles}=require('./realm-rules.json');
@@ -53,18 +54,18 @@ function earn(u,xp){
 function prepare(r,friendly){
  for(const u of r.objects.values()){
   u.hit=u.rate=u.speed=u.guard=1;u.helpers=null;u.line=false;u.marked=false;
-  u.still=!u.order&&u.action!=='move';
+  u.still=!u.routing&&!u.order&&u.action!=='move';
   if(u.building)continue;
   if(u.k!=='worker'){
    tactics.drill(u,u.p.nation,UT,visit=>r.near(u,104,v=>{if(!v.building&&u.p===v.p)visit(v)}),r.clock);
-   u.guard*=u.drill.guard;u.hit*=u.drill.hit;u.speed*=u.drill.speed;u.rate*=u.drill.rate;
+   u.guard*=u.drill.guard;u.hit*=u.drill.hit*morale.attack(u);u.speed*=u.drill.speed;u.rate*=u.drill.rate;
   }
   const n=profile(u.p);
   u.forest=!!n.woods&&(foot(u.k)||u.d.ambush)&&(r.land?r.land.type(u.x,u.y)==='forest':r.opts.tiles[Math.floor(u.y*5/r.opts.size)*5+Math.floor(u.x*5/r.opts.size)]===1);
   if(u.forest){u.hit*=n.woods.hit;u.guard*=n.woods.guard}
   if(u.d.steady&&u.still)u.guard*=u.d.steady;
   if(n.formation&&foot(u.k)){
-   r.near(u,74,v=>{if(v!==u&&v.p===u.p&&foot(v.k))u.line=true});
+   r.near(u,74,v=>{if(v!==u&&!v.routing&&v.p===u.p&&foot(v.k))u.line=true});
    if(u.line)u.guard*=n.formation;
   }
   if(u.d.swarm){
@@ -75,7 +76,7 @@ function prepare(r,friendly){
  }
  // 同兵种光环只取最高级。同盟共享辅助，不共享本国科技。
  for(const u of r.objects.values()){
-  if(u.site)continue;
+  if(u.site||u.routing)continue;
   const {d,p}=u;
   if(d.aura)r.near(u,d.range,v=>{
    if(!friendly(p,v.p))return;

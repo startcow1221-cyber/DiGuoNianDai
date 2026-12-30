@@ -101,7 +101,7 @@
   a.protected=false;a.formed=false;
   let count=0,foot=0,horse=0,bow=0,pike=0,shield=0;
   near(v=>{
-   if(v===u||v.hp<=0||v.k==='worker'||!UT[v.k])return;
+   if(v===u||v.hp<=0||v.routing||v.k==='worker'||!UT[v.k])return;
    const b=UT[v.k];
    if(b.siege||b.support)return;
    count++;

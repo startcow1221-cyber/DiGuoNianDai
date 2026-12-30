@@ -438,7 +438,7 @@ const hobble=(u,t)=>{const h=UT[u.k].hobble;return h&&fits(t,h.who)?h.time:0};
 const eyesOf=k=>UT[k].sight||Math.max(242,UT[k].range+74);
 // 身边辅助兵的加成。同一种辅助兵不叠加。
 const aided=(u,key)=>(u.helpers||[]).reduce((x,b)=>{const a=UT[b.k].aura;return a[key]&&fits(u,a.who)?x*byTier(a[key],b):x},1);
-const tactics=window.MarchFormation;
+const tactics=window.MarchFormation,morale=window.BattleMorale;
 const rankPower=u=>u.k==="worker"?1:1<<(u.tier-1);
 const armorOf=u=>(UT[u.k]?.armor||0)*[0,1,1.5,3][u.tier];
 const reserved=side=>sideBuildings(side).reduce((n,b)=>n+b.queue.reduce((m,k)=>m+UT[k].pop,0),popUsed(side));
@@ -501,7 +501,7 @@ function formations(){
       for(let x=Math.max(0,sx-1);x<=Math.min(sx+1,sectorCols-1);x++)
         for(const v of sectors[u.side][y*sectorCols+x])if(v!==u&&foot(v)&&dist(u,v)<74){u.line=nation.formation;break outer}
   }
-  u.braced=!!UT[u.k].brace&&still;
+  u.braced=!u.routing&&!!UT[u.k].brace&&still;
   u.steady=still&&UT[u.k].steady||0;
   const swarm=UT[u.k].swarm;
   if(swarm)u.swarm=1+swarm[1]*Math.min(swarm[2],sectorsNear(u).reduce((n,v)=>n+(v!==u&&v.k===u.k&&dist(u,v)<swarm[0]),0));
@@ -1131,6 +1131,7 @@ function assignIdleWorkers(side) {
 }
 let nav,groups,mode="",append=false,lastGroup;
 function execute(u,order){
+  if(u.routing)morale.command(u,order.task,game.time);
   u.guardPost=null;u.escape=null;u.pursuit=null;u.tactic=null;u.evade=null;u.nextAssist=0;
   u.route=null;u.lane=order.lane;u.marchSpeed=order.speed;u.squad=order.squad;
   u.contact=null;
@@ -1350,6 +1351,9 @@ function damage(target, amount, attackerSide,source) {
   if(UT[target.k])target.hitUntil=game.time+.32;
   if (target.hp <= 0) {
     recordLoss(target);
+    if(morale.eligible(target,UT)){
+      for(const v of sectorsNear(target))morale.casualty(v,target,UT);
+    }
     if(target.side==="enemy"&&target.frontline)game.record.firstBreach??=game.time;
     if(game.effects.length<200)game.effects.push({kind:"death",x:target.x,y:target.y,t:0,dur:.55,side:target.side});
     if(UT[target.k]){
@@ -1750,7 +1754,7 @@ function coordinate(){
   if(now<(game.nextCoordination||0))return;
   game.nextCoordination=now+.35;
   const bank=p=>Math.sign(p.x-terrain.river(p.y));
-  const combat=u=>u.k!=="worker"&&!UT[u.k].support&&!UT[u.k].siege;
+  const combat=u=>!u.routing&&u.k!=="worker"&&!UT[u.k].support&&!UT[u.k].siege;
   const rear=u=>UT[u.k].ranged||UT[u.k].support||UT[u.k].siege;
   const ready=u=>combat(u)&&!u.tactic&&!u.guardPost?.returning&&!(u.nextAssist>now)&&
     ["idle","advance","patrol"].includes(u.task)&&terrain.type(u.x,u.y)!=="bridge";
@@ -1852,6 +1856,22 @@ function updateUnits(dt) {
   nav.sync(game.buildings);
   nav.separate(game.units);indexTroops();contacts.clear();
   formations();
+  const homes={player:hqOf("player"),enemy:hqOf("enemy")};
+  for(const u of game.units){
+    if(u.checkMoraleAt>game.time+.00001&&!(u.routing&&u.routUntil<=game.time))continue;
+    morale.update(u,game.time,u.task,UT,visit=>{
+      const sx=Math.floor(u.x/sectorSize),sy=Math.floor(u.y/sectorSize);
+      for(let j=Math.max(0,sy-1);j<=Math.min(sectorRows-1,sy+1);j++){
+        for(let i=Math.max(0,sx-1);i<=Math.min(sectorCols-1,sx+1);i++){
+          const cell=j*sectorCols+i;
+          for(const v of sectors[u.side][cell])visit(v,true);
+          for(const v of sectors[u.side==="player"?"enemy":"player"][cell]){
+            if((u.x-v.x)**2+(u.y-v.y)**2<=morale.radius**2&&canSee(u.side,v))visit(v,false);
+          }
+        }
+      }
+    },homes[u.side],(x,y)=>nav.free(u.side,x,y));
+  }
   for(const u of game.units)if(u.hp>0&&u.k!=="worker"&&!(u.drillAt>game.time)){
     tactics.drill(u,factionOf(u.side),UT,visit=>{
       for(const v of sectorsNear(u))if((u.x-v.x)**2+(u.y-v.y)**2<=104**2)visit(v);
@@ -1860,7 +1880,7 @@ function updateUnits(dt) {
   coordinate();
   game.ruins=game.ruins.filter(b=>game.time-b.start<32);
   game.fallen=game.fallen.filter(u=>game.time-u.deadAt<1.2);
-  const helpers=game.units.filter(u=>u.hp>0&&UT[u.k].aura);
+  const helpers=game.units.filter(u=>u.hp>0&&!u.routing&&UT[u.k].aura);
   const torches=game.units.filter(u=>u.hp>0&&UT[u.k].mark);
   const def=b=>spec(b.k,b.side),posts=game.buildings.filter(b=>b.side!=="neutral"&&b.built&&b.hp>0&&(def(b).rally||def(b).mark||def(b).cover));
   for(const u of game.units){
@@ -1891,12 +1911,17 @@ function updateUnits(dt) {
     fireTick(u);if(u.hp<=0)continue
     if(u.recoilStep&&Cavalry.reel(u,dt,(x,y)=>nav.free(u.side,x,y)))continue;
     for(const b of u.helpers||[]){const a=UT[b.k].aura;if(a.heal&&fits(u,a.who))u.hp=Math.min(u.maxHp,u.hp+byTier(a.heal,b)*dt)}
+    if(u.routing){
+      const p=u.retreatPoint;
+      if(p&&dist(u,p)>9)moveUnit(u,p.x,p.y,dt);
+      u.run=0;continue;
+    }
     const nation=nationOf(u.side);
     const trained=techOn(u.side,"atk")&&fits(u,nation.tech.atk.who);
     const f=forge[u.side],myAtkMult=merit[u.side]*(trained?1.2:1)*(def.nearRiver&&riverGap(u.x,u.y)<365?def.nearRiver:1)*(f&&fits(u,f.who)?f.x:1);
     let dmgMult=myAtkMult*aided(u,"hit")*u.rallied*rankPower(u)*(u.swarm||1);
     if(nation.woods&&ambusher(u)&&terrain.type(u.x,u.y)==="forest")dmgMult*=nation.woods.hit;
-    dmgMult*=gift(u,"hit")*(u.drill?.hit||1);
+    dmgMult*=gift(u,"hit")*(u.drill?.hit||1)*morale.attack(u);
     if(def.farm&&["idle","hold"].includes(u.task)&&!(u.walkUntil>game.time)&&!u.tactic){draw(u.side,"food",def.farm*dt);u.working=def.act?.[0]||null}
     // 陷阱触发
     if (u.k !== "worker") {
@@ -2061,7 +2086,7 @@ function fieldTick(dt){
   if(p.done&&p.spent)continue;
   let left=false,right=false;
   if(!p.done)for(const u of game.units){
-   if(u.hp<=0||u.k==="worker"||UT[u.k].support||Math.abs(u.x-p.x)>98||dist(u,p)>98)continue;
+   if(u.hp<=0||u.routing||u.k==="worker"||UT[u.k].support||Math.abs(u.x-p.x)>98||dist(u,p)>98)continue;
    if(u.side==="player")left=true;else right=true;
   }
   const eye=left||game.vision?.visible(p)||p.owner==="player";
@@ -2148,7 +2173,7 @@ function bridgeSupply(dt){
   for(const p of game.bridges){
     let left=false,right=false;
     for(const u of game.units){
-      if(u.hp<=0||u.k==="worker"||UT[u.k].support||dist(u,p)>158)continue;
+      if(u.hp<=0||u.routing||u.k==="worker"||UT[u.k].support||dist(u,p)>158)continue;
       if(u.side==="player")left=true;else right=true;
       if(left&&right)break;
     }
@@ -3650,6 +3675,13 @@ function drawUnit(u) {
   }
   ctx.restore();
   if(u.deadAt!=null)return;
+  if(u.routing&&u.hp>0){
+    // 低垂的断旗与金色军功章分列两侧。
+    ctx.save();ctx.translate(x+12*s,y-(mounted(u.k)?78:65)*s);
+    ctx.strokeStyle="#47261e";ctx.fillStyle="#ff8965";ctx.lineWidth=1.4;
+    ctx.beginPath();ctx.moveTo(0,6);ctx.lineTo(0,-6);ctx.lineTo(10,-3);
+    ctx.lineTo(6,0);ctx.lineTo(9,4);ctx.lineTo(0,2);ctx.fill();ctx.stroke();ctx.restore();
+  }
   // 血条
   const grouped=compactLabels&&!(sel&&game.selection.length===1);
   const bw=22*s,bx=x-bw/2,by=y-(mounted(u.k)?70:57)*s;
@@ -3742,7 +3774,9 @@ function battlePulse(){
     if(fresh&&age<.18)cue("collapse",b);
     kick=Math.max(kick,(b.k==="hq"?4:2.5)*Math.max(0,1-Math.abs(age-.62)*2.5));
   }
+  impactLight=0;
   if(kick&&!buildMode&&quality!=="low"&&!reduceBattleMotion?.matches&&!pointers.size){
+    impactLight=Math.min(.38,kick*.1);
     ctx.translate(kick*Math.sin(game.time*67),kick*Math.cos(game.time*49));
   }
 }
@@ -4038,6 +4072,47 @@ function adjustBattleResolution(now){
   slowCrowdMs=quietMs=0;
   sizeBattleCanvas();
 }
+// 光照只铺在战场，军衔和指令保持原色。缓存半分辨率光场，不逐帧模糊。
+let fieldLight,impactLight=0;
+function lightField(){
+  if(quality==="low"||fieldWidth<1||H<1)return;
+  const w=Math.ceil(fieldWidth/2),h=Math.ceil(H/2);
+  if(!fieldLight||fieldLight.width!==w||fieldLight.height!==h){
+    const c=fieldLight=document.createElement("canvas");
+    c.width=w;c.height=h;
+    const g=c.getContext("2d");
+    const sun=g.createLinearGradient(0,0,w*.38,h*.85);
+    sun.addColorStop(0,"#ffe3a050");sun.addColorStop(.58,"#ffd17b10");sun.addColorStop(1,"#17355929");
+    g.fillStyle=sun;g.fillRect(0,0,w,h);
+    g.save();g.scale(w,h);
+    const edge=g.createRadialGradient(.48,.49,.22,.48,.49,.74);
+    edge.addColorStop(0,"#071d3000");edge.addColorStop(1,"#071d306b");
+    g.fillStyle=edge;g.fillRect(0,0,1,1);g.restore();
+    const rays=g.createLinearGradient(0,0,w*.65,-w*.27);
+    for(const [t,a] of [[0,0],[.09,13],[.115,2],[.16,24],[.3,0],[.34,8],[.37,0],[1,0]])
+      rays.addColorStop(t,"rgba(255,235,174,"+a/255+")");
+    g.fillStyle=rays;g.fillRect(0,0,w,h);
+  }
+  ctx.save();
+  ctx.globalAlpha=1-impactLight;
+  ctx.drawImage(fieldLight,0,0,fieldWidth,H);
+  ctx.restore();
+}
+function castShadows(items){
+  if(leanEffects)return;
+  ctx.save();ctx.translate(cam.x,cam.y);ctx.scale(cam.zoom,cam.zoom);
+  ctx.fillStyle="#10223842";ctx.beginPath();
+  for(const u of items){
+    if(u.hp<=0)continue;
+    const p=shownTroops.get(u.id)||u,b=BT[u.k];
+    if(b&&(terrain.tiger||u.node||!u.built))continue;
+    const r=b?(u.k==="hq"?75:36):mounted(u.k)?23:16;
+    const x=p.x+r*.65,y=p.y+r*.26;
+    ctx.moveTo(x+r*Math.cos(.38),y+r*Math.sin(.38));
+    ctx.ellipse(x,y,r,r*(b?.38:.29),.38,0,Math.PI*2);
+  }
+  ctx.fill();ctx.restore();
+}
 function render() {
   if(mobileView()){
     const label=cam.zoom>.72?"全景":"近景";
@@ -4102,8 +4177,10 @@ function render() {
     }
     items.sort((a,b)=>(shownTroops.get(a.id)||a).y-(shownTroops.get(b.id)||b).y);
   }else items.sort((a,b)=>a.y-b.y);
+  castShadows(items);
   visibleBadges.length=0;
   for(const o of items)BT[o.k]?drawBuilding(o):drawUnit(o);
+  lightField();
   // 前排绘制完再画军衔，避免后排徽记被挡。
   for(let i=0;i<visibleBadges.length;i+=4){
     const size=visibleBadges[i+3];
@@ -4240,6 +4317,23 @@ $("selInfo").addEventListener("click",()=>{
     toast("全城建筑合计还可产出 "+Math.ceil(game.reserves.player[gold?"gold":"food"])+(gold?" 金":" 粮"));
   }
 });
+function moraleBar(sel){
+  let total=0,count=0,flee=0,encircled=0,rally=0,relief=0,vets=0,shock=0;
+  for(const u of sel){
+    if(u.side!=="player"||!morale.eligible(u,UT))continue;
+    count++;total+=u.morale??morale.base;
+    if(u.routing)flee++;
+    else if(u.moraleCause===3||u.moraleCause===5)encircled++;
+    else if(u.moraleCause===7)relief++;
+    else if(u.moraleCause===2)rally++;
+    else if(u.moraleCause===4)shock++;
+    else if(u.moraleCause===6)vets++;
+  }
+  if(!count)return "";
+  const n=Math.round(total/count),cause=flee?"溃退"+(count>1?flee:""):relief?"援至":rally?"重整":encircled?"受围":shock?"折损":n<40?"动摇":n>=90?"高昂":vets?"老兵":"稳定";
+  const color=flee||n<40?"#ff987e":encircled||n<60?"#ffce77":"#8de0cb";
+  return '<div class="moraleLine" style="--spirit:'+color+'"><span>士气 '+n+'</span><i><b style="width:'+n+'%"></b></i>'+cause+'</div>';
+}
 function refreshUI() {
   if (!game) return;
   $("objective").hidden=!game.mission||gameOver;
@@ -4288,6 +4382,7 @@ function refreshUI() {
       <div class="desc">${dsc}</div>
       <div class="hpbar"><i style="width:${clamp(o.hp/o.maxHp*100,0,100)}%"></i></div>`;
   }
+  if(sel.length)summary+=moraleBar(sel);
   if(info._summary!==summary){
     const u=sel.length===1&&UT[sel[0].k]&&sel[0].k!=="siege"?sel[0]:null;
     const portrait=u&&(info.querySelector(".portrait")||document.createElement("canvas"));
@@ -5124,7 +5219,7 @@ function undoRecruit(b){
 }
 // Live protocol 2. Only visual state and local command previews cross the wire.
 // The simulation, path search, AI links and object graphs stay on the host.
-const unitCols=("x y hp face walkUntil hitUntil action actionStart actionEnd task tx ty line ambush braced steady exposed feintUntil shieldUntil blockDir burnUntil chargeAt run slowT carry working tier xp marchSpeed lane flash flashEnd deadAt routing role rallyUntil revealUntil cd k side maxHp tactic target orders guardPost vx vy cargoOre").split(" ");
+const unitCols=("x y hp face walkUntil hitUntil action actionStart actionEnd task tx ty line ambush braced steady exposed feintUntil shieldUntil blockDir burnUntil chargeAt run slowT carry working tier xp marchSpeed lane flash flashEnd deadAt routing role rallyUntil revealUntil cd k side maxHp tactic target orders guardPost vx vy cargoOre morale moraleCause").split(" ");
 const arrowCols="x y ox oy tx ty arc stone gun bomb bolt fire color release attackerSide".split(" ");
 const effectCols="kind x y t dur angle shield stopped r max color vx vy phase actorId amount".split(" ");
 const positionCols=new Set(["x","y","ox","oy","tx","ty","arc"]);
@@ -5150,6 +5245,7 @@ function unitRow(u){
  for(let i=0;i<unitCols.length;i++){
    const k=unitCols[i];
    let v=u[k];
+   if(k==="morale"||k==="moraleCause")v=own&&v!=null?Math.round(v):null;
    if(i<2)v=Math.round(v*8);
    if(k==="walkUntil")v=v>game.time?1:null;
    if(k==="vx"||k==="vy")v=Math.round((v||0)*8)||null;
@@ -5177,7 +5273,7 @@ function packLive(d,data){
    const patch=[u.id,0,0];
    for(let i=0;i<row.length;i++){
      if(row[i]===(prior?prior[i]:null))continue;
-     patch[i<24?1:2]|=1<<(i%24);
+     patch[i<24?1:2]|=1<<(i<24?i:i-24);
      patch.push(row[i]);
    }
    if(patch.length>3)rows.push(patch);
@@ -5210,7 +5306,7 @@ function unpackLive(d,s){
  for(const patch of packet.rows){
    const id=patch[0],values=rows.get(id)?.slice()||new Array(unitCols.length).fill(null);
    let j=3;
-   for(let i=0;i<values.length;i++)if(patch[i<24?1:2]&(1<<(i%24)))values[i]=patch[j++];
+   for(let i=0;i<values.length;i++)if(patch[i<24?1:2]&(1<<(i<24?i:i-24)))values[i]=patch[j++];
    rows.set(id,values);
  }
  // Local blending and selection must never mutate the next patch's basis.
@@ -5782,6 +5878,7 @@ const sharedControls={
      queue:row[13]||[],queueTime:row[12]||0,repeatUnit:row[14],rally:row[15],frontline:["gate","tower","ballista"].includes(k)});
     game.buildings.push(u);
    }else{
+    u.routing=action==="rout";u.morale=row[18];u.moraleCause=row[19];
     if(UT[k].charge)u.run=action==="charging"?88:0;
     if(action==="dress"){u.action="dress";u.actionStart=time;u.actionEnd=time+1.25}
     const act=UT[k].act;

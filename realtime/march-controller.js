@@ -81,7 +81,7 @@
   g.time=now;g.leading=-Infinity;g.center=0;g.across=0;g.count=0;g.wounded=false;
   for(const s of g.fighters){
    const u=s.u;
-   s.active=u.hp>0&&(u.order?.squad===s||u.squad===s);
+   s.active=u.hp>0&&!u.routing&&(u.order?.squad===s||u.squad===s);
    if(!s.active)continue;
    const d=s.along=u.x*g.dx+u.y*g.dy;
    s.wounded=u.k!=='siege'&&u.hp<(u.maxHp??u.max);
