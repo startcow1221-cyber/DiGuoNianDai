@@ -86,6 +86,8 @@ async function test(browser){
  await a.tap('#prepBack');await a.tap('#ally');
  await a.getByText('暂无公开房间').waitFor();
  await a.tap('[data-act=create]');await a.waitForSelector('.rHall');
+ await a.selectOption('[data-op=spot][data-i="0"]','1');
+ await a.waitForSelector('[data-op=spot][data-i="0"] option[value="1"][selected]',{state:'attached'});
  const invitation=a.url();
  a.once('dialog',dialog=>dialog.accept('Test4321'));
  await a.tap('[data-act=setPassword]');

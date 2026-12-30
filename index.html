@@ -103,20 +103,28 @@
   <h1>征战沙场</h1>
   <button id="homeScreen" type="button" aria-pressed="false">横屏全屏</button>
   <p id="homeScreenNotice" role="status" hidden></p>
-  <div class="sub">双桥河谷　·　选择阵营</div>
-  <div id="picker">
-    <div id="duel">
-      <button class="banner" data-slot="me"><small>我方</small><strong></strong><canvas class="leader" width="240" height="180"></canvas><ul></ul></button>
-      <button class="banner" data-slot="foe"><small>对手</small><strong></strong><canvas class="leader" width="240" height="180"></canvas><ul></ul></button>
-    </div>
-    <div id="realms" role="group" aria-label="选择国家"></div>
-  </div>
+  <nav id="mainModes" aria-label="游戏模式"><button id="soloSetup">古代战场</button><button id="ally">联机大厅</button><button id="story">战役征程</button></nav>
+  <section id="soloRoom" aria-label="古代战场备战">
+    <header><h2>古代战场</h2><button id="prepBack">返回首页</button></header>
+    <div id="soloGrid">
+      <div id="picker">
+        <div class="soloRosterHead"><span>将士名册</span><span>出战国家</span></div>
+        <div class="soloSeat"><span><canvas id="soloMeArt" width="92" height="92"></canvas>我方</span><select id="soloMe" aria-label="我方国家"></select></div>
+        <div class="soloSeat"><span><canvas id="soloFoeArt" width="92" height="92"></canvas>电脑</span><select id="soloFoe" aria-label="电脑国家"></select></div>
+      </div>
+      <aside id="soloRules">
+        <h3>双桥河谷</h3>
+        <canvas id="soloMap" width="300" height="138" aria-label="双桥河谷地图预览"></canvas>
+        <label>开局资源<select id="soloRich"><option value="1">标准 ×1</option><option value="1.5">丰饶 ×1.5</option><option value="2">富庶 ×2</option></select></label>
+        <h3>电脑难度</h3>
   <div id="levels" role="group" aria-label="选择难度">
     <button data-level="easy">简单</button><button data-level="normal" aria-pressed="true">普通</button><button data-level="hard">困难</button><button data-level="hell">地狱</button>
   </div>
   <div id="levelHint"></div>
-  <nav id="mainModes" aria-label="游戏模式"><button id="soloSetup">古代战场</button><button id="ally">联机大厅</button><button id="story">战役征程</button></nav>
-  <div id="modeRow"><button id="prepBack">返回首页</button><button id="btnStart">开战</button></div>
+      </aside>
+    </div>
+    <footer><button id="btnStart">开战</button></footer>
+  </section>
   <div class="start-note">双桥河谷 · 点对岸自动寻桥 · 林中减速减视野 · 摧毁敌方王宫获胜</div>
 </div>
 

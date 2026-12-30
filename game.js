@@ -432,7 +432,7 @@ const gift=(u,key)=>{const g=nationOf(u.side).bonus[key];return g&&fits(u,g.who)
 function costOf(side,k){
  const c=UT[k].cost,p=perk(side,"cheap");
  const cost=p&&fits({k,side},p.who)?{gold:Math.round((c.gold||0)*(p.gold||1)),food:Math.round((c.food||0)*(p.food||1))}:c;
- if(k!=="worker"&&soloAI(side)&&game.level==="hell")return {gold:Math.round(cost.gold*.78),food:Math.round((cost.food||0)*.78)};
+ if(k!=="worker"&&hellBonus(side))return {gold:Math.round(cost.gold*.78),food:Math.round((cost.food||0)*.78)};
  return cost;
 }
 // 命中后的迟滞时间。
@@ -881,12 +881,12 @@ function makeUnit(k, side, x, y) {
     cd: 0, carry: 0, carryKind: null, gatherT: 0, slowT: 0, vx: 0, vy: 0, face: 1 };
 }
 const levels={
- easy:{name:"简单",note:"稳守发展 · 最多集结100兵，进攻较晚",target:100,workers:12,jobs:2,camps:2,margin:5,buildGap:5,trainGap:4,survey:75,siege:2,raid:240,wave:260,interval:115,raidGap:110,reaction:.9,scout:65},
- normal:{name:"普通",note:"争矿控桥 · 最多集结180兵，伺机反攻",target:180,workers:18,jobs:3,camps:3,margin:9,buildGap:3,trainGap:1.5,survey:54,siege:4,raid:120,wave:165,interval:76,raidGap:55,reaction:.5,scout:34},
- hard:{name:"困难",note:"快速征兵、双路进攻、争夺资源",target:300,workers:36,jobs:7,camps:10,margin:30,buildGap:1,trainGap:.4,survey:16,siege:7,raid:40,wave:62,interval:29,raidGap:29,reaction:.3,scout:19},
- hell:{name:"地狱",note:"速攻夺矿 · 双桥夹击 · 高速征兵",target:420,workers:44,jobs:8,camps:12,margin:40,buildGap:.65,trainGap:.25,survey:10,siege:10,raid:28,wave:42,interval:24,raidGap:18,reaction:.25,scout:12}
+ easy:{name:"简单",note:"稳守发展 · 最多集结100兵，进攻较晚",target:100,workers:14,jobs:2,camps:2,margin:7,buildGap:4,trainGap:2.8,survey:65,siege:2,raid:210,wave:225,interval:100,raidGap:110,reaction:.9,scout:65},
+ normal:{name:"普通",note:"争矿控桥 · 最多集结180兵，伺机反攻",target:180,workers:22,jobs:3,camps:4,margin:12,buildGap:2.5,trainGap:1.1,survey:43,siege:4,raid:105,wave:138,interval:65,raidGap:55,reaction:.5,scout:34},
+ hard:{name:"困难",note:"同等资源与工时 · 双路进攻、争夺资源",target:300,workers:36,jobs:7,camps:10,margin:30,buildGap:1,trainGap:.4,survey:16,siege:7,raid:40,wave:62,interval:29,raidGap:29,reaction:.3,scout:19},
+ hell:{name:"地狱",note:"电脑开局 +450 金/+180 粮 · 训练 ×2.25 · 每趟运量 ×2.65 · 战斗兵费用 78%",target:420,workers:44,jobs:8,camps:12,margin:40,buildGap:.65,trainGap:.25,survey:10,siege:10,raid:28,wave:42,interval:24,raidGap:18,reaction:.25,scout:12}
 };
-let selectedLevel="normal";
+let selectedLevel="normal",soloRich=1;
 /* 双桥河谷战役。关卡数据与普通遭遇战战绩分别保存。 */
 let chapter=-1,preview=0,kit="base";
 const ranks=[[0,"新卒"],[60,"伍长"],[150,"什长"],[300,"百夫长"],[520,"校尉"],[850,"都尉"],[1250,"上卿"]];
@@ -1042,6 +1042,10 @@ function initGame(faction) {
   if(chapter<0){
     game.player=game.enemyGold=opening.gold;
     game.playerFood=game.enemyFood=opening.food;
+    if(!duo&&!networkBattle){
+      game.player=game.enemyGold=Math.round(opening.gold*soloRich);
+      game.playerFood=game.enemyFood=Math.round(opening.food*soloRich);
+    }
     if(selectedLevel==="hell"&&!duo&&!networkBattle){game.enemyGold+=450;game.enemyFood+=180}
   }
   for(const [side,layout] of [["player",PLAYER_BASE],["enemy",ENEMY_BASE]]){
@@ -1257,9 +1261,9 @@ const drill=b=>{
   return d&&(!d.camp||d.camp===b.k)?d.x:1;
 };
 const advancedAI=()=>game.level==="hard"||game.level==="hell";
-const soloAI=side=>side==="enemy"&&advancedAI()&&!networkBattle&&!duo&&!game.mission;
-const aiTrainRate=side=>soloAI(side)?game.level==="hell"?2.25:1.65:1;
-const aiLoadRate=side=>soloAI(side)?game.level==="hell"?2.65:2:1;
+const hellBonus=side=>side==="enemy"&&game.level==="hell"&&!networkBattle&&!duo&&!game.mission;
+const aiTrainRate=side=>hellBonus(side)?2.25:1;
+const aiLoadRate=side=>hellBonus(side)?2.65:1;
 const reinforcement=b=>networkBattle?drill(b):drill(b)*(game.defense[b.side].until>game.time&&UT[b.queue[0]]?.rush?1.5:1);
 const trainSeconds=k=>k==="scout"?3.5:k==="worker"?5:k==="siege"?13:3.9+UT[k].pop*1.3;
 function queueUnit(k, b) {
@@ -1411,38 +1415,23 @@ function choose(id,side=slot){
   levelView();
 }
 function pickerView(){
-  const sides={me:selectedFaction,foe:foeFor(selectedFaction)};
-  for(const el of document.querySelectorAll("#duel .banner")){
-    const side=el.dataset.slot,id=sides[side],f=FACTIONS[id];
-    el.setAttribute("aria-pressed",String(side===slot));
-    if(el.dataset.nation===id)continue;
-    el.dataset.nation=id;el.style.setProperty("--cloth",f.cloth);el.style.setProperty("--dark",f.dark);
-    el.querySelector("strong").textContent=f.name;
-    el.querySelector("ul").innerHTML=f.points.map(p=>"<li>"+p+"</li>").join("");
-    BattleArt.icon(el.querySelector("canvas"),id,UT[f.leader].art||f.leader,3);
-  }
-  const box=$("realms");
-  if(!box.children.length){
-    const eras=[...new Set(Object.values(FACTIONS).map(f=>f.era))];
-    box.innerHTML=eras.map(era=>'<div class="era"><i>'+era+"</i>"+Object.values(FACTIONS).filter(f=>f.era===era)
-      .map((f,i)=>`<button data-nation="${f.id}" aria-label="${f.name}" style="--cloth:${f.cloth};--dark:${f.dark};${i%7?"":"grid-column:2"}">${f.crest}</button>`).join("")+"</div>").join("");
-  }
-  for(const b of box.querySelectorAll("button")){
-    const side=b.dataset.nation===sides.me?"me":b.dataset.nation===sides.foe?"foe":"";
-    b.className=side;b.setAttribute("aria-pressed",String(!!side));
+  for(const [selectId,canvasId,id] of [["soloMe","soloMeArt",selectedFaction],["soloFoe","soloFoeArt",foeFor(selectedFaction)]]){
+    const select=$(selectId),canvas=$(canvasId);
+    if(!select.options.length)for(const f of Object.values(FACTIONS))select.add(new Option(f.name,f.id));
+    select.value=id;
+    if(canvas.dataset.nation!==id){
+      const f=FACTIONS[id];canvas.dataset.nation=id;
+      BattleArt.icon(canvas,id,UT[f.leader].art||f.leader,3);
+    }
   }
 }
-$("duel").addEventListener("click",e=>{
-  const side=e.target.closest("[data-slot]")?.dataset.slot;
-  if(side){slot=side;pickerView()}
-});
-$("realms").addEventListener("click",e=>{
-  const id=e.target.closest("[data-nation]")?.dataset.nation;
-  if(id)choose(id);
-});
+$("soloMe").onchange=e=>choose(e.target.value,"me");
+$("soloFoe").onchange=e=>choose(e.target.value,"foe");
+$("soloRich").onchange=e=>{soloRich=Number(e.target.value)};
 function levelView(){
   if(typeof BattleArt!=="undefined")pickerView();
   const history=career(selectedFaction,selectedLevel);
+  $("levelHint").classList.toggle("bonusDetails",selectedLevel==="hell");
   $("levelHint").textContent=levels[selectedLevel].note+(history.played?" · "+history.wins+"胜/"+history.played+"局":"");
   document.querySelectorAll("[data-level]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.level===selectedLevel)));
 }
@@ -2356,7 +2345,7 @@ function mobilize(a,hq,workers,army,bs,observed,intruder){
     (workers.length<8||count("barracks")||game.enemyGold>350))queueUnit("worker",hq);
 
   // 侦察资源区。没有目击时只派人去查看，不读取该地库存。
-  const controlsCrossing=game.level==="hell"&&game.bridges.some(p=>p.owner===S&&!p.claim&&!p.contested);
+  const controlsCrossing=hard&&game.bridges.some(p=>p.owner===S&&!p.claim&&!p.contested);
   const nodes=game.buildings.filter(b=>b.node&&(b.x>1664||controlsCrossing)&&b.discovered?.enemy&&b.stock>0);
   const gold=nodes.filter(b=>b.node==="gold"),food=nodes.filter(b=>b.node==="food");
   const safeNode=b=>!observed.some(m=>m.time>now-9&&dist(m,b)<270);
@@ -2414,7 +2403,7 @@ function mobilize(a,hq,workers,army,bs,observed,intruder){
       plan.push([n.node==="food"?"grainvault":"goldvault",n.gx,n.gy]);
   }
   want("rangeCamp",20,6);
-  if(hard&&army.length>=3)want("barracks",19,8,2);
+  if((hard&&army.length>=3)||(game.level==="normal"&&army.length>=6))want("barracks",19,8,2);
   if(!hard||army.length>=7)want("stable",21,4);
   want("goldvault",20,3);
   if(army.length>=3||intruder)want("tower",17,4);
@@ -2441,7 +2430,7 @@ function mobilize(a,hq,workers,army,bs,observed,intruder){
         if(k==="house"||k==="barracks"&&!count("barracks")){reserve=cost.gold;break}
         continue;
       }
-      if(hard&&!intruder&&army.length<10&&game.enemyGold<cost.gold+105&&!["house","barracks","rangeCamp"].includes(k))continue;
+      if(game.level!=="easy"&&!intruder&&army.length<(hard?10:8)&&game.enemyGold<cost.gold+105&&!["house","barracks","rangeCamp"].includes(k))continue;
       const pos=aiPlot(k,x,y);
       if(pos&&atTile(x,y)?.node&&Math.hypot((x-pos[0])*TW,(y-pos[1])*TH)>=350)continue;
       if(!pos)continue;
@@ -2452,7 +2441,7 @@ function mobilize(a,hq,workers,army,bs,observed,intruder){
   if(!intruder&&army.length>=8&&bs.some(b=>b.k==="academy"&&b.built)&&!game.enemyAtkLv){
     const key=game.enemyDefLv?"atk":"def";
     if(game.enemyGold>=reserve+techCost[key].gold)doUpgrade(bs.find(b=>b.k==="academy"&&b.built),key);
-    else if(!hard||army.length>=24)reserve+=techCost[key].gold;
+    else if(army.length>=(hard?24:15))reserve+=techCost[key].gold;
   }
   if(now<(a.trainAt||0)||army.length+queued.filter(k=>k!=="worker").length>=r.target)return;
   const roster=army.map(u=>u.k).concat(queued),counts={};
@@ -4653,7 +4642,16 @@ function prepareBattle(){
   $("btnAgain").textContent="再来一局";$("changeSide").textContent="换阵营 / 难度";
   toast(m?plan(game.faction,m.id)[1]:"农夫正在采集 · 点建造栏，自选位置发展城池");
 }
-$("soloSetup").onclick=()=>{$("start").classList.remove("homeMenu");$("btnStart").focus()};
+$("soloSetup").onclick=()=>{
+ $("start").classList.remove("homeMenu");
+ const map=$("soloMap");
+ if(!map.dataset.painted){
+   const art=landscape||paintValley(terrain,WORLD_W,WORLD_H,300/WORLD_W);
+   map.getContext("2d").drawImage(art,0,0,map.width,map.height);
+   map.dataset.painted="true";
+ }
+ $("soloMe").focus();
+};
 $("prepBack").onclick=()=>{$("start").classList.add("homeMenu");$("soloSetup").focus()};
 $("btnStart").addEventListener("click",()=>{chapter=-1;beginBattle()});
 function beginBattle(){
