@@ -19,7 +19,8 @@ const march=require('./march-controller.js');
 const dist=(a,b)=>Math.sqrt((a.x-b.x)**2+(a.y-b.y)**2);
 const send=(s,m)=>{if(s?.readyState===1&&s.bufferedAmount<150000)s.send(JSON.stringify(m))};
 const tell=(p,text)=>send(p.ws,{text});
-const alive=p=>p&&p.hq?.hp>0;
+const alive=p=>p&&!p.eliminated&&(p.lastBuildingWins||p.hq?.hp>0);
+const ceasefire=r=>r.clock<(r.opts.truce||0);
 const friendly=(a,b)=>a===b||a.team!=='N'&&a.team===b.team;
 function seat(i,kind='human'){
  return {i,kind,nation:nations[i%2],team:'N',ready:false,token:null,ws:null};
@@ -105,6 +106,8 @@ function config(r,p,m){
    r.password=m.v;
    r.opts.locked=!!r.password;
   }
+  else if(m.op==='truce'&&[0,300,600].includes(m.v))r.opts.truce=m.v;
+  else if(m.op==='victory'&&['hq','buildings'].includes(m.v))r.opts.victory=m.v;
   else if(m.op==='team'&&Number.isInteger(m.i)&&teams.includes(m.v)&&r.people[m.i])r.people[m.i].team=m.v;
   else if(m.op==='kind'&&Number.isInteger(m.i)&&m.i>0&&['human',...bots].includes(m.v)&&r.people[m.i]){
    if(r.people[m.i].token)return tell(p,'此席位已有玩家');
@@ -154,6 +157,7 @@ function start(r){
   const [,gx,gy]=(p.spot===1?layout.PLAYER_BASE:layout.ENEMY_BASE)[0];
   const [sx,sy]=r.fort?r.land.starts[p.spot-1]:[];const x=r.fort?sx:valley?(gx+.5)*TW:Math.round(c+dx*l*.398),y=r.fort?sy:valley?(gy+.85)*TH:Math.round(c+dy*l*.398);
   Object.assign(p,{gold:1000,food:440,goldPool:1800,foodPool:1800,kills:0,known:new Map(),seen:new Set(),aiAt:0,attackAt:0,pop:5,cap:10});
+  p.lastBuildingWins=r.opts.victory==="buildings";p.eliminated=false;
   p.hq=create(r,p,'hq',x,y,true);
   const first=r.mines.length;
   if(r.fort){
@@ -221,6 +225,7 @@ function win(r){
 function act(r,p,m){
  if(!r.started)return config(r,p,m);
  if(r.result||!alive(p))return;
+ if(m.op==="attack"&&ceasefire(r))return tell(p,"停战期间无法攻击");
  const q=Number.isInteger(m.i)?r.people[m.i]:null;
  if(m.op==='offer'){
   if(!ally(r,p,q)||r.treaties.some(t=>t.a===p&&t.b===q||t.a===q&&t.b===p))return tell(p,'当前无法发起该邀请');
@@ -583,7 +588,7 @@ function fight(r,u){
  if(u.site)return;
  if(u.k==='worker')return work(r,u);
  if(u.building){
-  if(d.trap||d.slowField)r.near(u,d.trap?62:78,v=>{
+  if(!ceasefire(r)&&(d.trap||d.slowField))r.near(u,d.trap?62:78,v=>{
    if(v.building||v.hp<=0||u.hp<=0)return;
    if(friendly(v.p,p))return;
    if(d.trap){v.hp-=60;u.hp=0}else if(d.slowField&&!v.d.steadfast)v.slow=r.clock+(v.d.horse?1.5:.5);
@@ -599,6 +604,12 @@ function fight(r,u){
    }
   }
   if(!d.dmg)return;
+ }
+ if(ceasefire(r)){
+  if(!u.building&&u.order&&u.order.kind!=="attack"){
+   if(dist(u,u.order)<10)arrived(u);else walk(r,u,u.order);
+  }
+  return;
  }
  let foe=u.order?.target;
  if(foe&&(!p.seen.has(foe.id)||friendly(p,foe.p)||foe.hp<=0)){u.order=null;foe=null}
@@ -727,10 +738,13 @@ function bot(r,p){
    }
   }
  }
+ if(ceasefire(r))return;
  if(!danger&&(army.length<[10,7,5][rank]||r.clock<p.attackAt||r.clock<[185,110,65][rank]))return;
  const enemy=r.people.filter(q=>alive(q)&&!friendly(p,q)).sort((a,b)=>dist(p.hq,a.hq)-dist(p.hq,b.hq))[0];
  if(!enemy)return;
- const dest=danger||enemy.hq;
+ const target=enemy.hq.hp>0?enemy.hq:enemy.base.find(b=>b.hp>0);
+ const dest=danger||target;
+ if(!dest)return;
  const force=danger?army:army.filter((u,i)=>i%7!==0);
  const slots=orders(r,p,force,dest,'advance',false);
  force.forEach((u,i)=>assign(u,{order:slots[i]}));
@@ -818,7 +832,7 @@ function tick(r){
   }
  }
  if(r.result)return;
- sweep(r);fx.prepare(r,friendly);updateMorale(r);if(r.fort)fort.battle(r,friendly);posts(r);r.walls=r.buildings.filter(v=>!v.site&&v.d.block);
+ sweep(r);fx.prepare(r,friendly);updateMorale(r);if(r.fort&&!ceasefire(r))fort.battle(r,friendly);posts(r);r.walls=r.buildings.filter(v=>!v.site&&v.d.block);
  for(const p of r.people)if(alive(p)&&p.kind!=='human'&&p.aiAt<=r.clock){
   p.aiAt=r.clock+({easy:3,normal:1.6,hard:.8})[p.kind];bot(r,p);
  }
@@ -837,7 +851,14 @@ function tick(r){
   if(r.nav&&!r.nav.free(u.side||'enemy',x,y))return false;
   return !r.walls.some(b=>!(b.k==='gate'&&friendly(u.p,b.p))&&Math.abs(x-b.x)<64&&Math.abs(y-b.y)<48);
  });
- for(const p of r.people)if(!alive(p)&&!p.down){p.down=true;lobby(r);broadcast(r,{text:p.name+' 王宫失守'})}
+ if(r.opts.victory==='buildings'){
+  const surviving=new Set();
+  for(const u of r.objects.values())if(u.building&&u.hp>0)surviving.add(u.p);
+  for(const p of r.people)if(!surviving.has(p))p.eliminated=true;
+ }
+ for(const p of r.people)if(!alive(p)&&!p.down){
+  p.down=true;lobby(r);broadcast(r,{text:p.name+(p.lastBuildingWins?' 建筑尽毁':' 王宫失守')});
+ }
  win(r);frames(r,!r.result&&Math.round(r.clock*10)%2===1);
 }
 function unique(r,base){while(r.people.some(p=>p.name?.toLowerCase()===base.toLowerCase()))base+='X';return base}
@@ -862,7 +883,7 @@ function depart(r,p){
   }
   r.people[p.i]=vacant;lobby(r);return;
  }
- if(alive(p)&&!r.result){p.hq.hp=0;win(r);lobby(r)}
+ if(alive(p)&&!r.result){p.eliminated=true;p.hq.hp=0;win(r);lobby(r)}
  p.token=null;
 }
 function attach(ws){

@@ -211,6 +211,8 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
      <div class="rRules">
       <label>人数${select('size',Object.fromEntries(Array.from({length:count-1},(_,i)=>[i+2,i+2+' 人'])),r.people.length,'',!host||historic)}</label>
       <label>尺寸${tiger()?'<span>6400 × 4800</span>':isRiver()?'<span>3328 × 1536</span>':select('map',{4200:'紧凑 4200',5400:'辽阔 5400',6600:'超大 6600'},r.opts.size,'',!host)}</label>
+      <label>停战${select('truce',{0:'立即开战',300:'5 分钟',600:'10 分钟'},r.opts.truce??0,'',!host)}</label>
+      <label>胜负${select('victory',{hq:'摧毁主城',buildings:'摧毁全部建筑'},r.opts.victory??'hq','',!host)}</label>
       <label>资源${select('rich',{'1':'标准 ×1','1.5':'丰饶 ×1.5','2':'富庶 ×2'},r.opts.rich,'',!host)}</label>
      </div>
     </aside>
@@ -239,7 +241,7 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
  }
  root.onchange=e=>{
   const {op,i}=e.target.dataset;if(!room||!op)return;
-  send({op,i:Number(i),v:['map','rich','size','spot','origin','color'].includes(op)?Number(e.target.value):e.target.value});
+  send({op,i:Number(i),v:['map','rich','size','spot','origin','color','truce'].includes(op)?Number(e.target.value):e.target.value});
  };
  const mine=()=>room.people[seat],ally=p=>p.i===seat||p.team!=='N'&&p.team===mine().team;
  const button=(a,t,id='')=>'<button data-act="'+a+'" data-id="'+id+'">'+t+'</button>';
@@ -276,7 +278,9 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
   const me=mine();let html='';
   const dip=frame.offers.length?'邀'+frame.offers.length:'外交';
   if($('btnPause').textContent!==dip)$('btnPause').textContent=dip;
-  if(!isRiver()){const supply=title(me)+' · '+teamName(me.team);if($('supply').textContent!==supply)$('supply').textContent=supply}
+  const remaining=Math.max(0,(room.opts.truce||0)-Math.floor(frame.t/10));
+  const clock=remaining?'停战 '+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0'):'';
+  if(clock||!isRiver()){const supply=clock||title(me)+' · '+teamName(me.team);if($('supply').textContent!==supply)$('supply').textContent=supply}
   if(room.result||me.dead){
    const win=room.result?.includes(seat);
    html='<h3>'+(win?'大获全胜':'王宫失守')+'</h3><p>击破 '+frame.kills+' 个目标</p>'+

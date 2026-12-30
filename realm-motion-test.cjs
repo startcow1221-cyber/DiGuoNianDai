@@ -103,8 +103,16 @@ async function test(browser){
  await b.selectOption('[data-op=color][data-i="1"]','3');
  await a.waitForSelector('.rSeat[style*="#7fee75"]');
  await b.tap('[data-act=ready]');await a.getByText('全员就绪',{exact:true}).waitFor();
+ if(!crowd){
+  await a.selectOption('[data-op=truce]','300');
+  await b.waitForFunction(()=>document.querySelector('[data-op=truce]')?.value==='300');
+  await a.selectOption('[data-op=victory]','buildings');
+  await b.waitForFunction(()=>document.querySelector('[data-op=victory]')?.value==='buildings');
+  await b.tap('[data-act=ready]');await a.getByText('全员就绪',{exact:true}).waitFor();
+ }
  await a.tap('[data-act=start]');
  await Promise.all([a,b].map(p=>p.waitForSelector('#btnPause:visible')));
+ if(!crowd)await Promise.all([a,b].map(p=>p.waitForFunction(()=>document.querySelector('#supply')?.textContent.startsWith('停战 '))));
  const room=[...realm.rooms.values()][0],me=room.people[0],{x,y}=me.hq;
  if(crowd){
   const {UT}=require('./realtime/realm-rules.json');

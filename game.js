@@ -4365,7 +4365,9 @@ function refreshUI() {
   if($("mapCount").textContent!==found)$("mapCount").textContent=found;
   $("clock").textContent = String(m).padStart(2,"0") + ":" + String(s).padStart(2,"0");
   const supplies=game.bridges.filter(p=>p.supply>0&&p.owner==="player"&&!p.contested&&!p.claim).length;
-  $("supply").textContent=networkBattle&&!game.bridges.length?(terrain.tiger?"虎牢关":terrain.seven?"七雄争霸":"九州逐鹿"):supplies?"桥运 +"+(supplies*1.5)+"金 +"+supplies+"粮/秒":game.bridges.some(p=>p.supply>0)?"驻桥 8 秒夺补给":"桥运补给已尽";
+  const remaining=Math.max(0,(networkBattle?.room?.opts.truce||0)-Math.floor(networkBattle?.latest||0));
+  const ceasefire=remaining?"停战 "+Math.floor(remaining/60)+":"+String(remaining%60).padStart(2,"0"):"";
+  $("supply").textContent=ceasefire||(networkBattle&&!game.bridges.length?(terrain.tiger?"虎牢关":terrain.seven?"七雄争霸":"九州逐鹿"):supplies?"桥运 +"+(supplies*1.5)+"金 +"+supplies+"粮/秒":game.bridges.some(p=>p.supply>0)?"驻桥 8 秒夺补给":"桥运补给已尽");
   const f = FACTIONS[game.faction];
   $("hudFaction").textContent = f.name;
   $("hudFaction").style.color = f.light; $("hudFaction").style.borderColor = f.color;$("hudFaction").style.background=f.hud;
