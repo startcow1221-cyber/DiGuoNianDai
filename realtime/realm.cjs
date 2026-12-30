@@ -325,6 +325,15 @@ function walk(r,u,to){
  const army=u.k!=='worker',p=u.p;
  const ranked=u.order?.squad&&(to===u.order||to===u.order.target&&dist(u,to)>u.d.range+110)&&r.land?.type(u.x,u.y)!=='bridge';
  const base=ranked?march.pace(u.order.squad,r.clock,u.d.speed):u.d.speed;
+ // 九州逐鹿没有网格寻路，沿用同一入列点。只在行军时使用，战斗和救援仍追踪各自目标。
+ if(!r.nav&&ranked&&to===u.order&&to.squad.join){
+  const join=to.squad.join;
+  if(!inside(r,join,12)||dist(u,join)<12||join.until!==undefined&&r.clock>=join.until)to.squad.join=null;
+  else{
+   join.until??=r.clock+2+dist(u,join)/Math.max(1,base)*2;
+   to=join;
+  }
+ }
  if(ranked&&to===u.order.target){
   const wing=march.approach(u.order.squad,to,u.d.range);
   if(inside(r,wing,12)&&(!r.nav||r.nav.free(u.side||'enemy',wing.x,wing.y)))to=wing;

@@ -4633,7 +4633,9 @@ function command(key){
       const front=army.reduce((a,b)=>b.x>a.x?b:a);
       focusOn(front);limitCamera();game.armyTap=0;
     }else game.armyTap=performance.now();
-    select(army);toast("已选 "+army.length+" 人 · 双击全军定位前锋");return;
+    select(army);
+    const title=window.MarchFormation.title(game.faction);
+    toast(army.length>1?`全军 ${army.length} 人 · 移动时自动排${title}`:"已选 1 人 · 双击全军定位前锋");return;
   }
   if(key==="home"){if(mobileView())select([]);focusOn(hqOf("player"));limitCamera();mode=""}
   else if(key==="append"){append=!append;toast(append?"追加指令已开启":"追加指令已关闭")}

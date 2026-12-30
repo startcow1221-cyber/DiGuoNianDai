@@ -24,13 +24,14 @@ function battlefieldNav(width,height,terrain=riverValley()) {
   const cell=(x,y)=>Math.floor(y/size)*cols+Math.floor(x/size);
   const center=i=>({x:(i%cols+.5)*size,y:(Math.floor(i/cols)+.5)*size});
   const costs=new Float32Array(count), parent=new Int32Array(count);
-  const blocked=new Uint8Array(count),weight=new Float32Array(count);
+  const blocked=new Uint8Array(count),weight=new Float32Array(count),narrow=new Uint8Array(count);
   // 只存第一象限的格距，保留 Math.hypot 的双精度结果和等距时的选路顺序。
   const distances=new Float64Array(count), visited=new Uint16Array(count);
   let search=0;
   for(let i=0;i<count;i++){
     const {x,y}=center(i),kind=terrain.type(x,y);
     blocked[i]=kind==='water'||kind==='rock';
+    narrow[i]=kind==='bridge'||kind==='ford'||kind==='forest';
     weight[i]=kind==='forest'?1.4:1;
     distances[i]=Math.hypot(i%cols,Math.floor(i/cols));
   }
@@ -159,8 +160,26 @@ function battlefieldNav(width,height,terrain=riverValley()) {
   // 大地图长途军令按同队、通行权限及纵列共用中段。只缓存只读坐标，行军时各自消耗路径。
   // 两端仍独立寻路，无法接上中段（隔山、水或城门）时走各自原路线。
   const columns=new WeakMap();
+  // 开阔地提前排阵。沿两段检查通行格和斜角，过桥、穿林及绕障仍走原寻路。
+  function openLeg(side,a,b){
+    const steps=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/8);
+    const clear=(x,y)=>free(side,x,y)&&!narrow[cell(x,y)];
+    let x=a.x,y=a.y;
+    for(let i=1;i<=steps;i++){
+      const nx=a.x+(b.x-a.x)*i/steps,ny=a.y+(b.y-a.y)*i/steps;
+      if(!clear(nx,ny)||!clear(nx,y)||!clear(x,ny))return false;
+      x=nx;y=ny;
+    }
+    return true;
+  }
   function marchRoute(u,x,y){
     const slot=u.order?.squad||u.squad;
+    const join=slot?.join;
+    if(join&&x===(u.order?.x??u.tx)&&y===(u.order?.y??u.ty)){
+      slot.join=null;
+      if(openLeg(u.side,u,join)&&openLeg(u.side,join,{x,y}))
+        return {path:[{x,y},join],goal:cell(x,y),version,x,y};
+    }
     if(!slot||slot.g.fighters.length<10||(!terrain.tiger&&!terrain.seven)||
        Math.hypot(u.x-x,u.y-y)<1200||!free(u.side,x,y))return route(u,x,y);
     let lanes=columns.get(slot.g);

@@ -45,6 +45,16 @@
     }
     const depth=o.x*dx+o.y*dy,side=o.y*dx-o.x*dy;
     const s={g,u,depth,side,ranged:d.ranged};
+    // 先向本阵的行军列靠拢，再平行前进。只为实际移动订单生成入列点。
+    if(!attack&&units.length>1&&u.k!=='worker'){
+     const start=from(u,add);
+     const ahead=(x-start.x)*dx+(y-start.y)*dy;
+     const lateral=Math.abs((y-start.y)*dx-(x-start.x)*dy);
+     const run=Math.max(100,lateral*1.25);
+     if(ahead>run+80){
+      s.join={x:x-(ahead-run)*dx,y:y-(ahead-run)*dy};
+     }
+    }
     if(d.support)s.row=o.row||0;
     if(!d.support&&u.k!=='worker'){
      g.fighters.push(s);
