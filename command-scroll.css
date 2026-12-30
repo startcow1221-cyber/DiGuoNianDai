@@ -529,4 +529,6 @@ body.realmPlaying #btnPause::before,body.realmPlaying #btnAgainTop::before{displ
 #realm .rDirectory button{white-space:nowrap;min-height:36px}
 #realm #rRooms{grid-column:1/-1;overflow:auto;padding:8px;background:#0c211f;border:1px solid #b89e6660;border-radius:5px}
 #realm .rPublicRoom{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px;padding:6px;border-bottom:1px solid #b89e6660}
-#realm .rHall footer button[data-act=visibility]{width:auto;white-space:nowrap}
+#realm .rHall footer button[data-act=setPassword]{width:auto;white-space:nowrap}
+
+#realm #rPasswordRow[hidden]{display:none}

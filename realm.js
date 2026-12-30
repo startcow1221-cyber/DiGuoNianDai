@@ -81,7 +81,7 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
    target.textContent=list?.length?'':'暂无公开房间';
    for(const r of list||[]){
     const row=document.createElement('div');row.className='rPublicRoom';
-    const title=document.createElement('strong');title.textContent=(safeName(r.host)||'玩家')+'的房间';
+    const title=document.createElement('strong');title.textContent=(safeName(r.host)||'玩家')+'的房间'+(r.locked?' · 密码房':'');
     const map=document.createElement('span');map.textContent=(fields[r.field]||fields.realm)+' · '+r.filled+'/'+r.total;
     const join=document.createElement('button');join.textContent=r.filled<r.total?'加入':'已满';
     join.disabled=r.filled>=r.total;join.onclick=()=>enter(r.code);
@@ -100,14 +100,19 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
    <form id="rForm"><label>主将昵称<input id="rName" required autocomplete="off" maxlength="16" pattern="[a-zA-Z]{1,16}" placeholder="英文或拼音，如 XiaoLong" value="${safeName(read('realmName',true))}"></label>
    <label>出战国家${select('choose',nations,faction())}</label>
    <label>房间口令<input id="rCode" maxlength="11" placeholder="留空创建，或填入口令" value="${code}"></label>
+   <label id="rPasswordRow" ${code?'':'hidden'}>房间密码<input id="rPassword" type="password" maxlength="16" autocomplete="off" placeholder="密码房填写"></label>
    <div class="rLine"><button type="button" data-act="back">返回</button><button class="rGold" id="rEnter">${code?'加入房间':'创建房间'}</button></div></form>
    <small>仅限 1–16 位英文字母，房内昵称不能重复</small></div>`;
-  $('rCode').oninput=()=>$('rEnter').textContent=$('rCode').value?'加入房间':'创建房间';
+  $('rCode').oninput=()=>{
+   const joining=!!$('rCode').value.trim();
+   $('rEnter').textContent=joining?'加入房间':'创建房间';
+   $('rPasswordRow').hidden=!joining;
+  };
   $('rForm').onsubmit=e=>{
    e.preventDefault();const name=$('rName').value,code=$('rCode').value.trim();
    if(!safeName(name))return note('请使用英文字母或无声调拼音');
    if(code&&!/^K[0-9a-f]{10}$/.test(code))return note('请使用 K 开头的完整口令');
-   write('realmName',name,true);token=key();connect(code,name,view.querySelector('select').value);
+   write('realmName',name,true);token=key();connect(code,name,view.querySelector('select').value,code?$('rPassword').value:'');
   };
   if(reason)note(reason);
  }
@@ -128,14 +133,14 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
   if(sock?.readyState===1)send({op:'leave'});clear();
  }
  root.oncancel=e=>{e.preventDefault();leave()};
- function connect(code,name,nation){
+ function connect(code,name,nation,password){
   quitting=false;
   if(!root.open)root.showModal();
   if(!room)view.innerHTML='<div class="rEntry"><h2>正在入营…</h2><button data-act="back">取消</button></div>';
   const ws=sock=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/duo/live','kingdoms-v1');
   loading=false;
   const decode=realmDecoder();
-  ws.onopen=()=>ws.send(JSON.stringify({op:'enter',code,token,name,nation,stream:1}));
+  ws.onopen=()=>ws.send(JSON.stringify({op:'enter',code,token,name,nation,password,stream:1}));
   ws.onmessage=e=>{
    if(sock!==ws)return;
    const m=JSON.parse(e.data);
@@ -210,7 +215,7 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
      </div>
     </aside>
    </div>
-   <footer>${host?'<button data-act="visibility">'+(r.opts.public?'公开房间':'仅邀请')+'</button>':''}<small>${host?'切换席位可增减电脑，改配置后需重新准备':'可自选国家，队伍由房主安排'}<br>独立可协商结盟 · 民房 +10 人口</small>
+   <footer>${host?'<button data-act="setPassword">'+(r.opts.locked?'密码房 · 修改':'设置密码')+'</button>':''}<small>${host?'切换席位可增减电脑，改配置后需重新准备':'可自选国家，队伍由房主安排'}<br>独立可协商结盟 · 民房 +10 人口</small>
     <button data-act="copy">复制邀请</button><button class="rGold" data-act="${host?'start':'ready'}">${host?'开战':me.ready?'取消准备':'准备'}</button></footer></div>`;
   view.querySelectorAll('[data-portrait]').forEach(canvas=>{
    const f=canvas.dataset.portrait;
@@ -297,7 +302,12 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
   if(!act)return;
   if(act==='create'){whenReady(hall,[faction()]);return}
   if(act==='refresh'){directory();return}
-  if(act==='visibility'){send({op:'visibility',v:!room.opts.public});return}
+  if(act==='setPassword'){
+   const value=prompt(room.opts.locked?'输入新密码，留空取消密码':'设置 4–16 位字母或数字密码');
+   if(value===null)return;
+   if(value&&!/^[A-Za-z0-9]{4,16}$/.test(value))return note('密码须为 4–16 位英文字母或数字');
+   send({op:'password',v:value});return;
+  }
   if(act==='retry'){loading=false;enterBattle();return}
   if(act==='join'){
    const code=prompt('输入好友房间口令')?.trim().toLowerCase();

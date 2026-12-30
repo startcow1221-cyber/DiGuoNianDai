@@ -35,6 +35,7 @@ sockets.on('connection',ws=>{
  const send=ws.send.bind(ws);
  let n=0,until=0;
  ws.send=body=>{
+  if(body.includes('"fatal"')){send(body);return}
   if(body.includes('"frame"')){bytes+=Buffer.byteLength(body);frames++}
   // 为每个窗口模拟 35–100 ms 下行抖动，保持原始消息顺序。
   const delay=[35,35,45,100,35,55,35,80][n++%8];
@@ -79,12 +80,16 @@ async function test(browser){
  await a.getByText('暂无公开房间').waitFor();
  await a.tap('[data-act=create]');await a.waitForSelector('.rHall');
  const invitation=a.url();
+ a.once('dialog',dialog=>dialog.accept('Test4321'));
+ await a.tap('[data-act=setPassword]');
+ await a.getByText('密码房 · 修改',{exact:true}).waitFor();
  await b.goto(invitation.split('#')[0]);await b.tap('#ally');
- await b.getByText('暂无公开房间').waitFor();
- await a.tap('[data-act=visibility]');await a.getByText('公开房间',{exact:true}).waitFor();
- await b.tap('[data-act=refresh]');
+ await b.getByText(/的房间 · 密码房/).waitFor();
  await b.locator('.rPublicRoom button').click();
- await b.fill('#rName','Guest');await b.tap('#rEnter');
+ await b.fill('#rName','Guest');await b.fill('#rPassword','wrong');await b.tap('#rEnter');
+ await b.getByText('请输入正确的房间密码').waitFor();
+ await b.fill('#rPassword','Test4321');await b.tap('#rEnter');
+ await b.waitForSelector('.rHall');
  await a.selectOption('[data-op=color][data-i="0"]','2');
  await b.waitForSelector('.rSeat[style*="#ffdf36"]');
  assert(await b.locator('[data-op=color][data-i="1"] option[value="2"]').isDisabled());

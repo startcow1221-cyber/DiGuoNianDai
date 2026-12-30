@@ -100,7 +100,11 @@ function config(r,p,m){
    if(r.people.slice(m.v).some(q=>q.token))return tell(p,'请先让末尾席位的玩家离房');
    r.people.length=Math.min(m.v,r.people.length);
    while(r.people.length<m.v)r.people.push(seat(r.people.length,'normal'));
-  }else if(m.op==='visibility'&&typeof m.v==='boolean')r.opts.public=m.v;
+  }else if(m.op==='password'){
+   if(typeof m.v!=='string'||(m.v!==''&&!/^[A-Za-z0-9]{4,16}$/.test(m.v)))return tell(p,'密码须为 4–16 位英文字母或数字');
+   r.password=m.v;
+   r.opts.locked=!!r.password;
+  }
   else if(m.op==='team'&&Number.isInteger(m.i)&&teams.includes(m.v)&&r.people[m.i])r.people[m.i].team=m.v;
   else if(m.op==='kind'&&Number.isInteger(m.i)&&m.i>0&&['human',...bots].includes(m.v)&&r.people[m.i]){
    if(r.people[m.i].token)return tell(p,'此席位已有玩家');
@@ -871,8 +875,8 @@ function attach(ws){
   if(m.op==='ping')return;
   if(!p){
    if(m.op==='directory'){
-    send(ws,{directory:[...rooms.values()].filter(room=>room.opts.public&&!room.started&&room.people[0].ws)
-     .map(room=>({code:room.code,host:room.people[0].name,field:room.opts.field,total:room.people.length,
+    send(ws,{directory:[...rooms.values()].filter(room=>!room.started&&room.people[0].ws)
+     .map(room=>({code:room.code,host:room.people[0].name,field:room.opts.field,locked:!!room.password,total:room.people.length,
       filled:room.people.filter(seat=>seat.token||seat.kind!=='human').length}))});
     return;
    }
@@ -884,6 +888,7 @@ function attach(ws){
    }else r=rooms.get(m.code);
    if(!r)return reject('房间不存在或已关闭');
    const reconnect=r.people.find(q=>q.token===m.token);
+   if(!reconnect&&r.password&&m.password!==r.password)return reject("请输入正确的房间密码");
    const s=reconnect||(!r.started&&r.people.find(q=>q.kind==='human'&&!q.token));
    if(!s)return reject('没有空闲真人席位或已经开战');
    if(!reconnect){
