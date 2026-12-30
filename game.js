@@ -468,7 +468,7 @@ function support(u){
   const amount=Math.min(best.maxHp-best.hp,19*rankPower(u));best.hp+=amount;
   if(u.side==="player")row(u.k).healed+=amount;else if(duel())rivalRow(u.k).healed+=amount;
   earn(u,amount*.5);u.cd=UT.medic.atkCd;u.face=best.x<u.x?-1:1;animateUnit(u,"dress",1.25);
-  game.effects.push({kind:"ring",x:best.x,y:best.y-12,r:3,max:19,t:0,dur:.38,color:"#83ffaf"});
+  healingPulse(u,best,amount);
  }
 }
 // 战法只根据实际移动、队友距离和地形生效，不替换玩家下达的命令。
@@ -3689,8 +3689,58 @@ function battlePulse(){
     ctx.translate(kick*Math.sin(game.time*67),kick*Math.cos(game.time*49));
   }
 }
+function healingPulse(medic,patient,amount){
+  if(!(amount>0)||game.effects.length>=230)return;
+  for(const u of [medic,patient]){
+    game.effects.push({kind:"heal",actorId:u.id,x:u.x,y:u.y,t:0,dur:.84,amount:u===patient?amount:0});
+  }
+}
+// 每帧只跟随仍在屏幕上的可见人物，不对兵种原画染色。
+const healActors=new Map();
+function drawHealing(e){
+  const u=healActors.get(e.actorId);
+  if(!u)return;
+  const pos=shownTroops.get(u.id)||u,s=cam.zoom;
+  const x=cam.x+pos.x*s,y=cam.y+pos.y*s;
+  const p=clamp(e.t/e.dur,0,1),still=reduceBattleMotion?.matches;
+  const rise=still?.4:1-(1-p)**2,alpha=Math.min(1,(1-p)*2.4);
+  const patient=e.amount>0;
+  ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+  ctx.globalAlpha=alpha;
+  const radius=patient?13+7*rise:10+15*rise;
+  ctx.beginPath();ctx.ellipse(0,0,radius,radius*.42,0,0,2*Math.PI);
+  ctx.strokeStyle="#10553a";ctx.lineWidth=3;ctx.stroke();
+  ctx.strokeStyle="#72ffab";ctx.lineWidth=1.7;ctx.stroke();
+  if(!patient){
+    // 施救者的光点从两侧汇聚到持药的手。
+    const hand=(u.face||1)*15;
+    if(!leanEffects)for(let i=0;i<5;i++){
+      const a=i*2.4+rise*3;
+      ctx.fillStyle="#91ffad";ctx.beginPath();
+      ctx.arc(hand*rise+Math.cos(a)*18*(1-rise),-5-22*rise+Math.sin(a)*7,1.8,0,Math.PI*2);ctx.fill();
+    }
+    ctx.translate(hand,-26);ctx.fillStyle="rgba(13,185,91,.45)";
+    ctx.beginPath();ctx.arc(0,0,9,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="#caffb8";ctx.fillRect(-6,-1.6,12,3.2);ctx.fillRect(-1.6,-6,3.2,12);
+  }else{
+    for(let i=0;i<(leanEffects?1:3);i++){
+      const a=(i%2?-1:1)*(12+i*2),b=-10-i*9-rise*19;
+      ctx.fillStyle="#096040";ctx.fillRect(a-4,b-2,8,4);ctx.fillRect(a-2,b-4,4,8);
+      ctx.fillStyle="#99ffb2";ctx.fillRect(a-3,b-1,6,2);ctx.fillRect(a-1,b-3,2,6);
+    }
+    const top=-(mounted(u.k)?77:65)-rise*14;
+    if(!leanEffects&&fitsCallout(x,y+top*s)){
+      const text="+"+Math.max(1,Math.round(e.amount));
+      ctx.font="bold "+Math.max(14,12/s)+"px sans-serif";ctx.textAlign="center";
+      ctx.strokeStyle="#083e29";ctx.lineWidth=3;ctx.strokeText(text,0,top);
+      ctx.fillStyle="#9dffad";ctx.fillText(text,0,top);
+    }
+  }
+  ctx.restore();
+}
 function drawEffects() {
   for (const e of game.effects) {
+    if(e.kind==="heal"){drawHealing(e);continue}
     if(e.kind==="dust"||!fxInView(e))continue;
     const p = e.t / e.dur, x = cam.x + e.x*cam.zoom, y = cam.y + e.y*cam.zoom;
     ctx.save();
@@ -3945,6 +3995,10 @@ function render() {
   }
   const buildingCount=items.length;
   for(const list of [game.fallen,game.units])for(const u of list)if(inView(u)&&seen(u))items.push(gameOver&&u.hp>0?finaleUnit(u):u);
+  healActors.clear();
+  if(game.effects.some(e=>e.kind==="heal")){
+    for(let i=buildingCount;i<items.length;i++)if(items[i].hp>0)healActors.set(items[i].id,items[i]);
+  }
   const bodies=items.length-buildingCount;
   previousBodies=bodies;
   compactLabels=bodies>=40&&cam.zoom<1.13;
@@ -4980,7 +5034,7 @@ function undoRecruit(b){
 // The simulation, path search, AI links and object graphs stay on the host.
 const unitCols=("x y hp face walkUntil hitUntil action actionStart actionEnd task tx ty line ambush braced steady exposed feintUntil shieldUntil blockDir burnUntil chargeAt run slowT carry working tier xp marchSpeed lane flash flashEnd deadAt routing role rallyUntil revealUntil cd k side maxHp tactic target orders guardPost vx vy cargoOre").split(" ");
 const arrowCols="x y ox oy tx ty arc stone gun bomb bolt fire color release attackerSide".split(" ");
-const effectCols="kind x y t dur angle shield stopped r max color vx vy phase".split(" ");
+const effectCols="kind x y t dur angle shield stopped r max color vx vy phase actorId amount".split(" ");
 const positionCols=new Set(["x","y","ox","oy","tx","ty","arc"]);
 function packVisual(o,cols){
  const row=cols.map(k=>{
@@ -5663,8 +5717,16 @@ const sharedControls={
    p.found=true;p.owner=p.lastOwner=sideFor(owner);p.claim=sideFor(claim);p.progress=progress/10;
    p.contested=!!contested;p.spent=p.done=!!spent;if(!p.kind&&spent)p.supply=0;
   });
-  for(const [id,,x,y,motion,rush] of f.effects){
+  for(const [id,targetId,x,y,motion,rush] of f.effects){
    const u=next.get(id);if(!u)continue;
+   if(motion==="dress"){
+    const patient=next.get(targetId);
+    if(patient&&u.k==="medic"){
+     u.action="dress";u.actionStart=time;u.actionEnd=time+1.25;
+     healingPulse(u,patient,rush);
+    }
+    continue;
+   }
    if(rush){
     u.flash=rush<0?"受阻":UT[u.k]?.breakthrough?"破阵":"冲锋";u.flashEnd=time+.7;
     if(game.effects.length<190)game.effects.push({kind:"rush",x,y,t:0,dur:.5,angle:Math.atan2(y-u.y,x-u.x),stopped:rush<0});

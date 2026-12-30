@@ -19,6 +19,26 @@ function fixture(nation='ming'){
  const order=(list,m)=>act(r,p,{ids:list.map(u=>u.id),...m});
  return {spawn,run,order,p,q};
 }
+// 联机治疗事件只发给看得到交战单位的玩家，治疗量不能超过缺口。
+for(const compact of [true,false]){
+ const {spawn,run,p,q}=fixture();
+ const med=spawn(p,'medic',1400,1600),guard=spawn(p,'infantry',1440,1600);
+ const watch=player=>{
+  const events=[];
+  player.ws={readyState:1,compact,bufferedAmount:0,send(data){
+   events.push(...(JSON.parse(data).frame?.effects||[]).filter(e=>e[4]==='dress'));
+  }};
+  return events;
+ };
+ const own=watch(p),enemy=watch(q);
+ for(const [tier,hp] of [[1,19],[2,38],[3,76],[3,5]]){
+  med.tier=tier;med.cd=0;guard.hp=guard.max-hp;
+  run(2);
+  assert.equal(guard.hp,guard.max);
+  assert.deepEqual(own.shift(),[med.id,guard.id,1440,1600,'dress',hp]);
+ }
+ run(18);assert.equal(own.length,0);assert.equal(enemy.length,0);
+}
 // 军医最先被选中，盾兵、弓手、支援分别编队。前进、折返及巡逻回程检查方向。
 for(const nation of nations){
  const {spawn,run,order,p}=fixture(nation);

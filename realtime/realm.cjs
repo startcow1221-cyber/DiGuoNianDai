@@ -471,7 +471,10 @@ function fight(r,u){
    let hurt;r.near(u,d.range,v=>{
     if(v!==u&&!v.building&&!v.d.siege&&friendly(v.p,p)&&v.hp>0&&v.hp<v.max&&(!hurt||v.hp/v.max<hurt.hp/hurt.max))hurt=v;
    });
-   if(hurt){const amount=Math.min(hurt.max-hurt.hp,19*2**(u.tier-1));hurt.hp+=amount;fx.earn(u,amount*.5);u.cd=d.atkCd;u.action='dress'}
+   if(hurt){const amount=Math.min(hurt.max-hurt.hp,19*2**(u.tier-1));hurt.hp+=amount;fx.earn(u,amount*.5);u.cd=d.atkCd;u.action='dress';
+    // 和攻击事件共用视野过滤。第六项仅在治疗事件中表示本次实际恢复量。
+    if(r.effects.length<120)r.effects.push([u.id,hurt.id,Math.round(hurt.x),Math.round(hurt.y),'dress',amount]);
+   }
   }
   if(!u.order)return;
   const attack=!!foe;
