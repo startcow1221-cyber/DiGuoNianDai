@@ -881,7 +881,7 @@ function makeUnit(k, side, x, y) {
 const levels={
  easy:{name:"初战",note:"稳守发展 · 最多集结100兵，进攻较晚",target:100,workers:12,jobs:2,camps:2,margin:5,buildGap:5,trainGap:4,survey:75,siege:2,raid:240,wave:260,interval:115,raidGap:110,reaction:.9,scout:65},
  normal:{name:"标准",note:"争矿控桥 · 最多集结180兵，伺机反攻",target:180,workers:18,jobs:3,camps:3,margin:9,buildGap:3,trainGap:1.5,survey:54,siege:4,raid:120,wave:165,interval:76,raidGap:55,reaction:.5,scout:34},
- hard:{name:"百战",note:"双路夹击 · 最多集结300兵，袭粮破城",target:300,workers:24,jobs:5,camps:5,margin:15,buildGap:1,trainGap:.4,survey:16,siege:7,raid:40,wave:62,interval:29,raidGap:29,reaction:.3,scout:19}
+ hard:{name:"百战",note:"百战 · 快速征兵、双路进攻、争夺资源",target:300,workers:36,jobs:7,camps:10,margin:30,buildGap:1,trainGap:.4,survey:16,siege:7,raid:40,wave:62,interval:29,raidGap:29,reaction:.3,scout:19}
 };
 let selectedLevel="normal";
 /* 双桥河谷战役。关卡数据与普通遭遇战战绩分别保存。 */
@@ -1252,6 +1252,7 @@ const drill=b=>{
   const d=b.k!=="hq"&&perk(b.side,"drill");
   return d&&(!d.camp||d.camp===b.k)?d.x:1;
 };
+const hardOpponent=side=>side==="enemy"&&game.level==="hard"&&!networkBattle&&!duo&&!game.mission;
 const reinforcement=b=>networkBattle?drill(b):drill(b)*(game.defense[b.side].until>game.time&&UT[b.queue[0]]?.rush?1.5:1);
 const trainSeconds=k=>k==="scout"?3.5:k==="worker"?5:k==="siege"?13:3.9+UT[k].pop*1.3;
 function queueUnit(k, b) {
@@ -1961,7 +1962,7 @@ function updateUnits(dt) {
         if (dist(u,node)<62) {
           u.working=node.node==="gold"?"mine":"reap";u.gatherT += dt*bonusOf(u.side,"gather")*near(u,"vault","gatherNear");
           if (u.gatherT >= 1.0) { 
-            u.gatherT=0;u.carry=Math.min(node.stock,deposits[node.ore].load);u.carryKind=node.node;
+            u.gatherT=0;u.carry=Math.min(node.stock,deposits[node.ore].load*(hardOpponent(u.side)?2:1));u.carryKind=node.node;
             u.cargoOre=node.ore;node.stock-=u.carry;
             if(!node.stock){
               u.flash="采尽";u.flashEnd=game.time+2;
@@ -2246,7 +2247,7 @@ function updateBuildings(dt) {
         queueUnit(b.repeatUnit,b);
     }
     if (b.built && b.queue.length) {
-      b.queueTime += dt*reinforcement(b);
+      b.queueTime += dt*reinforcement(b)*(hardOpponent(b.side)?1.65:1);
       const need = trainSeconds(b.queue[0]);
       if (b.queueTime >= need) {
         b.queueTime = 0;
@@ -2405,7 +2406,7 @@ function mobilize(a,hq,workers,army,bs,observed,intruder){
   if(army.length>=3||intruder)want("tower",17,4);
   if(army.length>=5){
     want("workshop",spec("workshop",S).waterside?14:20,7);
-    want("barracks",19,8,Math.min(r.camps,2+Math.floor(army.length/34)));
+    want("barracks",19,8,Math.min(r.camps,2+Math.floor(army.length/(hard?16:34))));
     want("academy",21,8);
     want("grainvault",23,7);
     want("logistics",19,4);
@@ -2416,7 +2417,7 @@ function mobilize(a,hq,workers,army,bs,observed,intruder){
     want("beacon",16,6);
     want("vault",spec("vault",S).waterside?14:22,3);
     want("trap",16,7);want("barricade",16,4);
-    if(army.length>15)want("rangeCamp",19,9,Math.min(3,r.camps-1));
+    if(army.length>15)want("rangeCamp",19,9,Math.min(hard?5:3,r.camps-1));
     for(const [k,x,y] of ENEMY_BASE)if(k==="wall"&&canPlace(k,x,y,S))plan.push([k,x,y]);
   }
   if(workers.length&&jobs.length<r.jobs&&now>=(a.buildAt||0)){
@@ -2617,9 +2618,14 @@ function aiThink() {
   }
   if(crisis)return;
   const take=(filter,n)=>ready.filter(filter).slice(0,n).map(u=>ready.splice(ready.indexOf(u),1)[0]);
-  if(contestFields&&!counter&&ready.length>=5&&now>=(a.nextField??(game.level==="hard"?68:110))){
-    const target=game.fields.find(p=>p.report==="player"&&!p.empty);
-    const team=take(u=>UT[u.k].field,target?2:1);
+  if(contestFields&&!counter&&ready.length>=5&&now>=(a.nextField??(game.level==="hard"?33:110))){
+    const active=army.filter(u=>u.role==="field"&&u.until>now);
+    const targets=game.fields.filter(p=>p.scanned&&!p.empty&&p.report!=="enemy"&&!active.some(u=>u.site===p));
+    const target=hard?targets.sort((p,q)=>{
+      const score=p=>Number(p.report==="player")*6+Number(p.kind==="mine"||p.kind==="food")*4-dist(hq,p)/550;
+      return score(q)-score(p);
+    })[0]:game.fields.find(p=>p.report==="player"&&!p.empty);
+    const team=take(u=>UT[u.k].field||hard&&target&&!UT[u.k].support&&u.k!=="siege",target?(hard?Math.min(8,2+Math.floor(army.length/18)):2):1);
     if(team.length){
       if(target){
         for(const u of team){u.role="field";u.site=target;u.until=now+38}
@@ -2629,12 +2635,12 @@ function aiThink() {
         team[0].role="ambush";team[0].until=now+35;
         cmdMove(team,cover[0],cover[1]);
       }
-      a.nextField=now+(game.level==="hard"?42:72);
+      a.nextField=now+(game.level==="hard"?22:72);
     }
   }
   const farm=known.filter(m=>m.k==="worker"&&m.x<1600).sort((v,w)=>w.time-v.time||w.x-v.x)[0];
   if((farm||hard&&known.some(m=>m.k==="goldvault"||m.k==="grainvault"))&&now>=a.nextRaid&&ready.length>=3){
-    const raiders=take(u=>mounted(u.k)&&!UT[u.k].support,game.level==="easy"?1:game.level==="hard"?3:2);
+    const raiders=take(u=>mounted(u.k)&&!UT[u.k].support,game.level==="easy"?1:game.level==="hard"?Math.min(12,3+Math.floor(army.length/17)):2);
     if(raiders.length){
       const via=posts[weak],target=farm||known.find(m=>m.k==="goldvault"||m.k==="grainvault");
       for(const u of raiders){u.role="raid";u.until=now+38}
@@ -2666,14 +2672,15 @@ function aiThink() {
         const team=group.slice(i,i+18);
         for(const u of team){u.role="wave";u.until=now+90;u.laneId=lane}
         cmdMove(team,via.x-300,via.y,flank?"move":"advance");
-        cmdMove(team,dest.x,dest.y,"advance",true);
+        const spread=hard?((i/18)%5-2)*52:0;
+        cmdMove(team,dest.x,dest.y+spread,"advance",true);
       }
     }
     if(hard&&strength>=14){
       const flank=take(u=>mounted(u.k)||u.k==="elite"||u.k==="phoenix"||u.k==="swordsman",Math.floor(strength*.26));
       if(flank.length)march(flank,1-weak,farm||known.find(m=>camps.includes(m.k))||goal,true);
     }
-    const max=easy?12:hard?90:30;
+    const max=easy?12:hard?280:30;
     const n=Math.min(max,Math.ceil(ready.length*(counter ? .95 : hard ? .82 : .68)));
     const team=take(u=>!UT[u.k].support&&u.k!=="siege",Math.max(3,n-Math.floor(n*.18)));
     // 不让整列投石车压低主力步速，另派盾兵护卫。
@@ -2685,7 +2692,7 @@ function aiThink() {
     }
     team.push(...take(u=>u.k==="siege",detachment?0:Math.ceil(n/13)),...take(u=>UT[u.k].support,Math.ceil(n/9)));
     march(team,weak,goal,false);
-    a.nextWave=now+game.rules.interval;a.counterUntil=0;
+    a.nextWave=now+(hard&&army.length>=65?46:game.rules.interval);a.counterUntil=0;
   }
 }
 
