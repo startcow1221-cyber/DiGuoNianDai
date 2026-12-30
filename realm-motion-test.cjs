@@ -74,14 +74,17 @@ async function test(browser){
  }
  const a=await page(0),b=await page(1);
  await a.goto('http://127.0.0.1:'+server.address().port+'/');
- await a.tap('#ally');await a.waitForSelector('.rHall');
- if(crowd){
-  const field=await a.locator('[data-op=field]').count();
-  if(field)await a.selectOption('[data-op=field]','realm');
- }
- await a.selectOption('[data-op=spot][data-i="0"]','1');
- await a.waitForSelector('[data-op=spot] option[value="1"][selected]',{state:'attached'});
- await b.goto(a.url());await b.fill('#rName','Guest');await b.tap('#rEnter');
+ await a.tap('#soloSetup');await a.waitForSelector('#picker:visible');
+ await a.tap('#prepBack');await a.tap('#ally');
+ await a.getByText('暂无公开房间').waitFor();
+ await a.tap('[data-act=create]');await a.waitForSelector('.rHall');
+ const invitation=a.url();
+ await b.goto(invitation.split('#')[0]);await b.tap('#ally');
+ await b.getByText('暂无公开房间').waitFor();
+ await a.tap('[data-act=visibility]');await a.getByText('公开房间',{exact:true}).waitFor();
+ await b.tap('[data-act=refresh]');
+ await b.locator('.rPublicRoom button').click();
+ await b.fill('#rName','Guest');await b.tap('#rEnter');
  await a.selectOption('[data-op=color][data-i="0"]','2');
  await b.waitForSelector('.rSeat[style*="#ffdf36"]');
  assert(await b.locator('[data-op=color][data-i="1"] option[value="2"]').isDisabled());

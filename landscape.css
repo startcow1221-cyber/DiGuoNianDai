@@ -405,3 +405,9 @@ button,.tab,.item{-webkit-tap-highlight-color:transparent}
 #brief strong{background:linear-gradient(90deg,#6d251cdd,transparent)}
 @media(max-height:360px){#result .victory{justify-content:safe center}#result .victory h2{margin:3px 0}#result .victory #career{margin:3px 0;padding:4px}}
 
+#mainModes{display:none}
+#start.homeMenu :is(.sub,#picker,#levels,#levelHint,#modeRow){display:none}
+#start.homeMenu h1{position:static;transform:none;font-size:clamp(38px,10vw,18vh);color:#291d16;text-shadow:0 2px 2px #fff0c6;margin:0 0 10vh}
+#start.homeMenu #mainModes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(6px,2vw,24px);width:min(86vw,680px)}
+#mainModes button{min-height:46px;padding:7px 3px;border:1px solid #debe7b;border-radius:5px;color:#fff0cb;background:#152b29ed;font:700 clamp(14px,3.7vh,23px) var(--brush);cursor:pointer}
+#mainModes #ally{background:#29564c}

@@ -56,6 +56,39 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
   const a=Math.PI*(1+(n-1)/4);
   return [.5+.398*Math.cos(a),.5+.398*Math.sin(a)];
  }
+ const fields={seven:'七雄争霸',tiger:'虎牢关',realm:'九州逐鹿',valley:'双桥河谷'};
+ const socketUrl=()=> (location.protocol==='https:'?'wss://':'ws://')+location.host+'/duo/live';
+ function directory(){
+  if(!root.open)root.showModal();
+  view.innerHTML='<div class="rDirectory"><header><h2>联机大厅</h2><button data-act="back">返回</button></header>'+
+   '<form id="rSearch"><input aria-label="房间口令" placeholder="输入好友房间口令" maxlength="11" required><button>加入</button></form>'+
+   '<div class="rDirectoryActions"><button data-act="refresh">刷新</button><button class="rGold" data-act="create">创建房间</button></div>'+
+   '<div id="rRooms" aria-live="polite">正在查找公开房间…</div></div>';
+  $('rSearch').onsubmit=e=>{
+   e.preventDefault();
+   const code=e.currentTarget.querySelector('input').value.trim();
+   if(!/^K[0-9a-f]{10}$/.test(code))return note('请填写 K 开头的完整口令');
+   enter(code);
+  };
+  const target=$('rRooms'),ws=new WebSocket(socketUrl(),'kingdoms-v1');
+  const timer=setTimeout(()=>{if(target.isConnected)target.textContent='大厅连接超时，请刷新';ws.close()},5000);
+  ws.onopen=()=>ws.send(JSON.stringify({op:'directory'}));
+  ws.onerror=()=>{clearTimeout(timer);if(target.isConnected)target.textContent='大厅暂不可用，请刷新'};
+  ws.onmessage=e=>{
+   const list=JSON.parse(e.data).directory;
+   clearTimeout(timer);ws.close();
+   if(!target.isConnected)return;
+   target.textContent=list?.length?'':'暂无公开房间';
+   for(const r of list||[]){
+    const row=document.createElement('div');row.className='rPublicRoom';
+    const title=document.createElement('strong');title.textContent=(safeName(r.host)||'玩家')+'的房间';
+    const map=document.createElement('span');map.textContent=(fields[r.field]||fields.realm)+' · '+r.filled+'/'+r.total;
+    const join=document.createElement('button');join.textContent=r.filled<r.total?'加入':'已满';
+    join.disabled=r.filled>=r.total;join.onclick=()=>enter(r.code);
+    row.append(title,map,join);target.append(row);
+   }
+  };
+ }
  function hall(){
   mapOpen=false;token=key();
   const suffix=Array.from(crypto.getRandomValues(new Uint8Array(5)),i=>String.fromCharCode(97+i%26)).join('');
@@ -177,7 +210,7 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
      </div>
     </aside>
    </div>
-   <footer><small>${host?'切换席位可增减电脑，改配置后需重新准备':'可自选国家，队伍由房主安排'}<br>独立可协商结盟 · 民房 +10 人口</small>
+   <footer>${host?'<button data-act="visibility">'+(r.opts.public?'公开房间':'仅邀请')+'</button>':''}<small>${host?'切换席位可增减电脑，改配置后需重新准备':'可自选国家，队伍由房主安排'}<br>独立可协商结盟 · 民房 +10 人口</small>
     <button data-act="copy">复制邀请</button><button class="rGold" data-act="${host?'start':'ready'}">${host?'开战':me.ready?'取消准备':'准备'}</button></footer></div>`;
   view.querySelectorAll('[data-portrait]').forEach(canvas=>{
    const f=canvas.dataset.portrait;
@@ -262,6 +295,9 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
   if(b.dataset.tile!=null){send({op:'tile',i:+b.dataset.tile});return}
   const act=b.dataset.act,id=b.dataset.id;
   if(!act)return;
+  if(act==='create'){whenReady(hall,[faction()]);return}
+  if(act==='refresh'){directory();return}
+  if(act==='visibility'){send({op:'visibility',v:!room.opts.public});return}
   if(act==='retry'){loading=false;enterBattle();return}
   if(act==='join'){
    const code=prompt('输入好友房间口令')?.trim().toLowerCase();
@@ -293,7 +329,7 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
   if(act==='yes'||act==='no')send({op:'reply',i:+id,yes:act==='yes'});
   menu(true);
  };
- $('ally').onclick=()=>whenReady(hall,[faction()]);
+ $('ally').onclick=directory;
  $('realmOpen').onclick=()=>{$('pact').close();whenReady(()=>enter())};
  const oldJoin=$('joinRoom').onclick;
  $('joinRoom').onclick=()=>{const code=$('joinCode').value.trim();if(/^K[0-9a-f]{10}$/.test(code)){$('pact').close();whenReady(()=>enter(code))}else oldJoin()};

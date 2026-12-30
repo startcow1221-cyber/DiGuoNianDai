@@ -99,7 +99,7 @@
 <span id="artProgress">整备战场</span>
 <div id="loading">正在整备战场…<small id="loadPct" role="status"></small><button id="retryArt" hidden>重新加载</button><button id="cancelLoad">返回菜单</button></div>
 
-<div id="start">
+<div id="start" class="homeMenu">
   <h1>帝国战争</h1>
   <div class="sub">双桥河谷　·　选择阵营</div>
   <div id="picker">
@@ -113,12 +113,13 @@
     <button data-level="easy">初战</button><button data-level="normal" aria-pressed="true">标准</button><button data-level="hard">百战</button>
   </div>
   <div id="levelHint"></div>
-  <div id="modeRow"><button id="btnStart">遭遇战</button><button id="ally">联机对战</button><button id="story">战役征程</button></div>
+  <nav id="mainModes" aria-label="游戏模式"><button id="soloSetup">古代战场</button><button id="ally">联机大厅</button><button id="story">战役征程</button></nav>
+  <div id="modeRow"><button id="prepBack">返回首页</button><button id="btnStart">开战</button></div>
   <div class="start-note">双桥河谷 · 点对岸自动寻桥 · 林中减速减视野 · 摧毁敌方王宫获胜</div>
 </div>
 
 <dialog id="campaign" aria-label="双桥河谷战役">
- <header><div><strong id="storyTitle"></strong><small id="rankDetail"></small></div><button id="backStart">返回选国</button></header>
+ <header><div><strong id="storyTitle"></strong><small id="rankDetail"></small></div><button id="backStart">返回</button></header>
  <div class="campaignBody"><nav id="chapters"></nav><section id="brief"></section></div>
  <footer><select id="supplyChoice" aria-label="出征准备"></select><button id="launch">开始战役</button></footer>
 </dialog>

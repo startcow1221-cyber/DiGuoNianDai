@@ -100,7 +100,8 @@ function config(r,p,m){
    if(r.people.slice(m.v).some(q=>q.token))return tell(p,'请先让末尾席位的玩家离房');
    r.people.length=Math.min(m.v,r.people.length);
    while(r.people.length<m.v)r.people.push(seat(r.people.length,'normal'));
-  }else if(m.op==='team'&&Number.isInteger(m.i)&&teams.includes(m.v)&&r.people[m.i])r.people[m.i].team=m.v;
+  }else if(m.op==='visibility'&&typeof m.v==='boolean')r.opts.public=m.v;
+  else if(m.op==='team'&&Number.isInteger(m.i)&&teams.includes(m.v)&&r.people[m.i])r.people[m.i].team=m.v;
   else if(m.op==='kind'&&Number.isInteger(m.i)&&m.i>0&&['human',...bots].includes(m.v)&&r.people[m.i]){
    if(r.people[m.i].token)return tell(p,'此席位已有玩家');
    if(!historic)r.people[m.i].spot=0;r.people[m.i].kind=m.v;r.people[m.i].name=null;
@@ -869,6 +870,12 @@ function attach(ws){
   if(!m||typeof m.op!=='string')return;
   if(m.op==='ping')return;
   if(!p){
+   if(m.op==='directory'){
+    send(ws,{directory:[...rooms.values()].filter(room=>room.opts.public&&!room.started&&room.people[0].ws)
+     .map(room=>({code:room.code,host:room.people[0].name,field:room.opts.field,total:room.people.length,
+      filled:room.people.filter(seat=>seat.token||seat.kind!=='human').length}))});
+    return;
+   }
    if(m.op!=='enter'||typeof m.token!=='string'||!(/^[a-f0-9]{32}$/).test(m.token))return reject('请重新加入');
    if(!m.code){
     if(rooms.size>=4)return reject('房间已满，请稍后再试');

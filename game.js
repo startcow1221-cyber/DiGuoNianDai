@@ -4608,6 +4608,8 @@ function prepareBattle(){
   $("btnAgain").textContent="再来一局";$("changeSide").textContent="换阵营 / 难度";
   toast(m?plan(game.faction,m.id)[1]:"农夫正在采集 · 点建造栏，自选位置发展城池");
 }
+$("soloSetup").onclick=()=>{$("start").classList.remove("homeMenu");$("btnStart").focus()};
+$("prepBack").onclick=()=>{$("start").classList.add("homeMenu");$("soloSetup").focus()};
 $("btnStart").addEventListener("click",()=>{chapter=-1;beginBattle()});
 function beginBattle(){
   unlockAudio();
