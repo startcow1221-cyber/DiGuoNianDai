@@ -881,7 +881,7 @@ function makeUnit(k, side, x, y) {
 const levels={
  easy:{name:"初战",note:"稳守发展 · 最多集结100兵，进攻较晚",target:100,workers:12,jobs:2,camps:2,margin:5,buildGap:5,trainGap:4,survey:75,siege:2,raid:240,wave:260,interval:115,raidGap:110,reaction:.9,scout:65},
  normal:{name:"标准",note:"争矿控桥 · 最多集结180兵，伺机反攻",target:180,workers:18,jobs:3,camps:3,margin:9,buildGap:3,trainGap:1.5,survey:54,siege:4,raid:120,wave:165,interval:76,raidGap:55,reaction:.5,scout:34},
- hard:{name:"百战",note:"双路夹击 · 最多集结300兵，袭粮破城",target:300,workers:24,jobs:5,camps:5,margin:15,buildGap:1,trainGap:.4,survey:16,siege:7,raid:45,wave:85,interval:36,raidGap:29,reaction:.3,scout:19}
+ hard:{name:"百战",note:"双路夹击 · 最多集结300兵，袭粮破城",target:300,workers:24,jobs:5,camps:5,margin:15,buildGap:1,trainGap:.4,survey:16,siege:7,raid:40,wave:62,interval:29,raidGap:29,reaction:.3,scout:19}
 };
 let selectedLevel="normal";
 /* 双桥河谷战役。关卡数据与普通遭遇战战绩分别保存。 */
@@ -2333,7 +2333,7 @@ function observeBattle(){
 }
 // 只改变电脑的决策。建造和训练与玩家共用资源、人口、工时及军营限制。
 function mobilize(a,hq,workers,army,bs,observed,intruder){
-  const r=game.rules,now=game.time,S="enemy";
+  const r=game.rules,now=game.time,S="enemy",hard=game.level==="hard";
   const count=k=>bs.filter(b=>b.k===k).length;
   const pop=reserved(S),cap=popCap(S),queued=bs.flatMap(b=>b.queue);
   const jobs=bs.filter(b=>!b.built);
@@ -2372,7 +2372,7 @@ function mobilize(a,hq,workers,army,bs,observed,intruder){
     const rates=new Map(nodes.map(n=>[n,safeNode(n)?deposits[n.ore].load/(85+Math.min(...stores.map(b=>dist(b,n)))):0]));
     for(const w of gathering){
       if(w.carry||w.working||w.nextMine>now)continue;
-      const was=w.target.node==="food";
+      const was=w.target?.node==="food";
       const useFood=was?farmers<=wanted:farmers<wanted;
       let best=null,score=0;
       for(const n of useFood?food:gold){
@@ -2388,7 +2388,7 @@ function mobilize(a,hq,workers,army,bs,observed,intruder){
   }
   // 提前留出人口，外围仓库随勘探结果安排。按缺口扩建，允许同时施工。
   let reserve=0;
-  const pending=cap+jobs.filter(b=>b.k==="house").length*5;
+  const pending=cap+jobs.filter(b=>b.k==="house").reduce((total,b)=>total+spec(b.k,S).pop,0);
   const needHouse=pending-pop<Math.min(army.length<6?3:r.margin,Math.max(0,r.target-army.length+1));
   const plan=[];
   const want=(k,x,y,n=1)=>{if(count(k)<n)plan.push([k,x,y])};
@@ -2399,7 +2399,8 @@ function mobilize(a,hq,workers,army,bs,observed,intruder){
       plan.push([n.node==="food"?"grainvault":"goldvault",n.gx,n.gy]);
   }
   want("rangeCamp",20,6);
-  want("stable",21,4);
+  if(hard&&army.length>=3)want("barracks",19,8,2);
+  if(!hard||army.length>=7)want("stable",21,4);
   want("goldvault",20,3);
   if(army.length>=3||intruder)want("tower",17,4);
   if(army.length>=5){
@@ -2421,7 +2422,11 @@ function mobilize(a,hq,workers,army,bs,observed,intruder){
   if(workers.length&&jobs.length<r.jobs&&now>=(a.buildAt||0)){
     for(const [k,x,y] of plan){
       const cost=spec(k,S).cost;
-      if(!canAfford(S,cost)){reserve=cost.gold;break}
+      if(!canAfford(S,cost)){
+        if(k==="house"||k==="barracks"&&!count("barracks")){reserve=cost.gold;break}
+        continue;
+      }
+      if(hard&&!intruder&&army.length<10&&game.enemyGold<cost.gold+105&&!["house","barracks","rangeCamp"].includes(k))continue;
       const pos=aiPlot(k,x,y);
       if(pos&&atTile(x,y)?.node&&Math.hypot((x-pos[0])*TW,(y-pos[1])*TH)>=350)continue;
       if(!pos)continue;
@@ -2432,7 +2437,7 @@ function mobilize(a,hq,workers,army,bs,observed,intruder){
   if(!intruder&&army.length>=8&&bs.some(b=>b.k==="academy"&&b.built)&&!game.enemyAtkLv){
     const key=game.enemyDefLv?"atk":"def";
     if(game.enemyGold>=reserve+techCost[key].gold)doUpgrade(bs.find(b=>b.k==="academy"&&b.built),key);
-    else reserve+=techCost[key].gold;
+    else if(!hard||army.length>=24)reserve+=techCost[key].gold;
   }
   if(now<(a.trainAt||0)||army.length+queued.filter(k=>k!=="worker").length>=r.target)return;
   const roster=army.map(u=>u.k).concat(queued),counts={};
@@ -2453,11 +2458,12 @@ function mobilize(a,hq,workers,army,bs,observed,intruder){
       add("pike",Math.ceil(horses*1.2));add(ai.armor||"crossbow",Math.ceil(heavy*.75));
       add("cavalry",Math.ceil(bows*.5));add("infantry",Math.ceil(bows*.7));
     }
+    if(hard&&n>=4)for(const [k,per] of ai.corps)add(k,Math.ceil(n/per));
     add("infantry",2+n*.08);add("pike",1+n*.06);add("archer",2+n*.12);
     if(n>=4)add("medic",Math.ceil(n/29));
     if(n>=8)for(const [k,per] of ai.aides)add(k,Math.ceil(n/per));
     add("cavalry",1+n*.018);
-    if(n>=6&&n<114){
+    if(!hard&&n>=6&&n<114){
       for(const [k,per] of ai.corps)add(k,Math.ceil(n/per));
     }
     needs.push("swordsman");
@@ -2533,7 +2539,7 @@ function aiThink() {
   const priority=hard?sideBuildings("player").filter(b=>a.visible.has(b.id)&&["tower","ballista","gate","hq"].includes(b.k))
     .sort((b,c)=>Number(b.k==="hq")-Number(c.k==="hq")):[];
   for(const u of army){
-    if(u.role==="assault"&&u.task!=="idle")continue;
+    if(u.role==="assault"&&u.task!=="idle"&&!crisis)continue;
     if(u.role==="rest"){
       if(u.task==="move"&&dist(u,reserve)>80)continue;
       if(!intruder&&now<u.until){if(u.task==="idle")issue(u,{task:"hold"},false);continue}
@@ -2640,7 +2646,7 @@ function aiThink() {
   // 桥头留防，优先补充受到威胁的渡口。
   for(const lane of [1-weak,weak]){
     const held=army.filter(u=>u.role==="post"&&u.laneId===lane).length;
-    const guardSize=Math.min(hard?9:easy?1:4,Math.floor(army.length/10)+(a.pressure[lane]&&!easy?2:0));
+    const guardSize=Math.min(hard?(army.length<18?2:7):easy?1:4,Math.floor(army.length/10)+(a.pressure[lane]&&!easy?2:0));
     const need=(counter?0:Math.max(guardSize,army.length>=4?1:0))-held;
     if(need<=0||ready.length<=2)continue;
     const guards=take(u=>UT[u.k].post,need);
@@ -2651,7 +2657,7 @@ function aiThink() {
   }
   const objective=known.find(m=>m.k==="hq")||known.find(m=>BT[m.k]);
   const strength=ready.filter(u=>!UT[u.k].support).length;
-  if(now>=a.nextWave&&strength>=(counter?3:hard?7:easy?10:8)){
+  if(now>=a.nextWave&&strength>=(counter?3:hard?5:easy?10:8)){
     const goal=objective||{x:565,y:1010};
     // 防止两桥同时塞满。侧翼骑兵迂回，主力分队推进，后队携带攻城器械。
     function march(group,lane,dest,flank){
