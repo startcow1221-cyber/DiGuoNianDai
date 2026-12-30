@@ -3632,17 +3632,54 @@ function drawUnit(u) {
   if(u.deadAt!=null)return;
   // 血条
   const grouped=compactLabels&&!(sel&&game.selection.length===1);
-  if (u.hp < u.maxHp || (sel&&!grouped)) {
-    const bw = 22*s, bx = x - bw/2, by = y - (mounted(u.k)?70:57)*s;
-    if(u.tier>1&&!grouped){ctx.fillStyle="#ffdc76";ctx.font="bold 11px sans-serif";ctx.fillText("★".repeat(u.tier-1),bx,by-2)}
+  const bw=22*s,bx=x-bw/2,by=y-(mounted(u.k)?70:57)*s;
+  const bar=u.hp<u.maxHp||sel&&!grouped;
+  if(bar){
     ctx.fillStyle = "rgba(0,0,0,.65)"; ctx.fillRect(bx, by, bw, 3.5*s);
     ctx.fillStyle = u.side === "player" ? "#8ed06a" : "#e05a44";
     ctx.fillRect(bx, by, bw*clamp(u.hp/u.maxHp,0,1), 3.5*s);
-    if(grouped&&u.tier>1){
-      ctx.fillStyle="#ffe5a1";
-      for(let i=1;i<u.tier;i++)ctx.fillRect(bx-i*3*s,by,2*s,3.5*s);
-    }
   }
+  // 满血老兵也能辨认。密集队列使用小徽记，避开血条。
+  if(u.hp>0&&(u.tier===3||u.tier===2)){
+    const size=u.tier===3?(grouped?11:clamp(15*s,14,20)):(grouped?9:12);
+    const left=x-size/2;
+    const top=by-size-1;
+    visibleBadges.push(u.tier,Math.round(left),Math.round(top),size);
+  }
+}
+
+// 两张透明小图跨帧复用。三级为朱绶、鎏金圆章和浮雕星纹。
+const rankBadges=[],visibleBadges=[];
+function rankBadge(tier){
+  if(rankBadges[tier])return rankBadges[tier];
+  const icon=document.createElement("canvas");icon.width=icon.height=64;
+  const c=icon.getContext("2d");
+  c.scale(2,2);c.lineJoin="round";
+  function paint(fill,edge,width){
+    c.fillStyle=fill;c.fill();c.strokeStyle=edge;c.lineWidth=width;c.stroke();
+  }
+  function star(y,r){
+    c.beginPath();
+    for(let i=0;i<10;i++){
+      const a=i*Math.PI/5-Math.PI/2,d=i%2?r*.48:r;
+      c.lineTo(16+Math.cos(a)*d,y+Math.sin(a)*d);
+    }
+    c.closePath();paint("#fff3a2","#63300d",r>10?2.4:1.4);
+  }
+  if(tier===2)star(16,14);
+  else{
+    for(const dir of [-1,1]){
+      c.save();c.translate(16,0);c.scale(dir,1);c.beginPath();
+      c.moveTo(0,18);c.lineTo(9,15);c.lineTo(13,29);c.lineTo(7,27);c.lineTo(3,31);c.closePath();
+      paint("#dc4025","#481d10",1.8);c.restore();
+    }
+    const gold=c.createLinearGradient(0,1,0,25);
+    gold.addColorStop(0,"#fffac2");gold.addColorStop(.5,"#ffcd36");gold.addColorStop(1,"#ab5709");
+    c.beginPath();c.arc(16,13,12,0,Math.PI*2);paint(gold,"#4d280c",2);
+    c.beginPath();c.arc(16,13,9,0,Math.PI*2);paint("#c67c0c","#fff196",1.6);
+    star(13,8);
+  }
+  return rankBadges[tier]=icon;
 }
 
 // Local battle presentation. Only the short rush event travels with the shared frame.
@@ -3728,7 +3765,7 @@ function drawHealing(e){
       ctx.fillStyle="#096040";ctx.fillRect(a-4,b-2,8,4);ctx.fillRect(a-2,b-4,4,8);
       ctx.fillStyle="#99ffb2";ctx.fillRect(a-3,b-1,6,2);ctx.fillRect(a-1,b-3,2,6);
     }
-    const top=-(mounted(u.k)?77:65)-rise*14;
+    const top=-(mounted(u.k)?77:65)-rise*14-(u.tier>1?20/s:0);
     if(!leanEffects&&fitsCallout(x,y+top*s)){
       const text="+"+Math.max(1,Math.round(e.amount));
       ctx.font="bold "+Math.max(14,12/s)+"px sans-serif";ctx.textAlign="center";
@@ -4016,7 +4053,13 @@ function render() {
     }
     items.sort((a,b)=>(shownTroops.get(a.id)||a).y-(shownTroops.get(b.id)||b).y);
   }else items.sort((a,b)=>a.y-b.y);
+  visibleBadges.length=0;
   for(const o of items)BT[o.k]?drawBuilding(o):drawUnit(o);
+  // 前排绘制完再画军衔，避免后排徽记被挡。
+  for(let i=0;i<visibleBadges.length;i+=4){
+    const size=visibleBadges[i+3];
+    ctx.drawImage(rankBadge(visibleBadges[i]),visibleBadges[i+1],visibleBadges[i+2],size,size);
+  }
   if(march)marchFlight(ctx,cam,march);
   selectedActors=null;
   if(!gameOver){drawOrders();drawVolleyWakes();drawProjectiles();drawEffects()}drawMapLayer(game.vision.layer);ctx.restore(); drawBuildPreview(); drawSelectionBox();
