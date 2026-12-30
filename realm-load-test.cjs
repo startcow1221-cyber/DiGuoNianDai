@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict');
 const {seat,start,tick,act}=require('./realtime/realm.cjs');
 const {UT}=require('./realtime/realm-rules.json');
-for(const [seats,pop] of [[2,300],[8,120]]){
+for(const [seats,pop] of [[2,300],[2,1000],[8,120]]){
  const people=Array.from({length:seats},(_,i)=>({...seat(i),kind:'human',spot:i+1,nation:i%2?'ming':'qin'}));
  const r={opts:{field:'realm',size:5400,rich:1,tiles:Array(25).fill(0)},people};
  start(r);

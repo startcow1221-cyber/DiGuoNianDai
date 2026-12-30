@@ -314,7 +314,7 @@ function clampY(r,y){return Math.max(12,Math.min(height(r)-12,y))}
 
 // 200 像素分区。只向各方推送本方和盟友视野内的敌人。
 function sweep(r){
- const grid=new Map(),lost=[];r.buildings=[];
+ const grid=new Map(),local=new Map(),lost=[];r.buildings=[];
  for(const p of r.people){p.base=[];p.units=[];p.seen.clear();p.cap=10;p.pop=0}
  for(const u of r.objects.values()){
   if(u.hp<=0||!alive(u.p)){
@@ -328,13 +328,17 @@ function sweep(r){
   }else{u.p.units.push(u);u.p.pop+=u.d.pop}
   const key=Math.floor(u.x/200)+64*Math.floor(u.y/200);
   if(!grid.has(key))grid.set(key,[]);grid.get(key).push(u);
+  const localKey=Math.floor(u.x/80)+128*Math.floor(u.y/80);
+  if(!local.has(localKey))local.set(localKey,[]);
+  local.get(localKey).push(u);
  }
  r.near=(o,range,fn)=>{
   // 精确包围盒，减少短距离掩护和治疗查询扫描的格子。
-  const x0=Math.floor((o.x-range)/200),x1=Math.floor((o.x+range)/200);
-  const y0=Math.floor((o.y-range)/200),y1=Math.floor((o.y+range)/200),limit=range*range;
+  const fine=range<=190,size=fine?80:200,stride=fine?128:64,bins=fine?local:grid;
+  const x0=Math.floor((o.x-range)/size),x1=Math.floor((o.x+range)/size);
+  const y0=Math.floor((o.y-range)/size),y1=Math.floor((o.y+range)/size),limit=range*range;
   for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++){
-   const list=grid.get(i+j*64);if(!list)continue;
+   const list=bins.get(i+j*stride);if(!list)continue;
    for(const v of list)if((v.x-o.x)**2+(v.y-o.y)**2<=limit)fn(v);
   }
  };
@@ -738,7 +742,7 @@ function frames(r,fastOnly=false){
   if(!p.ws||p.ws.readyState!==1)continue;
   // 虎牢关用 0 表示固定城防，关门没有单位 ID。仍须看得见攻击者。
   const visibleEffect=e=>p.seen.has(e[0])&&(e[1]===0?!!r.fort:p.seen.has(e[1]));
-  if(fastOnly&&!p.ws.compact){
+  if(fastOnly&&(!p.ws.compact||p.seen.size>=700)){
    p.ws.pendingEffects=r.effects.filter(visibleEffect);
    continue;
   }

@@ -7,7 +7,7 @@ const {WebSocketServer}=require(require.resolve('ws',{paths:[__dirname+'/realtim
 const realm=require('./realtime/realm.cjs');
 const root=__dirname+'/mobile';
 const crowd=process.argv.includes('--crowd');
-const population=process.argv.includes('--population-200')?200:300;
+const population=process.argv.includes('--epic')?1000:300;
 const server=http.createServer((req,res)=>{
  const file=req.url==='/'?'index.html':req.url.slice(1);
  if(!/^(index\.html|static\/[a-z0-9.-]+)$/.test(file)||!fs.existsSync(root+'/'+file)){
@@ -121,7 +121,7 @@ async function test(browser){
    assert(draws.length>30);
    const gaps=draws.slice(1).map((row,i)=>row[0]-draws[i][0]).sort((x,y)=>x-y);
    const renderer=await page.evaluate(()=>document.querySelector('[data-terrain]')?.dataset.terrain||'legacy');
-   console.log({renderer,frames:draws.length,peakUnits:Math.max(...draws.map(x=>x[1])),p95:gaps[Math.floor(gaps.length*.95)],max:gaps.at(-1)});
+   console.log({renderer,frames:draws.length,peakUnits:Math.max(...draws.map(x=>x[1])),p95:gaps[Math.floor(gaps.length*.95)],max:gaps.at(-1),bytesPerSnapshot:Math.round(bytes/frames)});
   }
   assert(room.people.some(p=>p.kills>0));
   assert.deepEqual(errors,[]);return;

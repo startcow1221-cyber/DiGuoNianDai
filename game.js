@@ -3636,7 +3636,7 @@ function drawUnit(u) {
   if(x<-85*s||x>fieldWidth+85*s||y<-38*s||y>H+105*s)return;
   const sel = selectedActors ? selectedActors.has(u) : game.selection.includes(u);
   ctx.save();
-  ctx.drawImage(troopShadow,x-11*s,y-4.5*s,22*s,9*s);
+  if(!leanEffects||previousBodies<240||sel)ctx.drawImage(troopShadow,x-11*s,y-4.5*s,22*s,9*s);
   if (sel) { ctx.strokeStyle = "#f6dc9f"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(x, y, 13*s, 6*s, 0, 0, Math.PI*2); ctx.stroke(); }
   if(u.k==="worker"&&u.carry&&u.hp>0){
     ctx.save();ctx.translate(x,y);ctx.scale((u.face||1)*s,s);
@@ -5097,8 +5097,10 @@ function drawOrders(){
   ctx.save();ctx.translate(cam.x,cam.y);ctx.scale(cam.zoom,cam.zoom);
   if(selected.length>1){
     ctx.lineWidth=1.5/cam.zoom;
-    for(const member of selected){
-      if(!["advance","move","patrol"].includes(member.task))continue;
+    const stride=leanEffects?Math.max(1,Math.ceil(selected.length/160)):1;
+    for(let i=0;i<selected.length;i+=stride){
+      const member=selected[i];
+      if(!["advance","move","patrol"].includes(member.task)||!Number.isFinite(member.tx)||!Number.isFinite(member.ty))continue;
       ctx.strokeStyle=UT[member.k].support?"#a2efbe":UT[member.k].ranged?"#aee4ff":"#ffe39e";
       ctx.beginPath();ctx.ellipse(member.tx,member.ty,7,4,0,0,2*Math.PI);ctx.stroke();
     }
@@ -5891,7 +5893,7 @@ const sharedControls={
     const act=UT[k].act;
     if(act&&action==="idle"&&!(u.actionEnd>time)){u.action=act[0];u.actionStart=time;u.actionEnd=time+act[1]}
     Object.assign(u,{carry:row[11]||0,xp:row[12]||0,task:row[13]||"idle",tx:row[14],ty:row[15],
-     targetId:row[16]||-row[10],orders:(row[17]||[]).map(([x,y])=>({x,y})),working:["mine","reap","build"].includes(action)?action:null});
+     targetId:row[16]||-row[10],orders:row[17]?.map(([x,y])=>({x,y})),working:["mine","reap","build"].includes(action)?action:null});
     game.units.push(u);
    }
    next.set(id,u);
