@@ -411,3 +411,8 @@ button,.tab,.item{-webkit-tap-highlight-color:transparent}
 #start.homeMenu #mainModes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(6px,2vw,24px);width:min(86vw,680px)}
 #mainModes button{min-height:46px;padding:7px 3px;border:1px solid #debe7b;border-radius:5px;color:#fff0cb;background:#152b29ed;font:700 clamp(14px,3.7vh,23px) var(--brush);cursor:pointer}
 #mainModes #ally{background:#29564c}
+
+#start #homeScreen{position:absolute;z-index:3;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));min-height:42px;padding:0 13px;border:1px solid #c9a76b;border-radius:5px;color:#ffe8b6;background:#142925;cursor:pointer;font:600 14px system-ui}
+#homeScreenNotice{position:absolute;z-index:4;bottom:max(12px,env(safe-area-inset-bottom));max-width:90vw;padding:8px 12px;border-radius:5px;background:#10221f;color:#fff3d4;text-align:center}
+#start.homeMenu h1{padding:.12em .48em .18em;border:1px solid #c39a57;border-radius:6px;background:#152724;color:#fff0c9;-webkit-text-fill-color:#fff0c9;-webkit-text-stroke:0;text-shadow:0 2px 2px #071511;letter-spacing:.1em;margin-bottom:clamp(18px,7dvh,54px)}
+#start.homeMenu h1::after{display:none}

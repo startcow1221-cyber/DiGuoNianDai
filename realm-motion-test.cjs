@@ -75,6 +75,13 @@ async function test(browser){
  }
  const a=await page(0),b=await page(1);
  await a.goto('http://127.0.0.1:'+server.address().port+'/');
+ assert.match(await a.title(),/征战沙场/);
+ await a.getByRole('heading',{name:'征战沙场'}).waitFor();
+ await a.tap('#homeScreen');
+ await a.waitForFunction(()=>!!document.fullscreenElement);
+ assert.equal(await a.locator('#homeScreen').textContent(),'退出全屏');
+ await a.tap('#homeScreen');
+ await a.waitForFunction(()=>!document.fullscreenElement);
  await a.tap('#soloSetup');await a.waitForSelector('#picker:visible');
  await a.tap('#prepBack');await a.tap('#ally');
  await a.getByText('暂无公开房间').waitFor();

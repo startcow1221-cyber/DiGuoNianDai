@@ -4512,19 +4512,35 @@ function syncScreen(){
  const b=$("screenMode");
  b.title=full?"退出全屏":"全屏";b.setAttribute("aria-label",b.title);
  b.setAttribute("aria-pressed",String(full));
+ const home=$("homeScreen");
+ home.textContent=full?"退出全屏":"横屏全屏";
+ home.setAttribute("aria-pressed",String(full));
 }
 for(const name of ["fullscreenchange","webkitfullscreenchange"])document.addEventListener(name,syncScreen);
-$("screenMode").onclick=async()=>{
+let screenNoticeTimer;
+function screenNotice(message){
+ if($("start").style.display==="none")return toast(message);
+ const notice=$("homeScreenNotice");
+ notice.textContent=message;notice.hidden=false;
+ clearTimeout(screenNoticeTimer);
+ screenNoticeTimer=setTimeout(()=>{notice.hidden=true},5000);
+}
+async function toggleScreen(){
  const root=document.documentElement;
  try{
    if(document.fullscreenElement||document.webkitFullscreenElement)
      await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
-   else if(root.requestFullscreen||root.webkitRequestFullscreen)
+   else if(root.requestFullscreen||root.webkitRequestFullscreen){
      await (root.requestFullscreen||root.webkitRequestFullscreen).call(root);
-   else return toast("浏览器不支持全屏，请尝试添加到主屏幕");
+     if(matchMedia("(pointer:coarse)").matches){
+       try{await screen.orientation?.lock?.("landscape")}catch{}
+       if(matchMedia("(orientation:portrait)").matches)screenNotice("请将手机转到横屏");
+     }
+   }else return screenNotice("此浏览器不支持网页全屏，可尝试添加到主屏幕");
    syncScreen();
- }catch{toast("浏览器未允许全屏，可继续横屏游玩")}
-};
+ }catch{screenNotice("浏览器未允许全屏，可继续横屏游玩")}
+}
+$("screenMode").onclick=$("homeScreen").onclick=toggleScreen;
 function foldPanel(fold){
   $("panel").classList.toggle("folded",fold);
   $("quickBuild").hidden=!fold||gameOver;
