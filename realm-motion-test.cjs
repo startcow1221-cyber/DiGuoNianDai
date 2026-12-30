@@ -56,11 +56,22 @@ function metrics(trace,column){
 }
 async function test(browser){
  const errors=[];
- async function page(){
+ async function page(slot){
+
   const p=await browser.newPage({viewport:{width:844,height:390},deviceScaleFactor:1,isMobile:true,hasTouch:true});
+  if(process.argv.includes('--compare')){
+   const legacy=slot===Number(process.argv.includes('--swap'));
+   await p.addInitScript(old=>{
+    if(!old)return;
+    const original=URLSearchParams.prototype.get;
+    URLSearchParams.prototype.get=function(name){
+     return name==='terrainRenderer'?'legacy':original.call(this,name);
+    };
+   },legacy);
+  }
   p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(12000);return p;
  }
- const a=await page(),b=await page();
+ const a=await page(0),b=await page(1);
  await a.goto('http://127.0.0.1:'+server.address().port+'/');
  await a.tap('#ally');await a.waitForSelector('.rHall');
  if(crowd){
@@ -95,7 +106,8 @@ async function test(browser){
    const draws=await page.evaluate(()=>window.drawn||[]);
    assert(draws.length>30);
    const gaps=draws.slice(1).map((row,i)=>row[0]-draws[i][0]).sort((x,y)=>x-y);
-   console.log({frames:draws.length,peakUnits:Math.max(...draws.map(x=>x[1])),p95:gaps[Math.floor(gaps.length*.95)],max:gaps.at(-1)});
+   const renderer=await page.evaluate(()=>document.querySelector('[data-terrain]')?.dataset.terrain||'legacy');
+   console.log({renderer,frames:draws.length,peakUnits:Math.max(...draws.map(x=>x[1])),p95:gaps[Math.floor(gaps.length*.95)],max:gaps.at(-1)});
   }
   assert(room.people.some(p=>p.kills>0));
   assert.deepEqual(errors,[]);return;

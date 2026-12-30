@@ -3120,9 +3120,10 @@ function drawMapLayer(layer){
   if(sw>0&&sh>0)ctx.drawImage(layer,sx*layer.width/WORLD_W,sy*layer.height/WORLD_H,sw*layer.width/WORLD_W,sh*layer.height/WORLD_H,
     Math.max(0,cam.x),Math.max(0,cam.y),sw*cam.zoom,sh*cam.zoom);
 }
+const groundRenderer=window.createGroundRenderer(canvas);
 function drawGround(){
   landscape??=paintValley(terrain,WORLD_W,WORLD_H);
-  drawMapLayer(landscape);
+  if(!groundRenderer.draw(landscape,cam,WORLD_W,WORLD_H,ctx,quality))drawMapLayer(landscape);
   drawValleyLife({ctx,cam,game,fieldWidth,H,terrain,WORLD_W,WORLD_H});if(terrain.seven)sevenLife(ctx,cam,game,fieldWidth,H,terrain);else if(terrain.tiger)autumnLife(ctx,cam,game,fieldWidth,H,terrain);
   if(!buildMode)return;
   ctx.save();ctx.translate(cam.x,cam.y);ctx.scale(cam.zoom,cam.zoom);

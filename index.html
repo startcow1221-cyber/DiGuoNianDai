@@ -8,7 +8,7 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 100%; height: 100%; overflow: hidden; font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
     background: #1b1916; color: #f3ead8; user-select: none; }
-  #game { display: block; width: 100%; height: 100%; cursor: default; }
+  #game { position:relative; display: block; width: 100%; height: 100%; cursor: default; }
   #game.grabbing { cursor: grabbing; }
   #game.building { cursor: crosshair; }
 
@@ -232,6 +232,7 @@
 <script src="realtime/seven.js"></script>
 <script src="tiger-art.js"></script>
 <script src="seven-art.js"></script>
+<script src="ground-renderer.js"></script>
 <script src="valley.js"></script>
 <script src="nations/common.js"></script>
 <script src="nations/qin.js"></script>

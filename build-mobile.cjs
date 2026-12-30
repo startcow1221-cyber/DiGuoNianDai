@@ -31,7 +31,7 @@ function emit(name,ext,bytes){
  const scripts=[],styles=[];
  html=html.replace(/<script src="((?:(?:nations|realtime)\/)?[\w-]+\.js)(?:\?[^"]*)?"><\/script>/g,(_,file)=>{scripts.push(file);return ''})
  .replace(/<link rel="stylesheet" href="([\w-]+\.css)">/g,(_,file)=>{styles.push(file);return ''});
-if(scripts.filter(f=>!f.startsWith('nations/')).length!==14||styles.length!==2)throw Error('check page dependencies');
+if(scripts.filter(f=>!f.startsWith('nations/')).length!==15||styles.length!==2)throw Error('check page dependencies');
  const script=emit('game','js',scripts.map(f=>fs.readFileSync(f,'utf8')).join('\n;\n'));
  const css=emit('style','css',styles.map(f=>fs.readFileSync(f,'utf8')).join('\n'));
  html=html.replace('</head>',`<link rel="stylesheet" href="${css}"><script defer src="${script}" onerror="document.addEventListener('DOMContentLoaded',()=>{document.getElementById('artProgress').textContent='下载失败，请刷新重试'})"></script>
