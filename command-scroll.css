@@ -515,3 +515,5 @@ body.realmPlaying #btnPause::before,body.realmPlaying #btnAgainTop::before{displ
 #selInfo .moraleLine i{flex:1;height:4px;border-radius:2px;overflow:hidden;background:#071a1a}
 #selInfo .moraleLine b{display:block;height:100%;background:var(--spirit)}
 @media(max-height:360px){#selInfo .moraleLine{font-size:10px;line-height:12px;margin-top:0}}
+
+#realm .rSetup aside:not(.mapOpen){overflow-y:auto;overscroll-behavior:contain}

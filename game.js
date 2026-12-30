@@ -736,6 +736,8 @@ function drawSoldier(u,x,y,s){
  else if((u.braced||u.steady)&&u.task==="hold"&&poses(u,"brace"))motion="brace";
  else if(shield(u)&&poses(u,"guard")&&(u.task==="hold"||u.shieldUntil>t||u.line&&phase%6<1.2))motion="guard";
  else if(u.k==="scout"&&phase%7.2<1.8&&poses(u,"look"))motion="look";
+ // Share animation samples in dense fights while keeping movement interpolated.
+ if(leanEffects&&previousBodies>=110)elapsed=Math.floor(elapsed*8)/8;
  const frame=BattleArt.sprite(u.nation||factionOf(u.side),UT[u.k].art||u.k,u.tier,motion,elapsed,spriteScale,u.teamIndex);
  const scale=s*(mounted(u.k) ? .6 : .63);
  if(frame){
@@ -4173,7 +4175,9 @@ function render() {
   drawSparrows(items);drawStandards(items);
   if(networkBattle||guest()){
     for(let i=buildingCount;i<items.length;i++){
-      const u=items[i],[x,y]=unitBlendXY(u,paintTime);
+      const u=items[i];
+      if(u.deadAt!=null||!u.samples)continue;
+      const [x,y]=unitBlendXY(u,paintTime);
       if(u.hp>0)shownTroops.set(u.id,{x,y});
     }
     items.sort((a,b)=>(shownTroops.get(a.id)||a).y-(shownTroops.get(b.id)||b).y);

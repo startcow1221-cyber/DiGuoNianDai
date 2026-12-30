@@ -7,6 +7,7 @@ const {WebSocketServer}=require(require.resolve('ws',{paths:[__dirname+'/realtim
 const realm=require('./realtime/realm.cjs');
 const root=__dirname+'/mobile';
 const crowd=process.argv.includes('--crowd');
+const population=process.argv.includes('--population-200')?200:300;
 const server=http.createServer((req,res)=>{
  const file=req.url==='/'?'index.html':req.url.slice(1);
  if(!/^(index\.html|static\/[a-z0-9.-]+)$/.test(file)||!fs.existsSync(root+'/'+file)){
@@ -80,6 +81,7 @@ async function test(browser){
  }
  await a.selectOption('[data-op=spot][data-i="0"]','1');
  await a.waitForSelector('[data-op=spot] option[value="1"][selected]',{state:'attached'});
+ if(population===200)await a.selectOption('[data-op=population]','200');
  await b.goto(a.url());await b.fill('#rName','Guest');await b.tap('#rEnter');
  await b.tap('[data-act=ready]');await a.getByText('全员就绪',{exact:true}).waitFor();
  await a.tap('[data-act=start]');
@@ -90,7 +92,7 @@ async function test(browser){
   const orders=[];
   for(const [i,p] of room.people.entries()){
    const ids=[],side=i===0?-1:1;
-   let left=300-p.pop;
+   let left=population-p.pop;
    while(left>0){
     const j=ids.length,k=['infantry','archer','guard','pike','medic','cavalry'][j%6];
     const type=UT[k].pop<=left?k:'infantry',d=UT[type],id=++room.serial;
@@ -99,7 +101,7 @@ async function test(browser){
    }
    orders.push({op:'move',k:'advance',ids,x:2700-side*165,y:2700});
   }
-  await until(()=>room.people.every(p=>p.pop===300),'双方各300人口');
+  await until(()=>room.people.every(p=>p.pop===population),'双方达到设定人口');
   room.people.forEach((p,i)=>realm.act(room,p,orders[i]));
   await a.waitForTimeout(7000);
   for(const page of [a,b]){
