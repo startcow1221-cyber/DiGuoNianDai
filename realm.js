@@ -24,7 +24,7 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
  const root=document.createElement('dialog');root.id='realm';
  root.innerHTML=`<section id="rView"></section><div id="rNotice" role="status" hidden></div>`;
  document.body.append(root);
- const view=$('rView'),col=i=>colors[i],marker=i=>'<i style="background:'+col(i)+'"></i>';
+ const view=$('rView'),palette=i=>room?.people[i]?.color??i,col=i=>colors[palette(i)],marker=i=>'<i style="background:'+col(i)+'"></i>';
  const types={human:'真人',easy:'初战',normal:'标准',hard:'百战'};
  const nations=Object.fromEntries(Object.values(roster).map(f=>[f.id,f.name])),teamName=t=>t==='N'?'独立':t==='A'||t==='B'?t+'队':t;
  const safeName=n=>/^[a-zA-Z]{1,16}$/.test(n||'')?n:'';
@@ -41,6 +41,12 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
  function hash(){return /^#realm=K[0-9a-f]{10}$/.test(location.hash)?location.hash.slice(7):''}
  function opts(values,current){
   return Object.entries(values).map(([v,label])=>'<option value="'+v+'" '+(String(current)===v?'selected':'')+'>'+label+'</option>').join('');
+ }
+ const colorNames=['天青','朱红','金黄','松绿','藤紫','橙金','桃红','月白'];
+ function colorControl(p){
+  const others=new Set(room.people.filter(q=>q.i!==p.i&&q.colorChoice>=0).map(q=>q.colorChoice));
+  const options=colorNames.map((name,i)=>'<option value="'+i+'" '+(p.colorChoice===i?'selected ':'')+(others.has(i)?'disabled':'')+'>'+name+(others.has(i)?'（已选）':'')+'</option>');
+  return '<select data-op="color" data-i="'+p.i+'" aria-label="席位 '+(p.i+1)+' 颜色"><option value="-1">推荐色</option>'+options.join('')+'</select>';
  }
  const select=(op,values,v,i='',disabled=false)=>'<select aria-label="'+op+i+'" data-op="'+op+'" data-i="'+i+'" '+(disabled?'disabled':'')+'>'+opts(values,v)+'</select>';
  const seven=()=>room.opts.field==='seven',tiger=()=>room.opts.field==='tiger',isRiver=()=>room.opts.field==='valley',mapW=()=>tiger()?6400:isRiver()?valley.width:room.opts.size,mapH=()=>tiger()?4800:isRiver()?valley.height:room.opts.size;
@@ -142,7 +148,7 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
    const bot=p.kind!=='human',vacant=!bot&&!p.name;
    const status=!p.i?'房主':bot?'就绪':!p.online?p.name?'离线':'空席':p.ready?'已准备':'未准备';
    return `<div class="rSeat ${vacant?'vacant':''}" style="--who:${col(p.i)}">
-    <div class="rCaptain"><em>${p.i+1}</em>${vacant?'':`<canvas width="108" height="108" data-portrait="${p.nation}"></canvas>`}
+    <div class="rCaptain"><em>${p.i+1}${p.i===seat||host&&bot?colorControl(p):''}</em>${vacant?'':`<canvas width="108" height="108" data-portrait="${p.nation}"></canvas>`}
      <span>${vacant?'等待加入':bot?'电脑 '+String.fromCharCode(65+p.i):title(p)}</span></div>
     ${select('kind',types,p.kind,p.i,!host||!p.i||!!p.name)}
     ${historic?select('origin',Object.fromEntries(kingdoms.map((v,i)=>[i+1,v+'国'])),p.spot,p.i,!host):select('nation',nations,p.nation,p.i,p.i!==seat&&!(host&&bot))}
@@ -176,7 +182,7 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
     <button data-act="copy">复制邀请</button><button class="rGold" data-act="${host?'start':'ready'}">${host?'开战':me.ready?'取消准备':'准备'}</button></footer></div>`;
   view.querySelectorAll('[data-portrait]').forEach(canvas=>{
    const f=canvas.dataset.portrait;
-   BattleArt.icon(canvas,f,roster[f].leader,3,+canvas.closest('.rSeat').querySelector('[data-op=spot]').dataset.i);
+   BattleArt.icon(canvas,f,roster[f].leader,3,palette(+canvas.closest('.rSeat').querySelector('[data-op=spot]').dataset.i));
   });
   const art=view.querySelector('.rGrid canvas'),g=art.getContext('2d');
   const sig=r.opts.field+":"+mapW()+":"+count+":"+r.opts.tiles.join('');
@@ -196,7 +202,7 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
  }
  root.onchange=e=>{
   const {op,i}=e.target.dataset;if(!room||!op)return;
-  send({op,i:Number(i),v:['map','rich','size','spot','origin','population'].includes(op)?Number(e.target.value):e.target.value});
+  send({op,i:Number(i),v:['map','rich','size','spot','origin','population','color'].includes(op)?Number(e.target.value):e.target.value});
  };
  const mine=()=>room.people[seat],ally=p=>p.i===seat||p.team!=='N'&&p.team===mine().team;
  const button=(a,t,id='')=>'<button data-act="'+a+'" data-id="'+id+'">'+t+'</button>';

@@ -738,7 +738,7 @@ function drawSoldier(u,x,y,s){
  else if(u.k==="scout"&&phase%7.2<1.8&&poses(u,"look"))motion="look";
  // Share animation samples in dense fights while keeping movement interpolated.
  if(leanEffects&&previousBodies>=110)elapsed=Math.floor(elapsed*8)/8;
- const frame=BattleArt.sprite(u.nation||factionOf(u.side),UT[u.k].art||u.k,u.tier,motion,elapsed,spriteScale,u.teamIndex);
+ const frame=BattleArt.sprite(u.nation||factionOf(u.side),UT[u.k].art||u.k,u.tier,motion,elapsed,spriteScale,u.uniformIndex??u.teamIndex);
  const scale=s*(mounted(u.k) ? .6 : .63);
  if(frame){
   if(u.face!==-1&&u.deadAt==null){
@@ -4393,11 +4393,11 @@ function refreshUI() {
     const portrait=u&&(info.querySelector(".portrait")||document.createElement("canvas"));
     info.innerHTML=summary;info._summary=summary;
     if(u){
-      const key=game.faction+"-"+u.k+"-"+u.tier+"-"+u.teamIndex;
+      const key=game.faction+"-"+u.k+"-"+u.tier+"-"+(u.uniformIndex??u.teamIndex);
       if(portrait.dataset.unit!==key){
         portrait.width=portrait.height=92;portrait.className="portrait";portrait.dataset.unit=key;
         const frame=document.createElement("canvas");frame.width=frame.height=92;
-        BattleArt.icon(frame,game.faction,UT[u.k].art||u.k,u.tier,u.teamIndex);
+        BattleArt.icon(frame,game.faction,UT[u.k].art||u.k,u.tier,u.uniformIndex??u.teamIndex);
         portrait.getContext("2d").drawImage(frame,15,5,62,62,0,0,92,92);
       }
       info.prepend(portrait);
@@ -5873,7 +5873,7 @@ const sharedControls={
     }else u.vx=u.vy=0;
     rememberSample(u.samples??=[],time,x,y);
    }else sampleSite(u,net,time,hp/maxHp,action!=="site");
-   Object.assign(u,{x,y,hp,maxHp,tier,face,nation:p.nation,teamIndex:i,teamColor:net.col(i),allied:p.team!=="N"&&p.team===me.team});
+   Object.assign(u,{x,y,hp,maxHp,tier,face,nation:p.nation,teamIndex:i,uniformIndex:p.color??i,teamColor:net.col(i),allied:p.team!=="N"&&p.team===me.team});
    if(BT[k]){
     if(row[11]!==u.queue[0]||row[12]<u.queueTime)u.trainingSamples=null;
     if(row[11]){

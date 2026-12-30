@@ -26,7 +26,14 @@ function seat(i,kind='human'){
 }
 function broadcast(r,m){for(const p of r.people)send(p.ws,m)}
 function lobby(r){
- const people=r.people.map(p=>({i:p.i,spot:p.spot||0,kind:p.kind,nation:p.nation,team:p.team,name:p.name,online:!!p.ws,ready:p.ready,dead:!!r.started&&!alive(p)}));
+ const taken=new Set(r.people.map(p=>p.color).filter(Number.isInteger));
+ const available=Array.from({length:8},(_,i)=>i).filter(i=>!taken.has(i));
+ const automatic=new Map();
+ for(const p of r.people){
+  if(p.color==null&&available.includes(p.i))automatic.set(p.i,available.splice(available.indexOf(p.i),1)[0]);
+ }
+ for(const p of r.people)if(p.color==null&&!automatic.has(p.i))automatic.set(p.i,available.shift());
+ const people=r.people.map(p=>({i:p.i,spot:p.spot||0,color:p.color??automatic.get(p.i),colorChoice:p.color??-1,kind:p.kind,nation:p.nation,team:p.team,name:p.name,online:!!p.ws,ready:p.ready,dead:!!r.started&&!alive(p)}));
  broadcast(r,{lobby:{code:r.code,people,opts:r.opts,started:r.started,result:r.result}});
 }
 function invalid(r){return r.people.every(p=>friendly(p,r.people[0]))}
@@ -57,6 +64,17 @@ function config(r,p,m){
    }
    return lobby(r)
   }
+ }
+ if(m.op==='color'){
+  const q=r.people[m.i];
+  if(!q||(q!==p&&!(host&&bots.includes(q.kind))))return;
+  if(!Number.isInteger(m.v)||m.v< -1||m.v>7)return;
+  if(m.v>=0&&r.people.some(v=>v!==q&&v.color===m.v)){
+   tell(p,'这个颜色已有玩家选择');return lobby(r);
+  }
+  q.color=m.v<0?null:m.v;
+  q.ready=false;
+  return lobby(r);
  }
  if(m.op==='spot'){
   const q=Number.isInteger(m.i)&&r.people[m.i];

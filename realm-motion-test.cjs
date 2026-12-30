@@ -83,6 +83,11 @@ async function test(browser){
  await a.waitForSelector('[data-op=spot] option[value="1"][selected]',{state:'attached'});
  if(population===200)await a.selectOption('[data-op=population]','200');
  await b.goto(a.url());await b.fill('#rName','Guest');await b.tap('#rEnter');
+ await a.selectOption('[data-op=color][data-i="0"]','2');
+ await b.waitForSelector('.rSeat[style*="#ffdf36"]');
+ assert(await b.locator('[data-op=color][data-i="1"] option[value="2"]').isDisabled());
+ await b.selectOption('[data-op=color][data-i="1"]','3');
+ await a.waitForSelector('.rSeat[style*="#7fee75"]');
  await b.tap('[data-act=ready]');await a.getByText('全员就绪',{exact:true}).waitFor();
  await a.tap('[data-act=start]');
  await Promise.all([a,b].map(p=>p.waitForSelector('#btnPause:visible')));
