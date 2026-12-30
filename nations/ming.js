@@ -23,7 +23,7 @@ nation("ming",{
   workshop:["军器局",{desc:"将军炮攻城 +25% · 火铳增伤 10%",siegeHit:1.25,forge:{who:"gun",x:1.1}}],
   guild:["密云马市",{desc:"训练骑兵便宜 12%",cheap:{who:"horse",gold:.88,food:.88}}],
   academy:["京卫武学"],wall:["蓟镇边墙"],gate:["京城券门"],tower:["京城箭楼"],
-  ballista:["城头炮台",{desc:"发炮轰击 · 射程 260 · 炸伤一片",range:260,dmg:40,rate:1.7,gun:true,splash:36}],
+  ballista:["城头炮台",{desc:"发炮轰击 · 射程 310 · 范围轰击 · 装填慢",range:310,dmg:68,rate:2.7,gun:true,splash:51,cost:{gold:355}}],
   beacon:["蓟镇空心敌台",{desc:"视野 480 · 敌近示警 · 周围 220 友军减伤 8%",watch:[480,"敌台"],cover:[220,.92]}],
   barricade:["连环拒马"],trap:["覆草陷坑"]
  },

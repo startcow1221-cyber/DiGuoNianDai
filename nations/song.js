@@ -6,7 +6,7 @@ nation("song",{
  name:"宋朝",crest:"宋",era:"王朝",leader:"tuhuo",
  colors:{color:"#3c5566",light:"#e2f1f2",cloth:"#5c7f88",dark:"#16252c",hud:"#3c5566"},
  points:["神臂破甲","突火喷焰","震雷轰击","砖城交子"],
- help:"宋城防生命多 15%。神臂弩手远射破重甲，突火枪手近距喷火会烧伤一片，尤其克制木构建筑。震天雷爆炸半径 72，投掷间隔 2.7 秒，适合轰击密集阵线。",
+ help:"宋城防生命多 15%。床子弩台射程 335，重矢穿过前排，可用投石车从射程外拆除。神臂弩手远射破重甲，突火枪手近距喷火会烧伤一片，尤其克制木构建筑。震天雷爆炸半径 72，投掷间隔 2.7 秒，适合轰击密集阵线。",
  foe:"qin",online:true,
  bonus:{fort:1.15},
  troops:["shenbi","tuhuo","zhentian"],
@@ -19,7 +19,7 @@ nation("song",{
   workshop:["军器监",{desc:"制造旋风炮 · 火器增伤 15%",forge:{who:["gun","zhentian"],x:1.15}}],
   guild:["益州交子务",{desc:"存款每 1000 金，每秒生 0.25 金，最多 0.8 · 有限",interest:[.00025,.8]}],
   academy:["武学"],wall:["包砖城垣"],gate:["里城门"],tower:["守城箭楼"],
-  ballista:["床子弩台",{desc:"大箭穿透两人 · 射程 265",range:265,dmg:25,rate:.9,piercing:true}],
+  ballista:["床子弩台",{desc:"射程 335 · 重矢穿透两人",range:335,dmg:58,rate:2.05,hp:510,cost:{gold:360},piercing:true}],
   beacon:["望火楼",{desc:"视野 480 · 敌近示警 · 周围 220 友军减伤 8%",watch:[480,"望火楼"],cover:[220,.92]}],
   barricade:["拒马枪"],trap:["覆薪陷坑"]
  },

@@ -1,4 +1,4 @@
-troop("wuzu","魏武卒","重甲前锋 · 不受迟滞",[464,54,44,66,48,2,226,92,1.1],{heavy:true,steadfast:true,rush:true,post:true,relic:"spear"});
+troop("wuzu","魏武卒","重甲前锋 · 不受迟滞",[515,54,44,62,51,2,241,98,1.1],{heavy:true,steadfast:true,rush:true,post:true,relic:"spear"});
 troop("cangtou","苍头","便宜 · 同伴越多打得越狠",[106,14,32,94,2,1,46,18,.8],{swarm:[70,.06,3],rush:true,relic:"blade"});
 troop("fenji","奋击","每 7 秒一次冲阵重击",[210,58,42,98,11,2,186,76,.9],{strike:{every:7,x:2.2,clip:["onslaught",.82],text:"奋击"},relic:"blade"});
 
