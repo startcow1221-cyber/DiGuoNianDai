@@ -133,3 +133,22 @@ for(const direct of [true,false]){
  assert(march.escort(m.squad,2,{x:200,y:10},true).stop);
 }
 console.log('混编行军、转向、巡逻、军医掩护与治疗通过',nations.length);
+// 逼近后排的骑兵由枪兵拦截，军医后撤，手动移动立即终止临时掩护。
+{
+ const {spawn,run,order,p,q}=fixture();
+ const m=spawn(p,'medic',1500,1500),s=spawn(p,'pike',1500,1550),v=spawn(q,'cavalry',1575,1500);
+ run(1);assert(m.x<1500);assert.equal(s.rescue?.target,v);
+ order([s,m],{op:'move',k:'move',x:1200,y:1500});
+ run(2);assert(!s.rescue&&s.x<1500&&m.x<1500);
+}
+// 友方前排牵制时骑兵绕到弓手侧翼，警戒令优先于侧击。
+{
+ const {spawn,run,order,p,q}=fixture();
+ const c=spawn(p,'cavalry',1500,1700);
+ spawn(p,'infantry',1570,1700);spawn(q,'infantry',1620,1700);
+ const a=spawn(q,'archer',1740,1700);
+ run(1);order([c],{op:'move',k:'advance',x:1900,y:1700});run(1);
+ assert.equal(c.wing?.target,a);assert(Math.abs(c.y-1700)>1);
+ order([c],{op:'halt',k:'hold'});const x=c.x;run(2);
+ assert(!c.wing&&c.x===x);
+}

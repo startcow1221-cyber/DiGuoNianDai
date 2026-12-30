@@ -6,6 +6,7 @@ const {chromium}=require('playwright');
 const {WebSocketServer}=require(require.resolve('ws',{paths:[__dirname+'/realtime']}));
 const realm=require('./realtime/realm.cjs');
 const root=__dirname+'/mobile';
+const crowd=process.argv.includes('--crowd');
 const server=http.createServer((req,res)=>{
  const file=req.url==='/'?'index.html':req.url.slice(1);
  if(!/^(index\.html|static\/[a-z0-9.-]+)$/.test(file)||!fs.existsSync(root+'/'+file)){
@@ -15,6 +16,10 @@ const server=http.createServer((req,res)=>{
  if(file.endsWith('.js')){
   data=Buffer.from(data.toString().replace('paintTime=performance.now();',`paintTime=performance.now();
   if(networkBattle?.ready){
+   if(${crowd}&&game.units.length>50){
+    if(!window.crowdAt){focusOn({x:2700,y:2700});window.crowdAt=paintTime}
+    (window.drawn??=[]).push([paintTime,game.units.length]);
+   }
    const u=game.units.find(u=>u.side==='player'&&u.k==='infantry');
    const b=game.buildings.find(b=>b.side==='player'&&b.k==='house'&&!b.built);
    (window.trace??=[]).push([paintTime,u?unitBlendXY(u,paintTime):null,b?(typeof siteProgress==='function'?siteProgress(b):b.progress):null,game.time]);
@@ -58,6 +63,10 @@ async function test(browser){
  const a=await page(),b=await page();
  await a.goto('http://127.0.0.1:'+server.address().port+'/');
  await a.tap('#ally');await a.waitForSelector('.rHall');
+ if(crowd){
+  const field=await a.locator('[data-op=field]').count();
+  if(field)await a.selectOption('[data-op=field]','realm');
+ }
  await a.selectOption('[data-op=spot][data-i="0"]','1');
  await a.waitForSelector('[data-op=spot] option[value="1"][selected]',{state:'attached'});
  await b.goto(a.url());await b.fill('#rName','Guest');await b.tap('#rEnter');
@@ -65,6 +74,32 @@ async function test(browser){
  await a.tap('[data-act=start]');
  await Promise.all([a,b].map(p=>p.waitForSelector('#btnPause:visible')));
  const room=[...realm.rooms.values()][0],me=room.people[0],{x,y}=me.hq;
+ if(crowd){
+  const {UT}=require('./realtime/realm-rules.json');
+  const orders=[];
+  for(const [i,p] of room.people.entries()){
+   const ids=[],side=i===0?-1:1;
+   let left=300-p.pop;
+   while(left>0){
+    const j=ids.length,k=['infantry','archer','guard','pike','medic','cavalry'][j%6];
+    const type=UT[k].pop<=left?k:'infantry',d=UT[type],id=++room.serial;
+    room.objects.set(id,{id,p,k:type,d,x:2700+side*(95+Math.floor(j/20)*23),y:2500+j%20*21,hp:d.hp,max:d.hp,base:d.hp,cd:0,tier:1,xp:0,q:[],paid:[]});
+    ids.push(id);left-=d.pop;
+   }
+   orders.push({op:'move',k:'advance',ids,x:2700-side*165,y:2700});
+  }
+  await until(()=>room.people.every(p=>p.pop===300),'双方各300人口');
+  room.people.forEach((p,i)=>realm.act(room,p,orders[i]));
+  await a.waitForTimeout(7000);
+  for(const page of [a,b]){
+   const draws=await page.evaluate(()=>window.drawn||[]);
+   assert(draws.length>30);
+   const gaps=draws.slice(1).map((row,i)=>row[0]-draws[i][0]).sort((x,y)=>x-y);
+   console.log({frames:draws.length,peakUnits:Math.max(...draws.map(x=>x[1])),p95:gaps[Math.floor(gaps.length*.95)],max:gaps.at(-1)});
+  }
+  assert(room.people.some(p=>p.kills>0));
+  assert.deepEqual(errors,[]);return;
+ }
  realm.act(room,me,{op:'build',ids:[me.units[0].id],x:x+128,y,k:'barracks'});
  async function until(condition,label){
   const deadline=Date.now()+15500;

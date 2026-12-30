@@ -1,5 +1,6 @@
 'use strict';
 // 规则取自各国资料。房间以 0.1 秒为一步，伤害、库存、经验只在服务器结算。
+const tactics=require('./formation.js');
 const Cavalry=require('./cavalry.js');
 const {UT,profiles}=require('./realm-rules.json');
 const profile=p=>profiles[p.nation];
@@ -54,6 +55,10 @@ function prepare(r,friendly){
   u.hit=u.rate=u.speed=u.guard=1;u.helpers=null;u.line=false;u.marked=false;
   u.still=!u.order&&u.action!=='move';
   if(u.building)continue;
+  if(u.k!=='worker'){
+   tactics.drill(u,u.p.nation,UT,visit=>r.near(u,104,v=>{if(!v.building&&u.p===v.p)visit(v)}),r.clock);
+   u.guard*=u.drill.guard;u.hit*=u.drill.hit;u.speed*=u.drill.speed;u.rate*=u.drill.rate;
+  }
   const n=profile(u.p);
   u.forest=!!n.woods&&(foot(u.k)||u.d.ambush)&&(r.land?r.land.type(u.x,u.y)==='forest':r.opts.tiles[Math.floor(u.y*5/r.opts.size)*5+Math.floor(u.x*5/r.opts.size)]===1);
   if(u.forest){u.hit*=n.woods.hit;u.guard*=n.woods.guard}
@@ -137,7 +142,7 @@ function attack(r,u,t,friendly){
    hit*=d.siege?2.3*(perk(p,'siegeHit')||1):.48;
    if(d.burns)hit*=t.d.timber?3:1.6;
   }else{
-   if(d.vsHorse&&t.d.horse)hit*=d.vsHorse;
+   if(d.vsHorse&&t.d.horse)hit*=d.vsHorse*(u.tier===3?1.25:1);
    if(d.antiArmor&&t.d.heavy)hit*=d.antiArmor;
    if(d.strike&&!(u.strikeAt>r.clock)){hit*=d.strike.x;u.strikeAt=r.clock+d.strike.every;u.action=d.strike.clip[0]}
    if(u.lurk!=null&&r.clock-u.lurk>=1.5)hit*=1.6;
@@ -152,7 +157,7 @@ function attack(r,u,t,friendly){
       hit*=.6;u.slow=r.clock+1.3;
       if(impact.braced)harm(impact.shield,u,34*2**(impact.shield.tier-1));
       if(u.hp<=0)return;
-     }else hit*=d.charge;
+     }else hit*=d.charge*(u.tier===3?1.2:1);
     }
    }
   }
@@ -168,6 +173,7 @@ function attack(r,u,t,friendly){
  };
  const pierce=d.pierce||d.piercing;
  const block=t.d.shield&&(d.ranged||u.building)&&!d.siege&&!pierce&&!d.splash&&!d.breaksShield;
+ u.blocked=!!block;
  impact(t,hit*(d.shots||1)*(block?(t.line?.5:t.d.block||.65):1));
  if(d.splash||d.sweep||pierce){
   const dx=t.x-u.x,dy=t.y-u.y;let rear;

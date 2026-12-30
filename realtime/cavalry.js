@@ -38,7 +38,7 @@
   function shove(v,side,primary){
    if(v.shockUntil>now)return;
    const armor=UT[v.k].siege?.18:UT[v.k].heavy?.58:UT[v.k].horse?.7:1;
-   const length=(limit===1?22:limit===2?34:limit===3?45:limit===4?55:68)*armor*(v.line?.72:1);
+   const length=(limit===1?22:limit===2?34:limit===3?45:limit===4?55:68)*armor*(v.line?.72:1)*(v.drill?.recoil||1);
    const lateral=primary?0:(side===0?(v.id%2?1:-1):Math.sign(side))*.72;
    const forward=primary?1:.43;
    v.recoilStep={x:(dx*forward-dy*lateral)*length,y:(dy*forward+dx*lateral)*length,left:.24};

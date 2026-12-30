@@ -1,5 +1,6 @@
 'use strict';
 // 群雄会战。房间时钟、库存、可见性、伤害、外交均由服务器裁决。
+const tactics=require('./formation.js');
 const Cavalry=require('./cavalry.js');
 const crypto=require('node:crypto');
 const {UT,buildingsByNation:BT,deposits,nations}=require('./realm-rules.json');
@@ -14,7 +15,7 @@ const rooms=new Map(),bots=['easy','normal','hard'],teams=['N','A','B'];
 const fx=require('./realm-effects.cjs');
 const {pack}=require('./realm-stream.cjs');
 const march=require('./march-controller.js');
-const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const dist=(a,b)=>Math.sqrt((a.x-b.x)**2+(a.y-b.y)**2);
 const send=(s,m)=>{if(s?.readyState===1&&s.bufferedAmount<150000)s.send(JSON.stringify(m))};
 const tell=(p,text)=>send(p.ws,{text});
 const alive=p=>p&&p.hq?.hp>0;
@@ -268,6 +269,7 @@ function orders(r,p,units,dest,kind,add){
  return slots.map(s=>kind==='attack'?{target:dest,lane:s.lane,squad:s.squad}:{...s,kind});
 }
 function assign(u,c){
+ u.evade=null;u.wing=null;u.focus=null;u.rescue=null;
  if(u.k==='worker'){
   u.returnMine=c.job?u.mine||u.returnMine:null;
   u.unloadOnly=!!c.unloadOnly;
@@ -298,10 +300,12 @@ function sweep(r){
   if(!grid.has(key))grid.set(key,[]);grid.get(key).push(u);
  }
  r.near=(o,range,fn)=>{
-  const x=Math.floor(o.x/200),y=Math.floor(o.y/200),k=Math.ceil(range/200);
-  for(let j=y-k;j<=y+k;j++)for(let i=x-k;i<=x+k;i++){
+  // 精确包围盒，减少短距离掩护和治疗查询扫描的格子。
+  const x0=Math.floor((o.x-range)/200),x1=Math.floor((o.x+range)/200);
+  const y0=Math.floor((o.y-range)/200),y1=Math.floor((o.y+range)/200),limit=range*range;
+  for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++){
    const list=grid.get(i+j*64);if(!list)continue;
-   for(const v of list)if((v.x-o.x)**2+(v.y-o.y)**2<=range*range)fn(v);
+   for(const v of list)if((v.x-o.x)**2+(v.y-o.y)**2<=limit)fn(v);
   }
  };
  for(const p of r.people)if(alive(p)){
@@ -310,10 +314,23 @@ function sweep(r){
    r.near(v,sight,u=>p.seen.add(u.id));
    for(const n of r.mines)if(dist(v,n)<sight)p.known.set(n.id,n.stock);
   }
+  // 单格四角都在视野内才整格标记，边界格仍逐个判断。覆盖过的格子不再重复扫描。
+  const covered=new Set();
   for(const u of [...p.units,...p.base]){
    const sight=u.k==='scout'||u.k==='beacon'?585:Math.max(380,u.d.sight||0,(u.d.range||0)+80);
-   r.near(u,sight,v=>p.seen.add(v.id));
-   for(const n of r.mines)if(dist(u,n)<sight)p.known.set(n.id,n.stock);
+   const limit=sight*sight;
+   for(let j=Math.floor((u.y-sight)/200);j<=Math.floor((u.y+sight)/200);j++)
+    for(let i=Math.floor((u.x-sight)/200);i<=Math.floor((u.x+sight)/200);i++){
+     const key=i+j*64,cell=grid.get(key);
+     if(!cell||covered.has(key))continue;
+     const dx=Math.abs(u.x-i*200-100),dy=Math.abs(u.y-j*200-100);
+     if(Math.max(0,dx-100)**2+Math.max(0,dy-100)**2>limit)continue;
+     if((dx+100)**2+(dy+100)**2<=limit){
+      for(const v of cell)p.seen.add(v.id);
+      covered.add(key);
+     }else for(const v of cell)if((v.x-u.x)**2+(v.y-u.y)**2<=limit)p.seen.add(v.id);
+    }
+   for(const n of r.mines)if((u.x-n.x)**2+(u.y-n.y)**2<sight*sight)p.known.set(n.id,n.stock);
   }
  }
  for(const p of r.people)for(const q of r.people)if(p!==q&&friendly(p,q)&&alive(q)&&alive(p)){
@@ -431,6 +448,72 @@ function work(r,u){
   u.harvest=0;u.cargo=Math.min(u.mine.stock,deposits[u.mine.ore].load);u.goods=goods(u.mine);u.mine.stock-=u.cargo;
  }
 }
+function openStep(r,u,x,y){
+ if(!inside(r,{x,y},14))return false;
+ if(!r.nav)return true;
+ const side=r.fort?r.posts[0].owner&&friendly(u.p,r.posts[0].owner):u.p.spot===1;
+ return r.nav.free(side?'player':'enemy',x,y)&&!['bridge','ford'].includes(r.land.type(x,y));
+}
+function dodge(r,u,foe){
+ const mode=u.hold?'hold':u.order?.kind||'idle';
+ if(!['idle','advance','patrol'].includes(mode))return false;
+ const point=u.evade?.until>r.clock?u.evade:tactics.evade(u,foe,u.d,r.clock,mode,(x,y)=>openStep(r,u,x,y));
+ if(!point||dist(u,point)<8)return false;
+ walk(r,u,point);return true;
+}
+// 仅推进和巡逻允许绕侧。前方要有友军接战，侧路不能撞进拒骑兵。
+function flank(r,u,front){
+ if(!u.d.charge||!['advance','patrol'].includes(u.order?.kind))return;
+ const valid=t=>t.hp>0&&!friendly(u.p,t.p)&&u.p.seen.has(t.id)&&dist(u,t)<315;
+ if(u.wing){
+  if(u.wing.until>r.clock&&valid(u.wing.target))return u.wing;
+  u.wing=null;
+ }
+ if(u.flankAfter>r.clock||front.building||front.d.ranged||front.d.support||dist(u,front)>175)return;
+ u.flankAfter=r.clock+1;
+ let engaged=false,target,range=290;
+ r.near(front,130,v=>{if(!v.building&&v.hp>0&&friendly(v.p,u.p)&&fx.foot(v.k))engaged=true});
+ if(!engaged)return;
+ r.near(u,range,v=>{
+  if(v.building||!(v.d.ranged||v.d.support)||!valid(v))return;
+  const gap=dist(u,v);if(gap<range&&gap>85){target=v;range=gap}
+ });
+ if(!target)return;
+ const dx=(target.x-u.x)/range,dy=(target.y-u.y)/range;
+ for(const side of (u.id%2?[1,-1]:[-1,1])){
+  const via={x:u.x+dx*range*.45-dy*side*94,y:u.y+dy*range*.45+dx*side*94};
+  if(dist(via,front)<76||!openStep(r,u,via.x,via.y))continue;
+  let danger=false;
+  const check=v=>{if(v.d.stopsCharge&&valid(v))danger=true};
+  r.near(via,78,check);r.near(target,70,check);
+  if(!danger){
+   u.flankAfter=r.clock+6;
+   return u.wing={target,via,until:r.clock+4};
+  }
+ }
+}
+// 后排告急就近调一名护卫，不改变队列或手动军令。
+function protect(r,u){
+ if(u.rescueAt>r.clock)return;
+ u.rescueAt=r.clock+.55;
+ let danger,closest=110;
+ r.near(u,110,v=>{
+  if(v.building||v.hp<=0||!v.d.dmg||v.d.ranged||friendly(u.p,v.p)||!u.p.seen.has(v.id))return;
+  const gap=dist(u,v);if(gap<closest){danger=v;closest=gap}
+ });
+ if(!danger||danger.screenedUntil>r.clock)return;
+ let guard,best=Infinity;
+ r.near(u,165,v=>{
+  if(v.p!==u.p||v.hp<=0||v.building||v.hold||v.rescue?.until>r.clock||
+    (v.order&&!['advance','patrol'].includes(v.order.kind))||!(v.d.shield||v.d.vsHorse))return;
+  const cost=dist(v,danger)-(danger.d.horse&&v.d.vsHorse?95:v.d.shield?50:0);
+  if(cost<best){guard=v;best=cost}
+ });
+ if(guard){
+  guard.rescue={target:danger,until:r.clock+1.3};
+  danger.screenedUntil=r.clock+1.3;
+ }
+}
 function fight(r,u){
  const p=u.p,d=u.d;
  if(u.recoilStep&&Cavalry.reel(u,.1,(x,y)=>{
@@ -466,19 +549,33 @@ function fight(r,u){
  }
  let foe=u.order?.target;
  if(foe&&(!p.seen.has(foe.id)||friendly(p,foe.p)||foe.hp<=0)){u.order=null;foe=null}
+ if(!u.building&&(d.ranged||d.support)&&u.order?.kind!=='move')protect(r,u);
  if(d.support){
   if(u.k==='medic'&&!u.cd){
    let hurt;r.near(u,d.range,v=>{
-    if(v!==u&&!v.building&&!v.d.siege&&friendly(v.p,p)&&v.hp>0&&v.hp<v.max&&(!hurt||v.hp/v.max<hurt.hp/hurt.max))hurt=v;
+    if(v!==u&&!v.building&&!v.d.siege&&friendly(v.p,p)&&v.hp>0&&v.hp<v.max&&(!hurt||tactics.triage(v,v.max)<tactics.triage(hurt,hurt.max)))hurt=v;
    });
-   if(hurt){const amount=Math.min(hurt.max-hurt.hp,19*2**(u.tier-1));hurt.hp+=amount;fx.earn(u,amount*.5);u.cd=d.atkCd;u.action='dress';
+   if(hurt){const amount=tactics.heal(u,hurt,hurt.max);hurt.hp+=amount;fx.earn(u,amount*.5);u.cd=d.atkCd;u.action='dress';
     // 和攻击事件共用视野过滤。第六项仅在治疗事件中表示本次实际恢复量。
     if(r.effects.length<120)r.effects.push([u.id,hurt.id,Math.round(hurt.x),Math.round(hurt.y),'dress',amount]);
    }
   }
+  if(u.k==='medic'&&!u.hold&&(!u.order||['advance','patrol'].includes(u.order.kind))){
+   let threat,closest=98;
+   r.near(u,98,v=>{
+    if(v.hp<=0||v.building||!v.d.dmg||friendly(p,v.p)||!p.seen.has(v.id))return;
+    const gap=dist(v,u);if(gap<closest){closest=gap;threat=v}
+   });
+   if(threat&&dodge(r,u,threat))return;
+  }
   if(!u.order)return;
+  // 撤退军令优先于随军护卫，不能为了回后排走向追兵。
+  if(u.order.kind==='move'){
+   if(dist(u,u.order)<10)arrived(u);else walk(r,u,u.order);
+   return;
+  }
   const attack=!!foe;
-  if(!attack&&u.order.squad&&u.order.kind!=='move'){
+  if(!attack&&u.order.squad){
    let closest=Infinity;
    r.near(u,275,v=>{
     if(v.hp<=0||friendly(p,v.p)||!p.seen.has(v.id))return;
@@ -495,29 +592,50 @@ function fight(r,u){
  }
  let best=Infinity;
  if(u.order?.kind==="move"){if(dist(u,u.order)<10)arrived(u);else walk(r,u,u.order);return}
- if(!foe)r.near(u,d.range+(u.building||u.hold?0:110),v=>{
-  if(v.hp<=0||friendly(p,v.p)||v.hidden&&!p.seen.has(v.id))return;
-  const score=dist(u,v)+(v.building?(d.siege?-250:45):0);
-  if(score<best){best=score;foe=v}
- });
+ if(!foe&&u.rescue&&u.rescue.until>r.clock&&!u.hold){
+  const t=u.rescue.target;
+  if(t.hp>0&&!friendly(t.p,p)&&p.seen.has(t.id)&&dist(u,t)<235)foe=t;
+  else u.rescue=null;
+ }
+ if(!foe){
+  const reach=d.range+(u.building||u.hold?0:110);
+  const focus=u.focus;
+  if(focus&&u.recheck>r.clock&&focus.hp>0&&!friendly(p,focus.p)&&p.seen.has(focus.id)&&dist(u,focus)<=reach)foe=focus;
+  else{
+   r.near(u,reach,v=>{
+    if(v.hp<=0||friendly(p,v.p)||!p.seen.has(v.id))return;
+    const gap=dist(u,v);
+    const score=gap+(v.building?(d.siege?-250:45):0)-(d.vsHorse&&v.d.horse?74:0)
+     -(d.shield&&!v.building&&!v.d.ranged&&v.d.dmg?26:0)+(gap>d.range?32:0);
+    if(score<best){best=score;foe=v}
+   });
+   u.focus=foe;u.recheck=r.clock+.25;
+  }
+  if(foe&&d.charge){
+   const wing=flank(r,u,foe);
+   if(wing){
+    if(wing.via&&dist(u,wing.via)>18)return walk(r,u,wing.via);
+    wing.via=null;foe=wing.target;
+   }
+  }
+ }
  if(!foe){
   if(u.order){if(dist(u,u.order)<10)arrived(u);else walk(r,u,u.order)}
   return;
  }
  if(dist(u,foe)>d.range+(foe.building?44:0)){if(!u.building&&!u.hold)walk(r,u,foe);return}
  if(u.cd>0||u.deployAt>r.clock){
-  if((d.kite||u.k==='rider'&&fx.profile(p).skirmish)&&['advance','patrol'].includes(u.order?.kind)&&fx.foot(foe.k)&&u.cd>.45){
-   const gap=dist(u,foe);
-   if(gap>1&&gap<125){
-    const x=clamp(r,u.x+(u.x-foe.x)*36/gap),y=clampY(r,u.y+(u.y-foe.y)*36/gap);
-    if(r.land?r.land.type(x,y)==='grass':!tile(r,{x,y}))walk(r,u,{x,y});
-   }
-  }
+  if(!u.building&&d.ranged&&!foe.building&&!foe.d.ranged&&!foe.d.support)dodge(r,u,foe);
   return;
  }
+ if(tactics.volley(u,p.nation,r.clock))return;
  u.cd=(d.atkCd||d.rate||1)/(1+.07*(u.tier-1));u.action='attack';u.face=u.x>foe.x?-1:1;
  u.rush=0;fx.attack(r,u,foe,friendly);
- if(r.effects.length<120)r.effects.push([u.id,foe.id,Math.round(foe.x),Math.round(foe.y),u.action,u.rush]);
+ if(r.effects.length<120){
+  const event=[u.id,foe.id,Math.round(foe.x),Math.round(foe.y),u.action,u.rush];
+  if(u.blocked)event.push(1);
+  r.effects.push(event);
+ }
 }
 function bot(r,p){
  const rank=bots.indexOf(p.kind),base=p.base,crew=p.units.filter(v=>v.k==='worker'),army=p.units.filter(v=>v.k!=='worker');
