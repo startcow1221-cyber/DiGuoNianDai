@@ -881,9 +881,9 @@ function makeUnit(k, side, x, y) {
     cd: 0, carry: 0, carryKind: null, gatherT: 0, slowT: 0, vx: 0, vy: 0, face: 1 };
 }
 const levels={
- easy:{name:"初战",note:"稳守发展 · 最多集结100兵，进攻较晚",target:100,workers:12,jobs:2,camps:2,margin:5,buildGap:5,trainGap:4,survey:75,siege:2,raid:240,wave:260,interval:115,raidGap:110,reaction:.9,scout:65},
- normal:{name:"标准",note:"争矿控桥 · 最多集结180兵，伺机反攻",target:180,workers:18,jobs:3,camps:3,margin:9,buildGap:3,trainGap:1.5,survey:54,siege:4,raid:120,wave:165,interval:76,raidGap:55,reaction:.5,scout:34},
- hard:{name:"百战",note:"百战 · 快速征兵、双路进攻、争夺资源",target:300,workers:36,jobs:7,camps:10,margin:30,buildGap:1,trainGap:.4,survey:16,siege:7,raid:40,wave:62,interval:29,raidGap:29,reaction:.3,scout:19},
+ easy:{name:"简单",note:"稳守发展 · 最多集结100兵，进攻较晚",target:100,workers:12,jobs:2,camps:2,margin:5,buildGap:5,trainGap:4,survey:75,siege:2,raid:240,wave:260,interval:115,raidGap:110,reaction:.9,scout:65},
+ normal:{name:"普通",note:"争矿控桥 · 最多集结180兵，伺机反攻",target:180,workers:18,jobs:3,camps:3,margin:9,buildGap:3,trainGap:1.5,survey:54,siege:4,raid:120,wave:165,interval:76,raidGap:55,reaction:.5,scout:34},
+ hard:{name:"困难",note:"快速征兵、双路进攻、争夺资源",target:300,workers:36,jobs:7,camps:10,margin:30,buildGap:1,trainGap:.4,survey:16,siege:7,raid:40,wave:62,interval:29,raidGap:29,reaction:.3,scout:19},
  hell:{name:"地狱",note:"速攻夺矿 · 双桥夹击 · 高速征兵",target:420,workers:44,jobs:8,camps:12,margin:40,buildGap:.65,trainGap:.25,survey:10,siege:10,raid:28,wave:42,interval:24,raidGap:18,reaction:.25,scout:12}
 };
 let selectedLevel="normal";
@@ -1462,7 +1462,7 @@ function showReport(win){
     ["妙手回春","军医恢复生命",healing,500],
     ["以少胜多","获胜，击败至少 10 人且不少于损失两倍",win?game.kills:0,Math.max(10,game.losses*2)],
     ["固若金汤","获胜且未损失建筑",+(win&&!game.lostBuildings),1],
-    ["百战扬名","百战难度获胜",+(win&&advancedAI()),1],
+    ["百战扬名","困难或地狱难度获胜",+(win&&advancedAI()),1],
     ["踏勘山河","斥候探明新区域（格）",r.byType.scout?.explored||0,2200],
     ["寸土必争","成功占领或夺回桥梁",r.taken,2],
     ["坚城劲弩","城防设施击败敌方单位",r.defenseKills,12]
@@ -1481,7 +1481,7 @@ function showReport(win){
   const detail=u=>[u.cargo&&"交付 "+u.cargo+" 资源",u.k==="worker"&&r.repairs&&"维修 "+Math.round(r.repairs),
     u.healed&&"治疗 "+Math.round(u.healed),u.explored&&"探明 "+u.explored+" 格",u.blocked&&"减伤 "+Math.round(u.blocked),u.assists&&"助攻 "+u.assists].filter(Boolean).join(" · ");
   const challenge=duel()?"再战双桥河谷，争夺两桥补给。":!win?(game.lostBuildings>=3?"先留守军护住城门，击退进攻再渡河。":!r.taken?"派斥候驻桥 8 秒，争取持续补给。":!r.firstBreach?"用盾剑兵掩护投石车，先拆外围塔楼。":"调集第二梯队，接替攻城部队。"):
-    game.level!=="hard"?"试试"+(game.level==="easy"?"标准":"百战")+"难度，防范更早的骑兵偷袭。":r.both<30?"同时控制南北桥，累计供给 30 秒。":"守住全部建筑，再争取更快的胜利。";
+    !advancedAI()?"试试"+(game.level==="easy"?"普通":"困难")+"难度，防范更早的骑兵偷袭。":r.both<30?"同时控制南北桥，累计供给 30 秒。":"守住全部建筑，再争取更快的胜利。";
   const stat=(k,v)=>`<div><b>${v}</b><small>${k}</small></div>`;
   const overview=`<div class="totals">${stat("击败单位",game.kills)}${stat("损失单位",game.losses)}${stat("摧毁建筑",game.demolished)}${stat("损失建筑",game.lostBuildings)}</div>
     <div class="recap"><strong>${game.mission?.reason||(win?"敌方":"我方")+"王宫陷落"}</strong>　首次交锋 ${clockText(r.firstContact)}<br>
