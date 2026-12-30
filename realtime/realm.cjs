@@ -5,7 +5,7 @@ const tactics=require('./formation.js');
 const Cavalry=require('./cavalry.js');
 const crypto=require('node:crypto');
 const {UT,buildingsByNation:BT,deposits,nations}=require('./realm-rules.json');
-const {riverValley,battlefieldNav,layout}=require('./valley.cjs');
+const {riverValley,battlefieldNav,separateTroops,troopRadius,layout}=require('./valley.cjs');
 const {WORLD_W,WORLD_H,TW,TH}=layout;
 const fort=require('./fort.cjs');
 const sevenLand=require('./seven.js');
@@ -37,15 +37,11 @@ function lobby(r){
  broadcast(r,{lobby:{code:r.code,people,opts:r.opts,started:r.started,result:r.result}});
 }
 function invalid(r){return r.people.every(p=>friendly(p,r.people[0]))}
-function maxPopulation(r){
- return r.people.length===2&&r.opts.population===200?200:120;
-}
 function config(r,p,m){
  const host=p.i===0;
  const historic=r.opts.field==='seven'&&r.opts.mode==='historic';
  if(host&&r.opts.field==='seven'&&m.op==='mode'&&['free','historic'].includes(m.v)){
   r.opts.mode=m.v;
-  if(m.v==='historic')r.opts.population=120;
   if(m.v==='historic')while(r.people.length<7)r.people.push(seat(r.people.length,'normal'));
   for(const q of r.people){
    q.spot=m.v==='historic'?q.i+1:0;
@@ -104,9 +100,7 @@ function config(r,p,m){
    if(r.people.slice(m.v).some(q=>q.token))return tell(p,'请先让末尾席位的玩家离房');
    r.people.length=Math.min(m.v,r.people.length);
    while(r.people.length<m.v)r.people.push(seat(r.people.length,'normal'));
-   if(r.people.length>2)r.opts.population=120;
-  }else if(m.op==='population'&&[120,200].includes(m.v)&&(m.v===120||r.people.length===2))r.opts.population=m.v;
-  else if(m.op==='team'&&Number.isInteger(m.i)&&teams.includes(m.v)&&r.people[m.i])r.people[m.i].team=m.v;
+  }else if(m.op==='team'&&Number.isInteger(m.i)&&teams.includes(m.v)&&r.people[m.i])r.people[m.i].team=m.v;
   else if(m.op==='kind'&&Number.isInteger(m.i)&&m.i>0&&['human',...bots].includes(m.v)&&r.people[m.i]){
    if(r.people[m.i].token)return tell(p,'此席位已有玩家');
    if(!historic)r.people[m.i].spot=0;r.people[m.i].kind=m.v;r.people[m.i].name=null;
@@ -251,7 +245,7 @@ function act(r,p,m){
  }
  if(m.op==='train'){if(!train(p,b,m.k))tell(p,'检查资源、人口和训练队列');return}
  if(m.op==='cancel'&&b?.p===p&&b.hp>0&&b.q.length){p.pop-=UT[b.q.pop()].pop;const cost=b.paid.pop();p.gold+=cost.gold;p.food+=cost.food||0;if(!b.q.length)b.time=0;return}
- const ids=Array.isArray(m.ids)?new Set(m.ids.slice(0,maxPopulation(r))):new Set();
+ const ids=Array.isArray(m.ids)?new Set(m.ids):new Set();
  const units=p.units.filter(u=>ids.has(u.id)&&u.hp>0);
  if(!units.length&&m.op==='build'&&!ids.size&&inside(r,m))units.push(...p.units.filter(u=>u.k==='worker'&&!u.job).sort((a,b)=>dist(a,m)-dist(b,m)).slice(0,1));
  if(!units.length)return tell(p,'请先选择可用单位');
@@ -324,7 +318,7 @@ function sweep(r){
   }
   if(u.building){
    r.buildings.push(u);u.p.base.push(u);
-   if(u.k==='house'&&!u.site)u.p.cap=Math.min(maxPopulation(r),u.p.cap+5);
+   if(u.k==='house'&&!u.site)u.p.cap+=u.d.pop;
    for(const k of u.q)u.p.pop+=UT[k].pop;
   }else{u.p.units.push(u);u.p.pop+=u.d.pop}
   const key=Math.floor(u.x/200)+64*Math.floor(u.y/200);
@@ -705,7 +699,7 @@ function bot(r,p){
   if(sorted.length){w.mine=sorted[0];if(kind==='food')farms++}
  }
  const plan=['barracks','rangeCamp','tower','stable','workshop','barracks','tower','rangeCamp','barracks'];
- const k=p.cap-p.pop<4&&p.cap<maxPopulation(r)?'house':plan.find((v,i)=>count(v)<plan.slice(0,i+1).filter(q=>q===v).length);
+ const k=p.cap-p.pop<4?'house':plan.find((v,i)=>count(v)<plan.slice(0,i+1).filter(q=>q===v).length);
  let save=0;
  if(free.length&&k&&base.filter(b=>b.site).length<2){
   save=BT[p.nation][k].cost.gold;
@@ -828,6 +822,12 @@ function tick(r){
   for(const u of [...p.base,...p.units])if(u.hp>0&&alive(p))fight(r,u);
 
  }
+ const troops=r.people.flatMap(p=>p.units);
+ separateTroops(troops,u=>troopRadius(u.k,u.d,['bridge','ford'].includes(r.land?.type(u.x,u.y))),(u,x,y)=>{
+  if(!inside(r,{x,y},14))return false;
+  if(r.nav&&!r.nav.free(u.side||'enemy',x,y))return false;
+  return !r.walls.some(b=>!(b.k==='gate'&&friendly(u.p,b.p))&&Math.abs(x-b.x)<64&&Math.abs(y-b.y)<48);
+ });
  for(const p of r.people)if(!alive(p)&&!p.down){p.down=true;lobby(r);broadcast(r,{text:p.name+' 王宫失守'})}
  win(r);frames(r,!r.result&&Math.round(r.clock*10)%2===1);
 }
@@ -861,7 +861,7 @@ function attach(ws){
  const reject=fatal=>{send(ws,{fatal});ws.close(1008)};
  ws.on('error',()=>ws.terminate());
  ws.on('message',(raw,binary)=>{
-  if(binary||raw.length>3500)return ws.terminate();
+  if(binary||raw.length>(r?.started?128*1024:3500))return ws.terminate();
   ws.last=Date.now();
   if(ws.last-at>=1000){budget=0;at=ws.last}
   if(++budget>35)return ws.terminate();

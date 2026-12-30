@@ -1856,7 +1856,7 @@ function updateUnits(dt) {
   cleanTraces();
   const hazards=game.buildings.filter(b=>b.trap||b.slowField);
   nav.sync(game.buildings);
-  nav.separate(game.units);indexTroops();contacts.clear();
+  nav.separate(game.units,UT);indexTroops();contacts.clear();
   formations();
   const homes={player:hqOf("player"),enemy:hqOf("enemy")};
   for(const u of game.units){

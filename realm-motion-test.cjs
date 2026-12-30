@@ -81,7 +81,6 @@ async function test(browser){
  }
  await a.selectOption('[data-op=spot][data-i="0"]','1');
  await a.waitForSelector('[data-op=spot] option[value="1"][selected]',{state:'attached'});
- if(population===200)await a.selectOption('[data-op=population]','200');
  await b.goto(a.url());await b.fill('#rName','Guest');await b.tap('#rEnter');
  await a.selectOption('[data-op=color][data-i="0"]','2');
  await b.waitForSelector('.rSeat[style*="#ffdf36"]');

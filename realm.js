@@ -173,12 +173,11 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
      <div class="rRules">
       <label>人数${select('size',Object.fromEntries(Array.from({length:count-1},(_,i)=>[i+2,i+2+' 人'])),r.people.length,'',!host||historic)}</label>
       <label>尺寸${tiger()?'<span>6400 × 4800</span>':isRiver()?'<span>3328 × 1536</span>':select('map',{4200:'紧凑 4200',5400:'辽阔 5400',6600:'超大 6600'},r.opts.size,'',!host)}</label>
-      <label>人口${select('population',r.people.length===2?{'120':'120 · 标准','200':'200 · 试验'}:{'120':'120'},r.opts.population??120,'',!host||r.people.length!==2)}</label>
       <label>资源${select('rich',{'1':'标准 ×1','1.5':'丰饶 ×1.5','2':'富庶 ×2'},r.opts.rich,'',!host)}</label>
      </div>
     </aside>
    </div>
-   <footer><small>${host?'切换席位可增减电脑，改配置后需重新准备':'可自选国家，队伍由房主安排'}<br>独立可协商结盟 · 每方上限 ${r.opts.population??120} 人口</small>
+   <footer><small>${host?'切换席位可增减电脑，改配置后需重新准备':'可自选国家，队伍由房主安排'}<br>独立可协商结盟 · 民房 +10 人口</small>
     <button data-act="copy">复制邀请</button><button class="rGold" data-act="${host?'start':'ready'}">${host?'开战':me.ready?'取消准备':'准备'}</button></footer></div>`;
   view.querySelectorAll('[data-portrait]').forEach(canvas=>{
    const f=canvas.dataset.portrait;
@@ -202,7 +201,7 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
  }
  root.onchange=e=>{
   const {op,i}=e.target.dataset;if(!room||!op)return;
-  send({op,i:Number(i),v:['map','rich','size','spot','origin','population','color'].includes(op)?Number(e.target.value):e.target.value});
+  send({op,i:Number(i),v:['map','rich','size','spot','origin','color'].includes(op)?Number(e.target.value):e.target.value});
  };
  const mine=()=>room.people[seat],ally=p=>p.i===seat||p.team!=='N'&&p.team===mine().team;
  const button=(a,t,id='')=>'<button data-act="'+a+'" data-id="'+id+'">'+t+'</button>';

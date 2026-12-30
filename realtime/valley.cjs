@@ -19,6 +19,35 @@ function riverValley(){
   }
   return {type,buildable,river,ridges,woods,bridges};
 }
+function separateTroops(units,footprint,canStep,strength=.52){
+ const bins=new Map(),cell=54;
+ for(const u of units){
+  if(u.hp<=0)continue;
+  const gx=Math.floor(u.x/cell),gy=Math.floor(u.y/cell);
+  const radius=footprint(u);
+  for(let y=gy-1;y<=gy+1;y++)for(let x=gx-1;x<=gx+1;x++){
+   const list=bins.get(x+256*y);
+   if(!list)continue;
+   for(const [v,other] of list){
+    const dx=u.x-v.x,dy=u.y-v.y,min=radius+other;
+    const square=dx*dx+dy*dy;
+    if(square>=min*min)continue;
+    const d=Math.sqrt(square),push=Math.min(6,(min-d)*strength);
+    const ax=d>1e-6?dx/d:Math.cos(u.id),ay=d>1e-6?dy/d:Math.sin(u.id);
+    const ux=u.x+ax*push,uy=u.y+ay*push,vx=v.x-ax*push,vy=v.y-ay*push;
+    if(canStep(u,ux,uy)){u.x=ux;u.y=uy}
+    if(canStep(v,vx,vy)){v.x=vx;v.y=vy}
+   }
+  }
+  const key=Math.floor(u.x/cell)+256*Math.floor(u.y/cell);
+  if(!bins.has(key))bins.set(key,[]);
+  bins.get(key).push([u,radius]);
+ }
+}
+function troopRadius(kind,spec,narrow){
+ const radius=spec?.horse?21:spec?.siege?23:kind==='worker'?10:14;
+ return narrow?radius*.72:radius;
+}
 function battlefieldNav(width,height,terrain=riverValley()) {
   const size=16, cols=Math.ceil(width/size), rows=Math.ceil(height/size), count=cols*rows;
   const cell=(x,y)=>Math.floor(y/size)*cols+Math.floor(x/size);
@@ -219,11 +248,7 @@ function battlefieldNav(width,height,terrain=riverValley()) {
     }
     u.vx=u.vy=0;return true;
   }
-  function separate(units){
-    const bins=new Map();
-    function shift(u,dx,dy){
-      if(free(u.side,u.x+dx,u.y+dy)){u.x+=dx;u.y+=dy}
-    }
+  function separate(units,types){
     for(const u of units){
       if(!free(u.side,u.x,u.y)){
         // 新建筑完工或出生点落在建筑内，移到最近空地。
@@ -235,24 +260,13 @@ function battlefieldNav(width,height,terrain=riverValley()) {
           if(free(u.side,u.x,u.y))break;
         }
       }
-      const key=Math.floor(u.x/24)+256*Math.floor(u.y/24);
-      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
-        const near=bins.get(key+i+256*j);
-        if(!near)continue;
-        for(const v of near){
-          const dx=u.x-v.x,dy=u.y-v.y,d=Math.hypot(dx,dy);
-          if(d>=20)continue;
-          const f=(20-d)*.17, a=d?dx/d:Math.cos(u.id),b=d?dy/d:Math.sin(u.id);
-          shift(u,a*f,b*f);shift(v,-a*f,-b*f);
-        }
-      }
-      if(!bins.has(key))bins.set(key,[]);
-      bins.get(key).push(u);
     }
+    separateTroops(units,u=>troopRadius(u.k,types[u.k],['bridge','ford'].includes(terrain.type(u.x,u.y))),
+      (u,x,y)=>free(u.side,x,y),.27);
   }
   return {sync,move,separate,free};
 }
 
 
 
-module.exports={riverValley,battlefieldNav,layout:{"WORLD_W":3328,"WORLD_H":1536,"PLAYER_BASE":[["hq",3,10],["house",1,9],["house",1,12],["goldvault",2,13],["grainvault",2,8],["barracks",6,9],["rangeCamp",3,8],["stable",6,11],["academy",4,7],["wall",7,7],["wall",7,8],["gate",7,9],["wall",7,10],["wall",7,11],["wall",7,12],["tower",8,8],["tower",8,11],["ballista",8,10],["beacon",6,7]],"ENEMY_BASE":[["hq",22,5],["house",24,5],["house",24,3],["goldvault",23,2],["grainvault",23,7],["barracks",19,5],["rangeCamp",20,6],["stable",21,4],["academy",21,8],["wall",18,3],["wall",18,4],["gate",18,5],["wall",18,6],["wall",18,7],["tower",17,4],["tower",17,7],["ballista",17,5]],"RESOURCE_NODES":[{"ore":"copper","gx":5,"gy":11,"kind":"gold"},{"ore":"copper","gx":20,"gy":4,"kind":"gold"},{"ore":"grain","gx":4,"gy":9,"kind":"food"},{"ore":"grain","gx":21,"gy":6,"kind":"food"},{"ore":"silver","gx":8,"gy":4,"kind":"gold"},{"ore":"silver","gx":17,"gy":11,"kind":"gold"},{"ore":"harvest","gx":8,"gy":13,"kind":"food"},{"ore":"harvest","gx":17,"gy":2,"kind":"food"},{"ore":"gold","gx":11,"gy":9,"kind":"gold"},{"ore":"gold","gx":14,"gy":6,"kind":"gold"},{"ore":"harvest","gx":10,"gy":4,"kind":"food"},{"ore":"harvest","gx":15,"gy":11,"kind":"food"}],"TW":128,"TH":96,"posts":[{"kind":"mine","name":"金脉","art":"goldmine","bonus":"共 1200 金 · 每秒 +2","landmark":"山麓","x":1050,"y":205,"duration":6,"owner":null,"claim":null,"progress":0},{"kind":"mine","name":"金脉","art":"goldmine","bonus":"共 1200 金 · 每秒 +2","landmark":"山麓","x":2278,"y":1331,"duration":6,"owner":null,"claim":null,"progress":0},{"kind":"food","name":"粮仓","art":"grainvault","bonus":"共 1200 粮 · 每秒 +2","landmark":"河湾","x":1360,"y":1416,"duration":6,"owner":null,"claim":null,"progress":0},{"kind":"food","name":"粮仓","art":"grainvault","bonus":"共 1200 粮 · 每秒 +2","landmark":"河湾","x":1968,"y":120,"duration":6,"owner":null,"claim":null,"progress":0},{"kind":"watch","name":"望楼","art":"beacon","bonus":"照亮渡口周边","landmark":"桥畔","x":1460,"y":550,"duration":6,"owner":null,"claim":null,"progress":0},{"kind":"watch","name":"望楼","art":"beacon","bonus":"照亮渡口周边","landmark":"桥畔","x":1868,"y":986,"duration":6,"owner":null,"claim":null,"progress":0},{"kind":"relic","name":"遗迹","art":"academy","bonus":"一次 +120 金、60 粮","landmark":"古道","x":1500,"y":112,"duration":3,"owner":null,"claim":null,"progress":0},{"kind":"relic","name":"遗迹","art":"academy","bonus":"一次 +120 金、60 粮","landmark":"古道","x":1828,"y":1424,"duration":3,"owner":null,"claim":null,"progress":0},{"kind":"camp","name":"流民营","art":"house","bonus":"救援 1 名农夫","landmark":"林外","x":1010,"y":1435,"duration":3,"owner":null,"claim":null,"progress":0},{"kind":"camp","name":"流民营","art":"house","bonus":"救援 1 名农夫","landmark":"林外","x":2318,"y":101,"duration":3,"owner":null,"claim":null,"progress":0}]}};
+module.exports={riverValley,battlefieldNav,separateTroops,troopRadius,layout:{"WORLD_W":3328,"WORLD_H":1536,"PLAYER_BASE":[["hq",3,10],["house",1,9],["house",1,12],["goldvault",2,13],["grainvault",2,8],["barracks",6,9],["rangeCamp",3,8],["stable",6,11],["academy",4,7],["wall",7,7],["wall",7,8],["gate",7,9],["wall",7,10],["wall",7,11],["wall",7,12],["tower",8,8],["tower",8,11],["ballista",8,10],["beacon",6,7]],"ENEMY_BASE":[["hq",22,5],["house",24,5],["house",24,3],["goldvault",23,2],["grainvault",23,7],["barracks",19,5],["rangeCamp",20,6],["stable",21,4],["academy",21,8],["wall",18,3],["wall",18,4],["gate",18,5],["wall",18,6],["wall",18,7],["tower",17,4],["tower",17,7],["ballista",17,5]],"RESOURCE_NODES":[{"ore":"copper","gx":5,"gy":11,"kind":"gold"},{"ore":"copper","gx":20,"gy":4,"kind":"gold"},{"ore":"grain","gx":4,"gy":9,"kind":"food"},{"ore":"grain","gx":21,"gy":6,"kind":"food"},{"ore":"silver","gx":8,"gy":4,"kind":"gold"},{"ore":"silver","gx":17,"gy":11,"kind":"gold"},{"ore":"harvest","gx":8,"gy":13,"kind":"food"},{"ore":"harvest","gx":17,"gy":2,"kind":"food"},{"ore":"gold","gx":11,"gy":9,"kind":"gold"},{"ore":"gold","gx":14,"gy":6,"kind":"gold"},{"ore":"harvest","gx":10,"gy":4,"kind":"food"},{"ore":"harvest","gx":15,"gy":11,"kind":"food"}],"TW":128,"TH":96,"posts":[{"kind":"mine","name":"金脉","art":"goldmine","bonus":"共 1200 金 · 每秒 +2","landmark":"山麓","x":1050,"y":205,"duration":6,"owner":null,"claim":null,"progress":0},{"kind":"mine","name":"金脉","art":"goldmine","bonus":"共 1200 金 · 每秒 +2","landmark":"山麓","x":2278,"y":1331,"duration":6,"owner":null,"claim":null,"progress":0},{"kind":"food","name":"粮仓","art":"grainvault","bonus":"共 1200 粮 · 每秒 +2","landmark":"河湾","x":1360,"y":1416,"duration":6,"owner":null,"claim":null,"progress":0},{"kind":"food","name":"粮仓","art":"grainvault","bonus":"共 1200 粮 · 每秒 +2","landmark":"河湾","x":1968,"y":120,"duration":6,"owner":null,"claim":null,"progress":0},{"kind":"watch","name":"望楼","art":"beacon","bonus":"照亮渡口周边","landmark":"桥畔","x":1460,"y":550,"duration":6,"owner":null,"claim":null,"progress":0},{"kind":"watch","name":"望楼","art":"beacon","bonus":"照亮渡口周边","landmark":"桥畔","x":1868,"y":986,"duration":6,"owner":null,"claim":null,"progress":0},{"kind":"relic","name":"遗迹","art":"academy","bonus":"一次 +120 金、60 粮","landmark":"古道","x":1500,"y":112,"duration":3,"owner":null,"claim":null,"progress":0},{"kind":"relic","name":"遗迹","art":"academy","bonus":"一次 +120 金、60 粮","landmark":"古道","x":1828,"y":1424,"duration":3,"owner":null,"claim":null,"progress":0},{"kind":"camp","name":"流民营","art":"house","bonus":"救援 1 名农夫","landmark":"林外","x":1010,"y":1435,"duration":3,"owner":null,"claim":null,"progress":0},{"kind":"camp","name":"流民营","art":"house","bonus":"救援 1 名农夫","landmark":"林外","x":2318,"y":101,"duration":3,"owner":null,"claim":null,"progress":0}]}};

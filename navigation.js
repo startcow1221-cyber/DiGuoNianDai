@@ -19,6 +19,35 @@ function riverValley(){
   }
   return {type,buildable,river,ridges,woods,bridges};
 }
+function separateTroops(units,footprint,canStep,strength=.52){
+ const bins=new Map(),cell=54;
+ for(const u of units){
+  if(u.hp<=0)continue;
+  const gx=Math.floor(u.x/cell),gy=Math.floor(u.y/cell);
+  const radius=footprint(u);
+  for(let y=gy-1;y<=gy+1;y++)for(let x=gx-1;x<=gx+1;x++){
+   const list=bins.get(x+256*y);
+   if(!list)continue;
+   for(const [v,other] of list){
+    const dx=u.x-v.x,dy=u.y-v.y,min=radius+other;
+    const square=dx*dx+dy*dy;
+    if(square>=min*min)continue;
+    const d=Math.sqrt(square),push=Math.min(6,(min-d)*strength);
+    const ax=d>1e-6?dx/d:Math.cos(u.id),ay=d>1e-6?dy/d:Math.sin(u.id);
+    const ux=u.x+ax*push,uy=u.y+ay*push,vx=v.x-ax*push,vy=v.y-ay*push;
+    if(canStep(u,ux,uy)){u.x=ux;u.y=uy}
+    if(canStep(v,vx,vy)){v.x=vx;v.y=vy}
+   }
+  }
+  const key=Math.floor(u.x/cell)+256*Math.floor(u.y/cell);
+  if(!bins.has(key))bins.set(key,[]);
+  bins.get(key).push([u,radius]);
+ }
+}
+function troopRadius(kind,spec,narrow){
+ const radius=spec?.horse?21:spec?.siege?23:kind==='worker'?10:14;
+ return narrow?radius*.72:radius;
+}
 function battlefieldNav(width,height,terrain=riverValley()) {
   const size=16, cols=Math.ceil(width/size), rows=Math.ceil(height/size), count=cols*rows;
   const cell=(x,y)=>Math.floor(y/size)*cols+Math.floor(x/size);
@@ -219,11 +248,7 @@ function battlefieldNav(width,height,terrain=riverValley()) {
     }
     u.vx=u.vy=0;return true;
   }
-  function separate(units){
-    const bins=new Map();
-    function shift(u,dx,dy){
-      if(free(u.side,u.x+dx,u.y+dy)){u.x+=dx;u.y+=dy}
-    }
+  function separate(units,types){
     for(const u of units){
       if(!free(u.side,u.x,u.y)){
         // 新建筑完工或出生点落在建筑内，移到最近空地。
@@ -235,20 +260,9 @@ function battlefieldNav(width,height,terrain=riverValley()) {
           if(free(u.side,u.x,u.y))break;
         }
       }
-      const key=Math.floor(u.x/24)+256*Math.floor(u.y/24);
-      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
-        const near=bins.get(key+i+256*j);
-        if(!near)continue;
-        for(const v of near){
-          const dx=u.x-v.x,dy=u.y-v.y,d=Math.hypot(dx,dy);
-          if(d>=20)continue;
-          const f=(20-d)*.17, a=d?dx/d:Math.cos(u.id),b=d?dy/d:Math.sin(u.id);
-          shift(u,a*f,b*f);shift(v,-a*f,-b*f);
-        }
-      }
-      if(!bins.has(key))bins.set(key,[]);
-      bins.get(key).push(u);
     }
+    separateTroops(units,u=>troopRadius(u.k,types[u.k],['bridge','ford'].includes(terrain.type(u.x,u.y))),
+      (u,x,y)=>free(u.side,x,y),.27);
   }
   return {sync,move,separate,free};
 }
