@@ -1,12 +1,12 @@
-troop("bastion","守塞卒","站定时减伤 30% · 拒骑",[268,27,42,60,24,1,126,50,1],{shield:true,steady:.7,brace:true,vsHorse:1.6,stopsCharge:true,rush:true,post:true,relic:"shield"});
+troop("bastion","守塞卒","站定减伤 38% · 拒骑",[286,32,42,60,24,1,126,50,1],{shield:true,steady:.62,brace:true,vsHorse:1.95,stopsCharge:true,rush:true,post:true,relic:"shield"});
 troop("mason","筑城卒","周围城池每秒修复 6 生命",[118,0,140,74,0,1,95,40,1.4],{act:["tamp",1.4],aura:{mend:[6,12,24]}});
-troop("dare","死士","每 9 秒一次突袭重伤",[176,56,33,110,6,1,150,60,.85],{strike:{every:9,x:2.4,clip:["ambush",.86],text:"突袭"},relic:"blade"});
+troop("dare","死士","每 9 秒一次突袭重伤",[176,56,33,110,6,1,150,60,.85],{strike:{every:9,x:2.75,clip:["ambush",.86],text:"突袭"},relic:"blade"});
 
 nation("yan",{
  name:"燕国",crest:"燕",era:"战国",leader:"bastion",
  colors:{color:"#2c4a8a",light:"#eaf0f2",cloth:"#3a5c9c",dark:"#14203f",hud:"#2c4a8a"},
  points:["守塞坚阵","筑城修缮","死士突袭","金台养士"],
- help:"燕城防生命多 10%，骑兵生命多 8%。守塞卒站定时减伤 30% 并能拒骑，筑城卒自动修复周围城池，死士每 9 秒一次突袭，伤害 2.4 倍。",
+ help:"燕城防生命多 10%，骑兵生命多 8%。守塞卒站定时减伤 38% 并能拒骑，筑城卒自动修复周围城池，死士每 9 秒一次突袭，伤害 2.75 倍。",
  foe:"qi",online:true,
  bonus:{fort:1.1,hp:{who:"horse",x:1.08}},
  troops:["bastion","mason","dare"],

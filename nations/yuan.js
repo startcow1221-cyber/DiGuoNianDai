@@ -1,12 +1,12 @@
-troop("qiexue","怯薛","亲卫重骑 · 不受迟滞",[392,58,54,128,26,3,300,124,1.25],{horse:true,charge:1.8,dash:["charge",.84],steadfast:true,relic:"spear"});
-troop("chong","手铳手","近距轰击 · 破重甲",[150,62,150,66,8,1,150,56,1.75],{gun:true,antiArmor:1.5,breaksShield:true,rush:true,post:true,relic:"spear"});
+troop("qiexue","怯薛","亲卫重骑 · 不受迟滞",[450,78,54,128,34,3,314,136,1.25],{horse:true,heavy:true,charge:2,dash:["charge",.84],steadfast:true,relic:"spear"});
+troop("chong","手铳手","近距轰击 · 破重甲",[150,97,163,66,8,1,182,70,1.95],{gun:true,antiArmor:1.7,breaksShield:true,rush:true,post:true,relic:"spear"});
 troop("huihui","回回炮匠","周围攻城器攻速 +25%",[122,0,140,72,0,1,112,46,1.4],{act:["direct",1.4],aura:{who:"siege",rate:[1.25,1.35,1.5]}});
 
 nation("yuan",{
  name:"元朝",crest:"元",era:"王朝",leader:"qiexue",
  colors:{color:"#1c4c92",light:"#ffe0a6",cloth:"#20529a",dark:"#0c1a33",hud:"#1c4c92"},
  points:["怯薛冲阵","骑射游走","手铳破甲","回回巨炮"],
- help:"元骑兵移动加快 6%，骑射手伤害多 25%，射完会后撤。怯薛重甲冲阵，不会被减速，手铳手近距轰开重甲，回回炮匠站在攻城器旁边，会让它们打得更快。",
+ help:"元骑兵移动加快 6%，骑射手伤害多 25%，射完会后撤。怯薛重甲冲阵，不会被减速，手铳手对重甲伤害 1.7 倍，但射程只有 163，回回炮匠站在攻城器旁边，会让它们打得更快。",
  foe:"qin",online:true,
  bonus:{speed:{who:"horse",x:1.06},hit:{who:"rider",x:1.25}},skirmish:true,
  without:["crossbow"],troops:["lancer","qiexue","chong","huihui"],

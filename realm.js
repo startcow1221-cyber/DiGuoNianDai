@@ -43,9 +43,10 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
   return Object.entries(values).map(([v,label])=>'<option value="'+v+'" '+(String(current)===v?'selected':'')+'>'+label+'</option>').join('');
  }
  const select=(op,values,v,i='',disabled=false)=>'<select aria-label="'+op+i+'" data-op="'+op+'" data-i="'+i+'" '+(disabled?'disabled':'')+'>'+opts(values,v)+'</select>';
- const isRiver=()=>room.opts.field==='valley',mapW=()=>isRiver()?valley.width:room.opts.size,mapH=()=>isRiver()?valley.height:room.opts.size;
+ const seven=()=>room.opts.field==='seven',tiger=()=>room.opts.field==='tiger',isRiver=()=>room.opts.field==='valley',mapW=()=>tiger()?6400:isRiver()?valley.width:room.opts.size,mapH=()=>tiger()?4800:isRiver()?valley.height:room.opts.size;
  function spawn(n){
-  if(isRiver())return valley.starts[n-1];
+  if(seven())return radial(n-1,.398);
+  if(tiger()){const [x,y]=tigerPass().starts[n-1];return [x/6400,y/4800]}if(isRiver())return valley.starts[n-1];
   const a=Math.PI*(1+(n-1)/4);
   return [.5+.398*Math.cos(a),.5+.398*Math.sin(a)];
  }
@@ -136,7 +137,7 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
   const r=room,host=!seat,me=r.people[seat],human=r.people.filter(p=>p.kind==='human').length;
   const old=view.querySelector('.rList')?.scrollTop||0,aside=view.querySelector('aside')?.scrollTop||0;
   const waiting=r.people.filter(p=>p.kind==='human'&&(!p.online||p.i&&!p.ready)).length;
-  const count=r.opts.field==='valley'?2:8;
+  const count=seven()?7:isRiver()?2:8,historic=seven()&&r.opts.mode==='historic';
   const line=p=>{
    const bot=p.kind!=='human',vacant=!bot&&!p.name;
    const status=!p.i?'房主':bot?'就绪':!p.online?p.name?'离线':'空席':p.ready?'已准备':'未准备';
@@ -144,9 +145,9 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
     <div class="rCaptain"><em>${p.i+1}</em>${vacant?'':`<canvas width="108" height="108" data-portrait="${p.nation}"></canvas>`}
      <span>${vacant?'等待加入':bot?'电脑 '+String.fromCharCode(65+p.i):title(p)}</span></div>
     ${select('kind',types,p.kind,p.i,!host||!p.i||!!p.name)}
-    ${select('nation',nations,p.nation,p.i,p.i!==seat&&!(host&&bot))}
+    ${historic?select('origin',Object.fromEntries(kingdoms.map((v,i)=>[i+1,v+'国'])),p.spot,p.i,!host):select('nation',nations,p.nation,p.i,p.i!==seat&&!(host&&bot))}
     ${select('team',{N:'独立',A:'A队',B:'B队'},p.team,p.i,!host)}
-    <select data-op="spot" data-i="${p.i}" aria-label="席位${p.i+1}出生点" ${p.i===seat||host&&bot?'':'disabled'}>
+    <select data-op="spot" data-i="${p.i}" aria-label="席位${p.i+1}出生点" ${!historic&&(p.i===seat||host&&bot)?'':'disabled'}>
     <option value="0">随机</option>${Array.from({length:count},(_,i)=>'<option value="'+(i+1)+'" '+(p.spot===i+1?'selected':r.people.some(t=>t.spot===i+1)?'disabled':'')+'>'+(i+1)+'号</option>').join('')}</select>
     <small class="${bot||p.online&&(!p.i||p.ready)?'ok':''}">${status}</small></div>`;
   };
@@ -159,13 +160,13 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
      <div class="rList">${r.people.map(line).join('')}</div>
      <div class="rBrief"><b>真人 ${human}　电脑 ${r.people.length-human}</b><span>${waiting?'等待 '+waiting+' 人加入或准备':'全员就绪'}</span></div>
     </section>
-    <aside class="${mapOpen?'mapOpen':''}"><b>${select('field',{realm:'九州逐鹿',valley:'双桥河谷'},r.opts.field||'realm','',!host)} <button data-act="expandMap" aria-expanded="${mapOpen}">${mapOpen?'收起':'放大'}</button></b>
+    <aside class="${mapOpen?'mapOpen':''}"><b>${select('field',{seven:'七雄争霸',tiger:'虎牢关',realm:'九州逐鹿',valley:'双桥河谷'},r.opts.field||'realm','',!host)} <button data-act="expandMap" aria-expanded="${mapOpen}">${mapOpen?'收起':'放大'}</button></b>
      <div class="rGrid ${isRiver()?"riverGrid":""}"><canvas width="420" height="420" aria-label="战场出生点预览"></canvas>
-      ${(isRiver()?[]:r.opts.tiles).map((v,i)=>'<button aria-label="地块'+(i+1)+' '+['平地','林地','丘陵'][v]+'" data-tile="'+i+'" '+(host?'':'disabled')+'></button>').join('')}</div>
-     <small>${isRiver()?'北石桥 · 南木桥':(host?'点格切换':'地形')+' · 平地 / 林 / 丘'}</small>
+      ${(isRiver()||tiger()||seven()?[]:r.opts.tiles).map((v,i)=>'<button aria-label="地块'+(i+1)+' '+['平地','林地','丘陵'][v]+'" data-tile="'+i+'" '+(host?'':'disabled')+'></button>').join('')}</div>
+     <small>${seven()?select('mode',{free:'自由 · 13 国',historic:'历史 · 战国七雄'},r.opts.mode||'free','',!host):tiger()?'北栈道 · 中攻关 · 南浅滩':isRiver()?'北石桥 · 南木桥':(host?'点格切换':'地形')+' · 平地 / 林 / 丘'}</small>
      <div class="rRules">
-      <label>人数${select('size',Object.fromEntries(Array.from({length:count-1},(_,i)=>[i+2,i+2+' 人'])),r.people.length,'',!host)}</label>
-      <label>尺寸${isRiver()?'<span>3328 × 1536</span>':select('map',{4200:'紧凑 4200',5400:'辽阔 5400',6600:'超大 6600'},r.opts.size,'',!host)}</label>
+      <label>人数${select('size',Object.fromEntries(Array.from({length:count-1},(_,i)=>[i+2,i+2+' 人'])),r.people.length,'',!host||historic)}</label>
+      <label>尺寸${tiger()?'<span>6400 × 4800</span>':isRiver()?'<span>3328 × 1536</span>':select('map',{4200:'紧凑 4200',5400:'辽阔 5400',6600:'超大 6600'},r.opts.size,'',!host)}</label>
       <label>资源${select('rich',{'1':'标准 ×1','1.5':'丰饶 ×1.5','2':'富庶 ×2'},r.opts.rich,'',!host)}</label>
      </div>
     </aside>
@@ -177,23 +178,24 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
    BattleArt.icon(canvas,f,roster[f].leader,3,+canvas.closest('.rSeat').querySelector('[data-op=spot]').dataset.i);
   });
   const art=view.querySelector('.rGrid canvas'),g=art.getContext('2d');
-  const sig=mapW()+":"+count+":"+r.opts.tiles.join('');
-  if(previewKey!==sig){previewKey=sig;previewMap=isRiver()?valley.paint():paintValley(realmLandscape(r.opts),mapW(),mapH(),540/mapW())}
-  if(isRiver())art.height=194;
-  g.drawImage(previewMap,0,0,420,art.height);
+  const sig=r.opts.field+":"+mapW()+":"+count+":"+r.opts.tiles.join('');
+  if(previewKey!==sig){previewKey=sig;previewMap=isRiver()?valley.paint():paintValley(seven()?sevenLand(room.opts):tiger()?tigerPass():realmLandscape(r.opts),mapW(),mapH(),540/mapW())}
+  art.height=tiger()?315:isRiver()?194:420;if(tiger())art.style.setProperty("aspect-ratio","4 / 3");
+  g.drawImage(previewMap,0,0,420,art.height);if(tiger()){g.fillStyle="#fff3b6";g.font="bold 27px serif";g.textAlign="center";g.fillText("關",210,165)}
+  if(seven()){g.textAlign='center';g.fillStyle='#442715';g.font='bold 25px serif';g.fillText('洛邑',210,218)}
   g.fillStyle='#213c2b35';g.fillRect(0,0,420,420);
   g.textAlign='center';g.textBaseline='middle';g.font='bold 29px sans-serif';
   Array.from({length:count},(_,i)=>i+1).forEach(n=>{
    const p=r.people.find(t=>t.spot===n);
    const [u,v]=spawn(n),x=u*420,y=v*art.height;
    g.beginPath();g.arc(x,y,21,0,Math.PI*2);g.fillStyle=p?col(p.i):"#fff2d1";g.fill();
-   g.lineWidth=5;g.strokeStyle='#17312f';g.stroke();g.fillStyle='#172925';g.fillText(n,x,y+2);
+   g.lineWidth=5;g.strokeStyle='#17312f';g.stroke();g.fillStyle='#172925';g.fillText(historic?kingdoms[n-1]:n,x,y+2);
   });
   view.querySelector('.rList').scrollTop=old;view.querySelector('aside').scrollTop=aside;
  }
  root.onchange=e=>{
   const {op,i}=e.target.dataset;if(!room||!op)return;
-  send({op,i:Number(i),v:['map','rich','size','spot'].includes(op)?Number(e.target.value):e.target.value});
+  send({op,i:Number(i),v:['map','rich','size','spot','origin'].includes(op)?Number(e.target.value):e.target.value});
  };
  const mine=()=>room.people[seat],ally=p=>p.i===seat||p.team!=='N'&&p.team===mine().team;
  const button=(a,t,id='')=>'<button data-act="'+a+'" data-id="'+id+'">'+t+'</button>';
@@ -217,7 +219,7 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
  function begin(){
   root.close();root.classList.add('playing');root.show();
   view.innerHTML='<div id="rBattle"><div id="rPanel" hidden></div></div>';
-  const terrain=isRiver()?valley.terrain:realmLandscape(room.opts);
+  const terrain=isRiver()?valley.terrain:seven()?sevenLand(room.opts):tiger()?tigerPass():realmLandscape(room.opts);
   controls.begin({seat,send,leave,col,terrain,width:mapW(),height:mapH(),nation:mine().nation,nations:[...new Set(room.people.map(p=>p.nation))],
    dip(){confirmExit=false;panel=panel==='dip'?'':'dip';menu(true)}});
  }

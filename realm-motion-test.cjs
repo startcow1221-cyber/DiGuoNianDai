@@ -66,17 +66,32 @@ async function test(browser){
  await Promise.all([a,b].map(p=>p.waitForSelector('#btnPause:visible')));
  const room=[...realm.rooms.values()][0],me=room.people[0],{x,y}=me.hq;
  realm.act(room,me,{op:'build',ids:[me.units[0].id],x:x+128,y,k:'barracks'});
- await a.waitForTimeout(6200);
+ async function until(condition,label){
+  const deadline=Date.now()+15500;
+  while(!condition()){
+   assert(Date.now()<deadline,label+' 未在限时内发生');
+   await a.waitForTimeout(60);
+  }
+ }
+ await until(()=>me.base.some(b=>b.k==='barracks'&&!b.site),'军营完工');
  const camp=me.base.find(b=>b.k==='barracks'&&!b.site);
  assert(camp);realm.act(room,me,{op:'train',id:camp.id,k:'infantry'});
- await a.waitForTimeout(5800);
+ await until(()=>me.units.some(u=>u.k==='infantry'),'步兵训练');
  const unit=me.units.find(u=>u.k==='infantry');
  assert(unit);
  frames=bytes=0;
  realm.act(room,me,{op:'build',ids:[me.units[0].id],x:x+128,y:y+160,k:'house'});
+ // 农夫完工会返回原矿。等他从矿场赶到民居并真正开工，再同时量取移动和施工的变化。
+ const house=me.base.find(b=>b.k==='house');
+ assert(house?.site);
+ await until(()=>house.hp>1,'农夫到达工地');
+ assert(me.units[0].action==='build');
+ frames=bytes=0;
  realm.act(room,me,{op:'move',k:'move',ids:[unit.id],x:x+750,y:y+100});
- await a.waitForTimeout(6000);
+ await a.waitForTimeout(4400);
  const trace=await a.evaluate(()=>window.trace);
+ assert(house.hp>house.max*.3);
+ await until(()=>!house.site,'民居完工');
  const movement=metrics(trace,1),construction=metrics(trace,2);
  const backwards=trace.filter((v,i)=>i&&v[3]<trace[i-1][3]).length;
  console.log({movement,construction,backwards,framesPerPlayer:frames/2,rawBytesPerPlayer:bytes/2});

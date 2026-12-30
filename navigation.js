@@ -20,7 +20,7 @@ function riverValley(){
   return {type,buildable,river,ridges,woods,bridges};
 }
 function battlefieldNav(width,height,terrain=riverValley()) {
-  const size=16, cols=width/size, rows=height/size, count=cols*rows;
+  const size=16, cols=Math.ceil(width/size), rows=Math.ceil(height/size), count=cols*rows;
   const cell=(x,y)=>Math.floor(y/size)*cols+Math.floor(x/size);
   const center=i=>({x:(i%cols+.5)*size,y:(Math.floor(i/cols)+.5)*size});
   const costs=new Float32Array(count), parent=new Int32Array(count);
@@ -91,11 +91,18 @@ function battlefieldNav(width,height,terrain=riverValley()) {
     let stop=0;
     if(grid[goal]){
       stop=Infinity;
-      for(let dy=-6;dy<=6;dy++)for(let dx=-6;dx<=6;dx++){
-        const j=goal+dy*cols+dx;
-        if(gx+dx>=0&&gx+dx<cols&&grid[j]===0)stop=Math.min(stop,distance(dx,dy));
+      // 深山或宽河中间的落点可能离岸远超六格。向外逐圈找最近可走格，
+      // 后续方环不可能更近时立即停止，避免每个士兵都搜索整张地图。
+      for(let ring=1;ring<stop&&ring<Math.max(cols,rows);ring++){
+        for(let dy=-ring;dy<=ring;dy++){
+          if(gy+dy<0||gy+dy>=rows)continue;
+          const stride=Math.abs(dy)===ring?1:2*ring;
+          for(let dx=-ring;dx<=ring;dx+=stride){
+            if(gx+dx<0||gx+dx>=cols||grid[goal+dy*cols+dx])continue;
+            stop=Math.min(stop,distance(dx,dy));
+          }
+        }
       }
-      if(!Number.isFinite(stop))stop=0;
     }
     pending=0;
     push(start,min);
@@ -149,12 +156,39 @@ function battlefieldNav(width,height,terrain=riverValley()) {
     }
     return {path,goal,version,x,y};
   }
+  // 大地图长途军令按同队、通行权限及纵列共用中段。只缓存只读坐标，行军时各自消耗路径。
+  // 两端仍独立寻路，无法接上中段（隔山、水或城门）时走各自原路线。
+  const columns=new WeakMap();
+  function marchRoute(u,x,y){
+    const slot=u.order?.squad||u.squad;
+    if(!slot||slot.g.fighters.length<10||(!terrain.tiger&&!terrain.seven)||
+       Math.hypot(u.x-x,u.y-y)<1200||!free(u.side,x,y))return route(u,x,y);
+    let lanes=columns.get(slot.g);
+    if(!lanes){lanes=new Map();columns.set(slot.g,lanes)}
+    const key=u.side+':'+Math.max(0,Math.min(3,Math.floor(2+slot.side/65)));
+    const base=lanes.get(key);
+    if(base&&base.version===version&&Math.hypot(base.x-x,base.y-y)<420&&Math.hypot(base.sx-u.x,base.sy-u.y)<420){
+      const road=base.path,a=road.length-26,b=25;
+      const enter=route(u,road[a].x,road[a].y);
+      const exit=route({...road[b],side:u.side},x,y);
+      // route 以目标为数组起点，路径尾在脚下。两段起终点都必须与原路径吻合。
+      if(enter.path[0]?.x===road[a].x&&enter.path[0].y===road[a].y&&exit.path[0]?.x===x&&exit.path[0].y===y){
+        const path=exit.path.concat(road.slice(b,a),enter.path);
+        return {path,goal:cell(x,y),version,x,y};
+      }
+    }
+    const own=route(u,x,y);
+    if(own.path.length>65&&own.path[0]?.x===x&&own.path[0].y===y){
+      lanes.set(key,{version,x,y,sx:u.x,sy:u.y,path:own.path.slice()});
+    }
+    return own;
+  }
   function move(u,x,y,step){
     x=Math.max(8,Math.min(width-8,x));y=Math.max(8,Math.min(height-8,y));
     step/=weight[cell(u.x,u.y)];
     let r=u.route;
     if(!r||r.version!==version||r.goal!==cell(x,y)||Math.hypot(x-r.x,y-r.y)>6)
-      r=u.route=route(u,x,y);
+      r=u.route=marchRoute(u,x,y);
     while(r.path.length){
       const p=r.path.at(-1), dx=p.x-u.x,dy=p.y-u.y,d=Math.hypot(dx,dy);
       if(d<2 || (d<14 && r.path.length>1 && free(u.side,u.x,r.path.at(-2).y) && free(u.side,r.path.at(-2).x,u.y))){r.path.pop();continue}

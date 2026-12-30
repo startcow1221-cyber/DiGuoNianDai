@@ -1,12 +1,12 @@
-troop("shenbi","神臂弩手","远射 · 破重甲",[114,60,310,52,6,2,236,92,1.8],{antiArmor:1.45,breaksShield:true,flat:true,post:true,relic:"arrows"});
-troop("tuhuo","突火枪手","近距喷火 · 烧伤一片",[150,23,115,70,8,1,150,56,1.7],{gun:true,burns:true,splash:40,rush:true,post:true,relic:"spear"});
-troop("zhentian","震天雷手","投雷炸开 · 范围伤害",[118,36,160,64,4,2,214,88,2.5],{bomb:true,splash:56,field:true});
+troop("shenbi","神臂弩手","远射 · 破重甲",[114,76,310,52,6,2,236,92,1.8],{antiArmor:1.45,breaksShield:true,flat:true,post:true,relic:"arrows"});
+troop("tuhuo","突火枪手","近距喷火 · 烧伤一片",[150,40,132,70,8,1,150,56,1.7],{gun:true,burns:true,splash:54,rush:true,post:true,relic:"spear"});
+troop("zhentian","震天雷手","投雷炸开 · 范围伤害",[118,82,194,64,4,2,236,96,2.7],{bomb:true,splash:72,field:true});
 
 nation("song",{
  name:"宋朝",crest:"宋",era:"王朝",leader:"tuhuo",
  colors:{color:"#3c5566",light:"#e2f1f2",cloth:"#5c7f88",dark:"#16252c",hud:"#3c5566"},
  points:["神臂破甲","突火喷焰","震雷轰击","砖城交子"],
- help:"宋城防生命多 15%。神臂弩手远射破重甲，突火枪手近距喷火会烧伤一片，对木构建筑伤害加倍，震天雷手投雷炸伤周围敌人。",
+ help:"宋城防生命多 15%。神臂弩手远射破重甲，突火枪手近距喷火会烧伤一片，尤其克制木构建筑。震天雷爆炸半径 72，投掷间隔 2.7 秒，适合轰击密集阵线。",
  foe:"qin",online:true,
  bonus:{fort:1.15},
  troops:["shenbi","tuhuo","zhentian"],

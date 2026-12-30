@@ -1,11 +1,11 @@
-troop("elite","锐士","近战突击",[278,54,43,89,26,2,240,100,.85],{heavy:true,relic:"blade"});
-troop("heavybow","强弩兵","远射破重甲",[133,102,326,44,8,2,270,112,2.45],{antiArmor:1.45,breaksShield:true,flat:true,relic:"arrows"});
+troop("elite","锐士","重甲突击",[322,63,43,89,29,2,240,100,.85],{heavy:true,relic:"blade"});
+troop("heavybow","强弩兵","对重甲 1.65 倍",[133,124,326,44,8,2,270,112,2.45],{antiArmor:1.65,breaksShield:true,flat:true,relic:"arrows"});
 
 nation("qin",{
  name:"秦国",crest:"秦",era:"战国",leader:"elite",
  colors:{color:"#232931",light:"#f3d89b",cloth:"#284049",dark:"#0d171e",hud:"#22655e"},
  points:["步兵靠拢","结阵减伤","强弩破甲","重骑冲锋"],
- help:"秦步兵相距 74 以内减伤 10%。强弩破重甲，军功府随击败人数增伤。",
+ help:"秦步兵相距 74 以内减伤 10%。锐士披甲突击，强弩对重甲造成 1.65 倍伤害，军功府随击败人数增伤。",
  foe:"chu",online:true,south:true,
  bonus:{hp:{who:"infantry",x:1.15},buildSpeed:1.2},
  formation:.9,lamps:[.449,.37,12],straightFlag:true,

@@ -5,7 +5,8 @@ const {seat,start,tick,act,config}=require('./realtime/realm.cjs');
 const {profiles,UT,nations,buildingsByNation}=require('./realtime/realm-rules.json');
 const fx=require('./realtime/realm-effects.cjs');
 const scripts=[...fs.readFileSync('index.html','utf8').matchAll(/<script src="(nations\/[\w-]+\.js)"/g)];
-const roster=vm.runInNewContext(scripts.map(m=>fs.readFileSync(m[1],'utf8')).join('\n')+'\nNations');
+const {Nations:roster,Troops}=vm.runInNewContext(scripts.map(m=>fs.readFileSync(m[1],'utf8')).join('\n')+'\n;({Nations,Troops})');
+assert.deepEqual(UT,JSON.parse(JSON.stringify(Troops)),'兵种资料已改，请重新导出联机规则');
 assert.deepEqual(nations,Object.keys(roster));
 assert.equal(nations.length,13);
 const room=()=>({people:[seat(0),seat(1)],opts:{field:'realm',rich:1,size:5400,tiles:Array(25).fill(0)}});
@@ -72,17 +73,37 @@ function duel(a,k,b='qing',target='worker'){
 {
  const {r,p,u,v}=duel('ming','sanyan');
  p.atk=1;tick(r);
- assert.equal(u.k,'sanyan');assert(Math.abs(1000-v.hp-27*3*1.2)<1e-6);
+ assert.equal(u.k,'sanyan');assert(Math.abs(1000-v.hp-46*3*1.2)<1e-6);
 }
 {
  const {r,u,v}=duel('qing','bayala');
- tick(r);assert.equal(v.hp,928);assert.equal(u.action,'press');
- u.cd=0;tick(r);assert.equal(v.hp,888);
+ tick(r);assert(Math.abs(1000-v.hp-52*2.3)<1e-6);assert.equal(u.action,'press');
+ u.cd=0;tick(r);assert(Math.abs(1000-v.hp-52*3.3)<1e-6);
 }
 {
  const {r,u,v}=duel('tang','modao','yuan','qiexue');
- tick(r);assert(Math.abs(v.hp-(1000-31*1.6*100/(100+UT.qiexue.armor)))<1e-6);
+ tick(r);assert(Math.abs(v.hp-(1000-47*2*100/(100+UT.qiexue.armor)))<1e-6);
 }
+// 一级、无科技。按兵种定位核对首击下限，骑兵有助跑，火铳对付穿重甲的盾兵。
+const signatures={
+ qin:['heavybow','guard',140],chu:['chuVolley','worker',58],qi:['jiji','worker',108],
+ yan:['bastion','cavalry',55],zhao:['border','worker',47],wei:['wuzu','worker',54],
+ hanguo:['juezhang','worker',159],hanchao:['yulin','worker',140],tang:['xuanjia','worker',205],
+ song:['zhentian','worker',130],yuan:['chong','guard',113],ming:['shenji','guard',166],qing:['niaoqiang','guard',133]
+};
+for(const nation of nations){
+ const [k,target,min]=signatures[nation],{r,u,v}=duel(nation,k,'qing',target);
+ assert(roster[nation].troops.includes(k));
+ if(u.d.charge){u.run=100;u.lastRun=r.clock}
+ tick(r);
+ assert(1000-v.hp>=min,nation+' '+k+' 首击伤害 '+(1000-v.hp));
+ if(u.d.gun||u.d.bomb){
+  const hp=v.hp;
+  run(r,15);
+  assert.equal(v.hp,hp,k+' 装填期间不应再次开火');
+ }
+}
+console.log(nations.length,'signature attacks and gun reloads OK');
 for(const target of ['wuzu','infantry']){
  const {r,v}=duel('ming','langxian','wei',target);
  tick(r);assert.equal(!!v.slow,target==='infantry');

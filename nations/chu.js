@@ -1,6 +1,6 @@
-troop("phoenix","凤羽卫","快速连斩",[241,43,42,110,17,2,225,90,.67],{relic:"blade"});
-troop("chuVolley","连弩兵","连发双矢",[128,24,175,85,5,2,212,86,.94],{shots:2,breaksShield:true,flat:true,ambush:true,art:"repeater",relic:"arrows"});
-troop("fire","火箭兵","引燃木构",[96,23,221,74,3,1,155,65,1.24],{burns:true,bow:true,ambush:true,relic:"bow"});
+troop("phoenix","凤羽卫","快速连斩",[284,51,42,116,17,2,225,90,.65],{relic:"blade"});
+troop("chuVolley","连弩兵","连发双矢",[128,29,190,85,5,2,212,86,.94],{shots:2,breaksShield:true,flat:true,ambush:true,art:"repeater",relic:"arrows"});
+troop("fire","火箭兵","引燃木构",[96,30,221,74,3,1,155,65,1.24],{burns:true,bow:true,ambush:true,relic:"bow"});
 troop("banner","凤旗兵","周围减伤 18%",[136,0,142,68,0,1,120,60,1],{act:["signal",1],aura:{ward:[.18,.28,.42]},relic:"banner"});
 troop("marine","水军","近河作战增伤 30%",[210,33,63,83,14,1,138,56,1],{camp:"workshop",nearRiver:1.3,art:"pike",relic:"spear"});
 
@@ -8,7 +8,7 @@ nation("chu",{
  name:"楚国",crest:"楚",era:"战国",leader:"phoenix",
  colors:{color:"#9e2526",light:"#ffcc95",cloth:"#a33b26",dark:"#421416",hud:"#994535"},
  points:["林中伏击","火箭烧营","骑射游击","凤旗护军"],
- help:"楚步射林中增伤 25%、减伤 20%，待命 1.5 秒可伏击，出击两秒内首击增伤 60%。骑射推进时射后退避，火箭点燃木构。",
+ help:"楚步射林中增伤 25%、减伤 20%，待命 1.5 秒可伏击，出击两秒内首击增伤 60%。凤羽卫擅长快速连斩，骑射推进时射后退避，火箭点燃木构。",
  foe:"qin",online:true,
  bonus:{hit:{who:"bow",x:1.15}},
  woods:{hit:1.25,guard:.8},skirmish:true,lamps:[.415,.33,15],chuStyle:true,

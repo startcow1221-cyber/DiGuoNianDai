@@ -5790,17 +5790,18 @@ function art(g,u,id,f,{path,line,oval,local,grad}){
 // 明 · 北京与蓟镇。兵器、盔旗、甲片、马饰固定色，军服露在甲下。
 (()=>{
 const roles={infantry:"长牌兵",cavalry:"蓟镇刀骑",shenji:"鸟铳手",worker:"京畿农夫",
- sanyan:"三眼铳骑",langxian:"狼筅手",tengpai:"藤牌手",scout:"夜不收",swordsman:"腰刀手",
+ guanning:"关宁铁骑",sanyan:"三眼铳骑",langxian:"狼筅手",tengpai:"藤牌手",scout:"夜不收",swordsman:"腰刀手",
  pike:"长枪手",ge:"镋钯手",guard:"长刀卫",rider:"弓马手",archer:"步弓手",medic:"随营医士",drummer:"金鼓手"};
-for(const k of ["shenji","sanyan","langxian","tengpai"])types[k]=roles[k];
+for(const k of ["shenji","sanyan","langxian","tengpai","guanning"])types[k]=roles[k];
 formations.shenji=[roles.shenji,"matchlock","举铳齐放",{sight:["持铳瞄准",1.2,true],load:["搠杖装填",1.8,false]}];
+formations.guanning=[roles.guanning,"spear","探身刺击",{charge:["压枪突阵",.9,true]}];
 formations.sanyan=[roles.sanyan,"triple","三管轮放",{volley:["驰马三响",1.5,false],club:["抡铳击敌",.86,false],load:["收铳装填",1.8,false]}];
 formations.langxian=[roles.langxian,"bamboo","出筅",{sweep:["横扫拦阻",1.2,false]}];
 formations.tengpai=[roles.tengpai,"sword","藏刀进击",{crouch:["蹲身掩护",1.25,true]}];
-const helmFor=u=>["worker","medic"].includes(u.role)?"six":["triangle","single","pennon"][u.tier-1];
-const helms={six:"六合小帽",triangle:"三角旗盔",single:"单尾旗盔",pennon:"燕尾旗盔"};
+const helmFor=u=>u.role==="guanning"?"plume":["worker","medic"].includes(u.role)?"six":["triangle","single","pennon"][u.tier-1];
+const helms={plume:"束缨铁盔",six:"六合小帽",triangle:"三角旗盔",single:"单尾旗盔",pennon:"燕尾旗盔"};
 const shafts=["bamboo","spear","fork","longDao"];
-const mounted=["scout","cavalry","rider","sanyan"];
+const mounted=["guanning","scout","cavalry","rider","sanyan"];
 const equipped={cavalry:"sword",ge:"fork",guard:"longDao"};
 const riding=id=>running(id)||id==="volley";
 const clamp=x=>Math.max(0,Math.min(1,x));
@@ -5872,6 +5873,14 @@ function pose(p,u,id,f){
   p.head[2]-=16*look;p.chest[2]-=21*look
  }
  if(shafts.includes(u.weapon)){
+  if(u.role==="guanning"&&u.weapon==="spear"){
+   const charge=id==="charge",lunge=charge?1:hit;
+   p.chest[2]=6+13*lunge-8*hurt+2*s;p.head[2]=-p.chest[2]*.65;
+   p.root[0]+=hit*9;
+   reach(p,2+10*lunge,-15-11*lunge);
+   p.gear[2]=(charge?86:58+32*hit)+2*s;
+   return
+  }
   const strike=["hook","breach","sweep"].includes(id)?swing(f):hit;
   const fan=id==="sweep"||id==="hook",cut=u.weapon==="longDao";
   p.chest[2]=6+9*strike-9*hurt;p.head[2]=-5-6*strike;
@@ -5931,13 +5940,13 @@ registerNation("MING",{name:"明军",roles,defaultRole:"infantry",helm:"triangle
 for(const [role,label] of Object.entries(roles))for(let tier=1;tier<=3;tier++){
  const farm=role==="worker",horse=mounted.includes(role);
  roster.push({id:"MING_"+role+"_L"+tier,name:"明 · "+label+" L"+tier,side:"MING",role,tier,horse,
-  weapon:equipped[role]||formations[role][1],helm:helmFor({role,tier}),coat:farm||role==="medic"||tier===1&&role!=="guard"?"gown":"jack",
+  weapon:equipped[role]||formations[role][1],helm:helmFor({role,tier}),coat:farm||role==="medic"||tier===1&&role!=="guard"&&role!=="guanning"?"gown":"jack",
   shield:role==="infantry"?"tower":role==="tengpai"?"round":"none",beard:false,cape:false,cloth:farm?"#aa6039":"#cf3028",
   skin:farm?"#eda972":"#ffca93",armor:["#546172","#354458","#253347"][tier-1],
-  horseColor:["#be7246","#93513c","#784235"][tier-1],bones:{},frames:{}})
+  horseColor:role==="guanning"?["#653531","#493336","#322933"][tier-1]:["#be7246","#93513c","#784235"][tier-1],bones:{},frames:{}})
 }
 function art(g,u,act,f,{path,line,oval,local,grad,pose}){
- const L=u.tier,armoured=u.coat==="jack",farm=u.role==="worker",rider=u.horse;
+ const iron=u.role==="guanning",L=u.tier,armoured=u.coat==="jack",farm=u.role==="worker",rider=u.horse;
  const ink="#2e2025",black="#241d28",blue="#192c4b",trim="#424f6a",steel=u.armor,cloth=u.uniform||u.cloth;
  const brass="#db9949",bright="#ffdf8c",ivory="#fff0c9",hide="#6b382b",tuft="#be2425";
  const wave=Math.sin(f*Math.PI*2),run=riding(act),phase=2*Math.PI*f;
@@ -5965,6 +5974,31 @@ function art(g,u,act,f,{path,line,oval,local,grad,pose}){
    path("M-40-17Q-6-27 39-19L40-10Q2-16-38-6Z",blue);
    line("M-37-10Q3-19 37-13",L===3?brass:trim,2);
    if(L===3)path("M11-22L20-21L19-12L11-12Z","#9fba98");
+   return
+  }
+  if(u.helm==="plume"){
+   // 盔顶束缨随跑动起伏。两重铁护项向后张开，颊侧与眉眼留白。
+   path("M-43-16L-22-18L-20 15L-8 38Q-42 45-60 28L-48 9Z",grad(blue,steel));
+   for(let j=0;j<3;j++)local(-44,j*11+2,-6,()=>{
+    path("M0-6L20-4L24 6L-6 5Z",steel);
+    line("M-5 4L22 5",L>1?brass:"#8795a7",2);nail(8,0)
+   });
+   path("M-47-10Q-50-48-15-63L-6-72L4-63Q38-52 42-12Z",grad("#182640","#718193",-30,25));
+   line("M-6-64Q-18-43-16-15M0-61Q24-44 22-18",L>1?brass:"#a8bac5",4);
+   path("M-48-18Q6-33 52-14L56-7Q17-17-47-7Z",blue);
+   line("M-46-12Q10-25 52-11",brass,3);
+   for(const x of [-37,-20,-3,16])nail(x,-16-(x>-30?2:0));
+   local(-6,-67,-4+wave*(run?6:3),()=>{
+    path("M-8 2L-9-13L-3-18L6-14L7 2Z",brass);
+    path("M-6-11Q-31-34-59-13Q-82 9-108-4Q-94 22-66 13L-78 23Q-47 24-32 5Q-19-8-6-4Z",tuft);
+    line("M-10-12Q-33-25-62-1Q-77 9-95 4","#ff7440",4);
+    if(L>1)path("M-4-16Q-37-45-81-14Q-54-20-48-15Q-29-25-8-10Z",L===3?ivory:"#eb6532");
+    nail(-1,-11,5)
+   });
+   if(L===3){
+    path("M-12-33L4-53L20-34L5-15Z",brass);
+    path("M-2-35L4-44L11-35L4-26Z","#3b9187")
+   }
    return
   }
   const flag=u.helm==="pennon",plain=u.helm==="triangle";
@@ -6056,6 +6090,10 @@ function art(g,u,act,f,{path,line,oval,local,grad,pose}){
   if(rider&&!far){band("M-8 12Q-19 29-9 40H15Q21 29 9 17",brass,3);line("M-7 41H15",bright,2)}
  }
  function backKit(){
+  if(iron)local(-28,-5,64,()=>{
+   path("M-6-28H5L6 83Q6 96-3 98Z",black);
+   band("M-9-16H10M-5 85H4",brass,5);band("M-1-31V-19",hide,7)
+  });
   if(!farm&&L>=2)local(-22,-48,wave*3,()=>{
    path("M6-4Q-18-9-24 8L-30 23L-19 18L-16 26L2 13Z",cloth);
    line("M-22 11L-12 4",blue,2)
@@ -6214,7 +6252,7 @@ function art(g,u,act,f,{path,line,oval,local,grad,pose}){
  }
  function polearm(){
   const bamboo=u.weapon==="bamboo",fork=u.weapon==="fork",blade=u.weapon==="longDao";
-  const len=bamboo?155+12*L:blade?45:105+11*L;
+  const len=iron?137+L*9:bamboo?155+12*L:blade?45:105+11*L;
   band("M0 "+(blade?17:53)+"V-"+len,bamboo?"#827333":hide,blade?9:8);
   line("M-1 "+(blade?13:51)+"V-"+len,bright,1.6);
   band("M-4 "+(blade?15:49)+"h8",brass,5);
@@ -6230,6 +6268,14 @@ function art(g,u,act,f,{path,line,oval,local,grad,pose}){
    })
   }
   local(0,-len,0,()=>{
+   if(iron){
+    path("M-7 5L-10-15L0-47L10-15L6 5Z",grad("#687c93","#f4fbeb",-8,5));
+    line("M0-40V-2",ivory,2);
+    path("M-6 6Q-22 22-15 47L-8 39L0 55L6 32L13 38Q22 19 6 6Z",tuft);
+    line("M-2 13L-6 36M6 12L9 27","#ff7844",2);
+    for(let j=0;j<L;j++)band("M-6 "+(6+j*7)+"h12",brass,4);
+    return
+   }
    if(blade){
     path("M-6 2Q-4-72-22-"+(88+L*12)+"Q6-"+(80+L*11)+" 8 2Z",grad("#78909c","#eff2df",-9,7));
     line("M1-5Q2-59-13-"+(74+8*L),ivory,2);
@@ -6382,6 +6428,21 @@ function art(g,u,act,f,{path,line,oval,local,grad,pose}){
    if(L>1)for(const x of [-69,62,73])local(x,x<0?7:x-68,4*wave,()=>{
     path("M0 0L-6 16L0 14L5 18L4 3Z",tuft);nail(0,1,3)
    });
+   if(iron){
+    // 分片颈甲、护胸和裙甲，马腿保留完整关节。
+    for(let i=0;i<3+L;i++)local(66-i*6,-72+i*14,-5,()=>{
+     path("M-13-10L18-9L24 7L-20 10Z",grad(trim,blue));
+     line("M-19 9L23 6",L>1?brass:"#95a5ad",2.6);nail(9,0,2.4)
+    });
+    path("M37-37Q62-16 83-25L88 8L64 37L31 23Z",steel);
+    line("M39 20L63 31L83 6L81-20",brass,4);
+    oval(65,1,13,13,brass);oval(65,1,8,8,blue);nail(65,1,5);
+    if(L>=2)for(let i=0;i<3;i++)local(-76+14*i,-24+i*3,9,()=>{
+     path("M-7 0H9L13 42L3 52L-8 39Z",steel);
+     line("M-7 34L12 34M-7 14L10 14",brass,2);nail(1,6)
+    });
+    if(L===3)band("M-81-26Q-59-46-41-25",bright,5)
+   }
    // 长方鞍鞯配包角、金属镫和络头，马饰保留固定色。
    path("M-52-35Q-4-26 33-38L41 8L-48 12Z",blue);
    line("M-47-26L-43 6L35 2L30-30",brass,3);
@@ -6400,6 +6461,11 @@ function art(g,u,act,f,{path,line,oval,local,grad,pose}){
     oval(12,7,6,5,ink);oval(14,5,2,2,ivory,null);
     band("M-9-11L6 24L27 37L43 20",hide,6);nail(26,35,5);
     band("M-13-4L17-10",blue,6);nail(-9,-5,4);
+    if(iron){
+     path("M-10-12L15-18L35 3L41 18L31 24L21 0L2-2Z",steel);
+     line("M-3-11L16-13L33 7L37 17",brass,3);
+     if(L===3)path("M-5-14Q-9-34-34-34L-23-27L-35-24L-6-7Z",tuft)
+    }
     if(L>1)nail(6,-8,6);
     if(L===3){
      path("M-7-7L-17 10L-16 3L-25 13L-22 3L-28 7L-18-9Z",tuft);
@@ -6965,6 +7031,7 @@ const boxes={
 "MING_cavalry":{"withdraw":[60,128,116,132],"idle":[60,128,116,132],"move":[60,128,116,132],"attack":[60,128,128,132],"hit":[60,124,116,128],"death":[84,124,140,152],"dash":[60,128,116,132]},
 "MING_drummer":{"withdraw":[28,104,64,104],"idle":[36,100,68,104],"move":[28,104,60,108],"attack":[40,100,76,104],"hit":[48,100,80,104],"death":[80,100,112,124],"roll":[32,100,64,104]},
 "MING_ge":{"withdraw":[28,104,88,104],"idle":[32,100,92,104],"move":[28,104,88,108],"attack":[28,100,108,104],"hit":[40,100,100,104],"death":[80,100,140,124],"hook":[28,100,104,104]},
+"MING_guanning":{"withdraw":[60,128,128,132],"idle":[60,124,128,128],"move":[60,124,128,128],"attack":[60,124,152,128],"hit":[60,124,128,128],"death":[84,124,152,164],"charge":[60,124,144,128]},
 "MING_guard":{"withdraw":[28,104,84,104],"idle":[32,100,88,104],"move":[28,104,84,108],"attack":[28,100,108,104],"hit":[40,100,92,104],"death":[80,100,132,124],"breach":[28,100,104,104]},
 "MING_infantry":{"withdraw":[64,104,108,104],"idle":[64,100,108,104],"move":[64,104,108,108],"attack":[64,100,128,104],"hit":[64,100,104,104],"death":[80,100,120,148],"guard":[64,104,108,108],"bash":[64,100,120,104]},
 "MING_langxian":{"withdraw":[28,104,112,104],"idle":[32,100,112,104],"move":[28,104,108,108],"attack":[28,100,128,104],"hit":[40,100,120,104],"death":[80,100,160,124],"sweep":[28,100,124,104]},

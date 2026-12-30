@@ -1,12 +1,12 @@
-troop("yulin","羽林骑","精锐冲锋 · 破射手",[344,57,50,142,21,2,258,102,1.2],{horse:true,charge:1.7,dash:["charge",.83],hunter:true,relic:"spear"});
-troop("dahuang","大黄弩手","远射 · 破重甲",[118,66,304,54,6,2,232,90,1.8],{antiArmor:1.45,breaksShield:true,flat:true,post:true,relic:"arrows"});
+troop("yulin","羽林骑","精锐冲锋 · 破射手",[344,67,50,150,21,2,258,102,1.2],{horse:true,charge:2.1,dash:["charge",.83],hunter:true,relic:"spear"});
+troop("dahuang","大黄弩手","远射 · 破重甲",[118,83,304,54,6,2,232,90,1.8],{antiArmor:1.55,breaksShield:true,flat:true,post:true,relic:"arrows"});
 troop("tuntian","屯田卒","驻守时每秒产 0.25 粮",[182,24,50,80,10,1,84,32,1],{farm:.25,act:["till",1.4],rush:true,post:true,relic:"spear"});
 
 nation("hanchao",{
  name:"汉朝",crest:"汉",era:"王朝",leader:"yulin",
  colors:{color:"#8c1c2a",light:"#ffe4ab",cloth:"#86202e",dark:"#1f080e",hud:"#8c1c2a"},
  points:["羽林突骑","大黄远射","屯田戍边","平准通马"],
- help:"汉骑兵生命多 10%。羽林骑冲锋最狠，大黄弩手远射破重甲，屯田卒驻守时会耕作产粮，产量计入有限储备。",
+ help:"汉骑兵生命多 10%。羽林骑冲锋伤害 2.1 倍，擅长突袭射手，大黄弩手远射破重甲，屯田卒驻守时会耕作产粮，产量计入有限储备。",
  foe:"qin",online:true,
  bonus:{hp:{who:"horse",x:1.1}},
  troops:["yulin","dahuang","tuntian"],

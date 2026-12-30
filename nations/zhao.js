@@ -1,12 +1,12 @@
-troop("border","诱骑","投矛后撤 · 命中减速",[190,32,136,146,9,2,185,76,1.2],{horse:true,kite:true,hobble:{time:.6},hunter:true,relic:"spear"});
-troop("remount","牧马役","周围骑兵加速并恢复生命",[150,0,140,140,0,2,130,60,1.25],{horse:true,act:["lead",1.25],aura:{who:"horse",speed:[1.1,1.13,1.16],heal:[4,8,16]}});
+troop("border","诱骑","投矛后撤 · 命中减速",[190,43,166,156,9,2,185,76,1.2],{horse:true,kite:true,hobble:{time:.85},hunter:true,relic:"spear"});
+troop("remount","牧马役","周围骑兵加速并恢复生命",[150,0,162,156,0,2,130,60,1.25],{horse:true,act:["lead",1.25],aura:{who:"horse",speed:[1.1,1.13,1.16],heal:[4,8,16]}});
 troop("beaconer","候火卒","望得远 · 照出的敌军受伤 +10%",[118,0,135,72,0,1,100,42,1.45],{act:["warn",1.45],sight:420,mark:[230,[1.1,1.14,1.18]]});
 
 nation("zhao",{
  name:"赵国",crest:"赵",era:"战国",leader:"rider",
  colors:{color:"#6a2f63",light:"#ffe0a6",cloth:"#743a6b",dark:"#2b1630",hud:"#6a2f63"},
  points:["胡服骑射","铁骑冲阵","烽火照敌","边市通商"],
- help:"赵骑兵移动快 8%、生命多 15%、伤害高 10%。诱骑投矛后撤并使敌军减速，牧马役让周围骑兵加速 10%、每秒恢复 4 生命，候火卒照出周围 230 内敌军，使其受伤增加 10%，也能照破埋伏。",
+ help:"赵骑兵移动快 8%、生命多 15%、伤害高 10%。诱骑投矛后撤并使敌军减速 0.85 秒，牧马役让周围骑兵加速 10%、每秒恢复 4 生命，候火卒照出周围 230 内敌军，使其受伤增加 10%，也能照破埋伏。",
  foe:"qin",online:true,
  bonus:{speed:{who:"horse",x:1.08},hp:{who:"horse",x:1.15},hit:{who:"horse",x:1.1}},
  without:["drummer"],troops:["lancer","border","remount","beaconer"],

@@ -366,6 +366,17 @@ body #panel .laborList .working{background:#d0e6d7;color:#184c40;border-color:#3
 body #panel .laborSite small{font-size:11px;font-weight:400}
 body #panel .laborSite:disabled{opacity:.55}
 body #panel .laborList button:not(:disabled):active{background:#984327;color:white}
+/* 保留原生惯性滚动，右侧给手指留出比滑块更宽的拖动区域。 */
+body #panel #panelBody .laborList button{touch-action:pan-y;white-space:normal}
+body #panel #panelBody.laborOverflow{padding-right:23px;scrollbar-width:none}
+#panel .laborRail{position:absolute;width:23px;z-index:2;cursor:pointer;touch-action:none;user-select:none;border-radius:8px}
+#panel .laborRail[hidden],#panel.folded .laborRail{display:none}
+#panel .laborRail::before,#panel .laborRail span{position:absolute;left:50%;transform:translateX(-50%);border-radius:6px}
+#panel .laborRail::before{content:"";inset-block:0;width:5px;background:#70512338;box-shadow:inset 0 1px 2px #50381638}
+#panel .laborRail span{top:0;width:9px;background:linear-gradient(#38796e,#22594f);box-shadow:0 1px 2px #36230644;pointer-events:none}
+#panel .laborRail span::after{content:"";position:absolute;inset:50% 2px auto;height:1px;background:#f2dfad;box-shadow:0 -3px #f2dfad,0 3px #f2dfad}
+#panel .laborRail:active span{background:#995533;width:11px}
+#panel .laborRail:focus-visible{outline:2px solid #22594f}
 /* 群雄会战 */
 #realm{position:fixed;inset:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;padding:0;border:none;background:radial-gradient(ellipse at 20% 0,#2f5548,#102b2a 65%,#101c20);color:#f4edd6;font:14px system-ui;overflow:hidden}
 #realm [hidden]{display:none!important}

@@ -1,12 +1,12 @@
-troop("xuanjia","玄甲骑","具装重骑 · 冲锋最重",[344,44,50,126,23,3,306,126,1.3],{horse:true,charge:1.8,dash:["charge",.66],relic:"spear"});
-troop("modao","陌刀手","横扫一片 · 克骑兵",[184,31,60,60,12,2,216,92,1.6],{vsHorse:1.6,sweep:[50,.5],stopsCharge:true,rush:true,post:true,relic:"blade"});
+troop("xuanjia","玄甲骑","具装重骑 · 突阵",[500,86,50,126,38,3,348,148,1.3],{horse:true,heavy:true,charge:2.25,dash:["charge",.66],relic:"spear"});
+troop("modao","陌刀手","横扫一片 · 克骑兵",[268,47,60,60,16,2,216,92,1.6],{vsHorse:2,sweep:[60,.64],stopsCharge:true,rush:true,post:true,relic:"blade"});
 troop("tiaodang","跳荡","每 8 秒一次先登重击",[146,29,40,100,6,1,130,52,.9],{strike:{every:8,x:2,clip:["rush",.82],text:"先登"},relic:"blade"});
 
 nation("tang",{
  name:"唐朝",crest:"唐",era:"王朝",leader:"xuanjia",
  colors:{color:"#d2471c",light:"#ffe7ae",cloth:"#c8481f",dark:"#3a130a",hud:"#b83c18"},
  points:["玄甲冲阵","陌刀如墙","跳荡先登","丝路通商"],
- help:"唐骑兵伤害多 6%。玄甲骑冲锋最重，陌刀手一刀扫倒一片，克制骑兵，跳荡跑得快，每隔几秒打出一次重击。",
+ help:"唐骑兵伤害多 6%。玄甲骑冲锋伤害 2.25 倍，重甲怕强弩和火铳。陌刀手横扫敌阵，对骑兵伤害翻倍，跳荡跑得快，每隔几秒打出一次重击。",
  foe:"qin",online:true,
  bonus:{hit:{who:"horse",x:1.06}},
  troops:["xuanjia","modao","tiaodang"],

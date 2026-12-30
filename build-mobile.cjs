@@ -29,9 +29,9 @@ function emit(name,ext,bytes){
  }
  let html=fs.readFileSync('index.html','utf8');
  const scripts=[],styles=[];
- html=html.replace(/<script src="((?:nations\/)?[\w-]+\.js)(?:\?[^"]*)?"><\/script>/g,(_,file)=>{scripts.push(file);return ''})
+ html=html.replace(/<script src="((?:(?:nations|realtime)\/)?[\w-]+\.js)(?:\?[^"]*)?"><\/script>/g,(_,file)=>{scripts.push(file);return ''})
  .replace(/<link rel="stylesheet" href="([\w-]+\.css)">/g,(_,file)=>{styles.push(file);return ''});
-if(scripts.filter(f=>!f.startsWith('nations/')).length!==6||styles.length!==2)throw Error('check page dependencies');
+if(scripts.filter(f=>!f.startsWith('nations/')).length!==13||styles.length!==2)throw Error('check page dependencies');
  const script=emit('game','js',scripts.map(f=>fs.readFileSync(f,'utf8')).join('\n;\n'));
  const css=emit('style','css',styles.map(f=>fs.readFileSync(f,'utf8')).join('\n'));
  html=html.replace('</head>',`<link rel="stylesheet" href="${css}"><script defer src="${script}" onerror="document.addEventListener('DOMContentLoaded',()=>{document.getElementById('artProgress').textContent='下载失败，请刷新重试'})"></script>

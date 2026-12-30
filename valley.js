@@ -32,7 +32,7 @@ function paintValley(terrain,WORLD_W,WORLD_H,scale=.75){
   const density=preview?.24:WORLD_W*WORLD_H/(3328*1536);
   // 草甸由大块色带、短笔触和稀疏野花组成。
   const base=c.createLinearGradient(0,0,400,WORLD_H);
-  ["#849762","#a8b373","#98a565","#83935b"].forEach((v,i)=>base.addColorStop(i/3,v));
+  if((terrain.tiger||terrain.seven))["#9d9859","#c4b06b","#b6a262","#9b995f"].forEach((v,i)=>base.addColorStop(i/3,v));else ["#849762","#a8b373","#98a565","#83935b"].forEach((v,i)=>base.addColorStop(i/3,v));
   c.fillStyle=base;c.fillRect(0,0,WORLD_W,WORLD_H);
   for(let i=0;i<1350*density;i++){
     const x=r(0,WORLD_W),y=r(0,WORLD_H),s=r(25,170);
@@ -79,9 +79,10 @@ function paintValley(terrain,WORLD_W,WORLD_H,scale=.75){
     }
   }
   if(terrain.roads){
-    for(const pts of terrain.roads)road(pts);
+    if(terrain.seven)regionWash(c,terrain);
+    if(terrain.tiger||terrain.seven)passTrails(c,terrain.roads,preview);else for(const pts of terrain.roads)road(pts);
     // 中央会盟台：风化的同心铺石、八方刻纹和断续台阶。
-    const mid=WORLD_W/2;
+    if(!(terrain.tiger||terrain.seven)){const mid=WORLD_W/2;
     c.save();c.translate(mid,mid);
     for(const [radius,ink] of [[273,"#68583755"],[262,"#948263"],[254,"#c6b587"],[230,"#b4a276"],[163,"#948261"],[156,"#d4c090"],[142,"#ad9969"]])wash(0,0,radius,radius,ink);
     for(let i=0;i<48;i++){
@@ -96,8 +97,9 @@ function paintValley(terrain,WORLD_W,WORLD_H,scale=.75){
     for(let j=0;j<700;j++)wash(r(-210,210),r(-210,210),r(1,6),1.6,"#634f331c");
     c.restore();
     // 驿道旁梯田，远离主城与采集点。
+    }
     for(const [x,y] of terrain.fields){
-      c.save();c.translate(x,y);c.rotate(r(-.22,.22));
+      c.save();c.translate(x,y);c.rotate(terrain.seven?fieldTilt(x,y):r(-.22,.22));
       for(let row=-1;row<=1;row++){
         const v=row*43;
         draw([[-91,v],[-66,v-39],[99,v-39],[74,v]],"#817847");
@@ -211,6 +213,7 @@ function paintValley(terrain,WORLD_W,WORLD_H,scale=.75){
       draw([[x-a,b],[x,b-21*s],[x-2*s,b-6*s]],j===3?"#8a994d":"#547644");
     }
   }
+  if((terrain.tiger||terrain.seven))paintPassRelief(c,terrain,preview,r,wash,draw,draw,patch,pine,stone);else {
   // 石壁由前后两层错落的断崖构成。
   for(const [x,y,w,h] of terrain.ridges){
     patch(x+4,y+12,w*1.09,h,"#48563d77");
@@ -259,7 +262,7 @@ function paintValley(terrain,WORLD_W,WORLD_H,scale=.75){
     }
     trees.sort((a,b)=>a[1]-b[1]);
     for(const [a,b,s] of trees){
-      if(r()<.17){
+      if(r()<((terrain.tiger||terrain.seven)?.76:.17)){
         // 落叶乔木，枝干、背光团叶、向阳叶缘分层。
         const amber=r()<.41;
         stroke(a,b,-1,-48*s,"#493827",5*s);
@@ -269,7 +272,7 @@ function paintValley(terrain,WORLD_W,WORLD_H,scale=.75){
           patch(u,v,18*s,16*s,amber?"#75442c":"#264e41");
           for(let j=0;j<11;j++){
             const m=u+r(-13,12)*s,n=v+r(-14,6)*s;
-            wash(m,n,8*s,6*s,amber?pick(["#bc6d32","#a7552e","#ce833d"]):pick(["#48734a","#649351","#76984f"]));
+            wash(m,n,8*s,6*s,amber?pick(["#bc6d32","#a7552e","#ce833d"]):pick((terrain.tiger||terrain.seven)?["#a6361b","#dd5325","#b72b15"]:["#48734a","#649351","#76984f"]));
             stroke(m-5*s,n-4*s,6*s,-s,amber?"#ecc16f":"#a7ba65",2*s);
           }
         }
@@ -306,6 +309,7 @@ function paintValley(terrain,WORLD_W,WORLD_H,scale=.75){
       }
     }
   }
+  }
   // 柳枝沿水面垂落，不覆盖桥口。
   if(terrain.river)for(const [y,d] of [[318,-1],[585,1],[990,1],[1260,-1],[825,-1],[1450,1]]){
     const x=terrain.river(y)+d*102;
@@ -326,7 +330,7 @@ function paintValley(terrain,WORLD_W,WORLD_H,scale=.75){
     }
     c.restore();
   }
-  return image;
+  if(terrain.seven)sevenDecor(c,terrain,preview);else if(terrain.tiger)autumnGround(c,terrain,r,preview);return image;
 }
 
 function realmLandscape({size,tiles}){

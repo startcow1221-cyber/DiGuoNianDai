@@ -305,6 +305,13 @@ nations/yan.js
 nations/yuan.js
 nations/zhao.js
 navigation.js
+realtime/cavalry.js
+realtime/formation.js
+realtime/march-controller.js
+tiger-art.js
+seven-art.js
+realtime/pass.js
+realtime/seven.js
 realm.js
 valley.js
 war-ui.js

@@ -1,5 +1,6 @@
 'use strict';
 // 规则取自各国资料。房间以 0.1 秒为一步，伤害、库存、经验只在服务器结算。
+const Cavalry=require('./cavalry.js');
 const {UT,profiles}=require('./realm-rules.json');
 const profile=p=>profiles[p.nation];
 const foot=k=>!!UT[k]&&k!=='worker'&&!UT[k].horse&&!UT[k].ranged&&!UT[k].support;
@@ -142,11 +143,14 @@ function attack(r,u,t,friendly){
    if(u.lurk!=null&&r.clock-u.lurk>=1.5)hit*=1.6;
    if(d.charge){
     if(t.d.ranged)hit*=1.25;
-    if(u.run>=88&&u.lastRun>r.clock-.35&&!(u.chargeAt>r.clock)){
-     u.run=0;u.chargeAt=r.clock+5;
-     if(t.d.stopsCharge){
+    const impact=Cavalry.strike(u,t,UT,r.clock,(radius,visit)=>{
+     r.near(t,radius,v=>{if(!v.building&&!friendly(v.p,p))visit(v)});
+    },v=>v.d.brace&&v.still);
+    if(impact){
+     u.rush=impact.shield?-1:1;
+     if(impact.shield){
       hit*=.6;u.slow=r.clock+1.3;
-      if(t.d.brace&&t.still)harm(t,u,34*2**(t.tier-1));
+      if(impact.braced)harm(impact.shield,u,34*2**(impact.shield.tier-1));
       if(u.hp<=0)return;
      }else hit*=d.charge;
     }
