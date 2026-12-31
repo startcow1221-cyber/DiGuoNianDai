@@ -83,9 +83,14 @@ async function test(browser){
  await a.tap('#homeScreen');
  await a.waitForFunction(()=>!document.fullscreenElement);
  await a.tap('#soloSetup');await a.waitForSelector('#picker:visible');
+ await a.selectOption('#soloLevel','hell');
+ assert.match(await a.locator('#levelHint').textContent(),/2\.25.*2\.65.*78%/);
+ await a.tap('#soloExpand');assert.equal(await a.locator('#soloExpand').getAttribute('aria-expanded'),'true');
+ await a.tap('#soloExpand');
+ await a.selectOption('#soloLevel','normal');
  await a.tap('#prepBack');await a.tap('#ally');
  await a.getByText('暂无公开房间').waitFor();
- await a.tap('[data-act=create]');await a.waitForSelector('.rHall');
+ await a.tap('[data-act=create]');await a.waitForSelector('#realm .rHall');
  await a.selectOption('[data-op=spot][data-i="0"]','1');
  await a.waitForSelector('[data-op=spot][data-i="0"] option[value="1"][selected]',{state:'attached'});
  const invitation=a.url();
@@ -98,19 +103,19 @@ async function test(browser){
  await b.fill('#rName','Guest');await b.fill('#rPassword','wrong');await b.tap('#rEnter');
  await b.getByText('请输入正确的房间密码').waitFor();
  await b.fill('#rPassword','Test4321');await b.tap('#rEnter');
- await b.waitForSelector('.rHall');
+ await b.waitForSelector('#realm .rHall');
  await a.selectOption('[data-op=color][data-i="0"]','2');
  await b.waitForSelector('.rSeat[style*="#ffdf36"]');
  assert(await b.locator('[data-op=color][data-i="1"] option[value="2"]').isDisabled());
  await b.selectOption('[data-op=color][data-i="1"]','3');
  await a.waitForSelector('.rSeat[style*="#7fee75"]');
- await b.tap('[data-act=ready]');await a.getByText('全员就绪',{exact:true}).waitFor();
+ await b.tap('[data-act=ready]');await a.locator('#realm').getByText('全员就绪',{exact:true}).waitFor();
  if(!crowd){
   await a.selectOption('[data-op=truce]','300');
   await b.waitForFunction(()=>document.querySelector('[data-op=truce]')?.value==='300');
   await a.selectOption('[data-op=victory]','buildings');
   await b.waitForFunction(()=>document.querySelector('[data-op=victory]')?.value==='buildings');
-  await b.tap('[data-act=ready]');await a.getByText('全员就绪',{exact:true}).waitFor();
+  await b.tap('[data-act=ready]');await a.locator('#realm').getByText('全员就绪',{exact:true}).waitFor();
  }
  await a.tap('[data-act=start]');
  await Promise.all([a,b].map(p=>p.waitForSelector('#btnPause:visible')));

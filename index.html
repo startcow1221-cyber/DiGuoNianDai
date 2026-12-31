@@ -105,25 +105,35 @@
   <p id="homeScreenNotice" role="status" hidden></p>
   <nav id="mainModes" aria-label="游戏模式"><button id="soloSetup">古代战场</button><button id="ally">联机大厅</button><button id="story">战役征程</button></nav>
   <section id="soloRoom" aria-label="古代战场备战">
-    <header><h2>古代战场</h2><button id="prepBack">返回首页</button></header>
-    <div id="soloGrid">
-      <div id="picker">
-        <div class="soloRosterHead"><span>将士名册</span><span>出战国家</span></div>
-        <div class="soloSeat"><span><canvas id="soloMeArt" width="92" height="92"></canvas>我方</span><select id="soloMe" aria-label="我方国家"></select></div>
-        <div class="soloSeat"><span><canvas id="soloFoeArt" width="92" height="92"></canvas>电脑</span><select id="soloFoe" aria-label="电脑国家"></select></div>
+    <div class="rHall">
+      <header><strong>古代战场</strong><span>单机对战</span><button id="prepBack">返回首页</button></header>
+      <div class="rSetup">
+        <section id="picker" class="rRoster">
+          <div class="rHead"><b>将士名册</b><span>席位</span><span>国家</span><span>队伍</span><span>出生点</span><span>状态</span></div>
+          <div class="rList">
+            <div class="rSeat" style="--who:#52caff">
+              <div class="rCaptain"><em>1</em><canvas id="soloMeArt" width="108" height="108"></canvas><span>我方</span></div>
+              <span>玩家</span><select id="soloMe" aria-label="我方国家"></select><span>独立</span><span>1 号</span><small class="ok">就绪</small>
+            </div>
+            <div class="rSeat" style="--who:#ff645e">
+              <div class="rCaptain"><em>2</em><canvas id="soloFoeArt" width="108" height="108"></canvas><span>电脑</span></div>
+              <select id="soloLevel" aria-label="电脑难度"><option value="easy">简单</option><option value="normal">普通</option><option value="hard">困难</option><option value="hell">地狱</option></select>
+              <select id="soloFoe" aria-label="电脑国家"></select><span>独立</span><span>2 号</span><small class="ok">就绪</small>
+            </div>
+          </div>
+          <div class="rBrief"><b>玩家 1　电脑 1</b><span>全员就绪</span></div>
+        </section>
+        <aside id="soloRules">
+          <b>双桥河谷 <button id="soloExpand" data-act="expandMap" type="button" aria-expanded="false">放大</button></b>
+          <div class="rGrid soloMapFrame"><canvas id="soloMap" width="420" height="194" aria-label="双桥河谷地图预览"></canvas></div>
+          <div class="rRules">
+            <label>资源<select id="soloRich"><option value="1">标准 ×1</option><option value="1.5">丰饶 ×1.5</option><option value="2">富庶 ×2</option></select></label>
+            <small id="levelHint" aria-live="polite"></small>
+          </div>
+        </aside>
       </div>
-      <aside id="soloRules">
-        <h3>双桥河谷</h3>
-        <canvas id="soloMap" width="300" height="138" aria-label="双桥河谷地图预览"></canvas>
-        <label>开局资源<select id="soloRich"><option value="1">标准 ×1</option><option value="1.5">丰饶 ×1.5</option><option value="2">富庶 ×2</option></select></label>
-        <h3>电脑难度</h3>
-  <div id="levels" role="group" aria-label="选择难度">
-    <button data-level="easy">简单</button><button data-level="normal" aria-pressed="true">普通</button><button data-level="hard">困难</button><button data-level="hell">地狱</button>
-  </div>
-  <div id="levelHint"></div>
-      </aside>
+      <footer><small>主城失守即判负</small><button id="btnStart" class="rGold">开战</button></footer>
     </div>
-    <footer><button id="btnStart">开战</button></footer>
   </section>
   <div class="start-note">双桥河谷 · 点对岸自动寻桥 · 林中减速减视野 · 摧毁敌方王宫获胜</div>
 </div>

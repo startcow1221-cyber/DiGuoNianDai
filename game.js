@@ -1433,7 +1433,7 @@ function levelView(){
   const history=career(selectedFaction,selectedLevel);
   $("levelHint").classList.toggle("bonusDetails",selectedLevel==="hell");
   $("levelHint").textContent=levels[selectedLevel].note+(history.played?" · "+history.wins+"胜/"+history.played+"局":"");
-  document.querySelectorAll("[data-level]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.level===selectedLevel)));
+  $("soloLevel").value=selectedLevel;
 }
 function reportTab(key){
   const body=$("resultDesc");
@@ -1489,9 +1489,9 @@ function showReport(win){
   }).join("");
   game.pages={overview,units,honors:`<div class="honorList">${honors}</div>`};reportTab("overview");
 }
-$("levels").addEventListener("click",e=>{
-  const key=e.target.closest("[data-level]")?.dataset.level;
-  if(!key)return;
+$("soloLevel").addEventListener("change",e=>{
+  const key=e.currentTarget.value;
+  if(!Object.hasOwn(levels,key))return;
   selectedLevel=key;levelView();
   try{localStorage.setItem("valley-level",key)}catch{}
 });
@@ -4647,12 +4647,28 @@ $("soloSetup").onclick=()=>{
  const map=$("soloMap");
  if(!map.dataset.painted){
    const art=landscape||paintValley(terrain,WORLD_W,WORLD_H,300/WORLD_W);
-   map.getContext("2d").drawImage(art,0,0,map.width,map.height);
+   const ctx=map.getContext("2d");
+   ctx.drawImage(art,0,0,map.width,map.height);
+   ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="bold 15px system-ui";
+   [PLAYER_BASE,ENEMY_BASE].forEach((layout,i)=>{
+     const [,gx,gy]=layout[0],x=tileCX(gx)*map.width/WORLD_W,y=tileBY(gy)*map.height/WORLD_H;
+     ctx.beginPath();ctx.arc(x,y,12,0,2*Math.PI);
+     ctx.fillStyle=i?"#ff645e":"#52caff";ctx.fill();ctx.strokeStyle="#17312f";ctx.lineWidth=2;ctx.stroke();
+     ctx.fillStyle="#102820";ctx.fillText(String(i+1),x,y);
+   });
    map.dataset.painted="true";
  }
  $("soloMe").focus();
 };
-$("prepBack").onclick=()=>{$("start").classList.add("homeMenu");$("soloSetup").focus()};
+$("soloExpand").onclick=()=>{
+ const expanded=$("soloRules").classList.toggle("mapOpen");
+ $("soloExpand").setAttribute("aria-expanded",String(expanded));
+ $("soloExpand").textContent=expanded?"收起":"放大";
+};
+$("prepBack").onclick=()=>{
+ if($("soloRules").classList.contains("mapOpen"))$("soloExpand").click();
+ $("start").classList.add("homeMenu");$("soloSetup").focus();
+};
 $("btnStart").addEventListener("click",()=>{chapter=-1;beginBattle()});
 function beginBattle(){
   unlockAudio();
