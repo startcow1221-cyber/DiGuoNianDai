@@ -67,10 +67,10 @@ function margins(points,river){
    for(;left<L;left+=step){
     const d=(R()>.5?1:-1)*(river?44+R()*10:22+R()*8),angle=Math.atan2(dy,dx);
     const m=x+(left*dx-d*dy)/L,h=y+(left*dy+d*dx)/L;
+    if(river){shore(R,x+left*dx/L,y+left*dy/L,angle);continue}
     oval(m,h,4+R()*8,1+R()*4,R()<.4?'#57613677':'#e3cf9688',angle);
     if(R()<.36){oval(m,h,3,2,'#564f39aa');oval(m-1,h-1,2,1,'#e7d7a8')}
-    if(river&&R()<.35)oval(m+d*dy*.47/L,h-d*dx*.47/L,3+R()*10,1,'#d8fff76b',angle);
-    if(!river)oval(m+d*dy*.65/L,h-d*dx*.65/L,5+R()*6,1,'#97744355',angle)
+    oval(m+d*dy*.65/L,h-d*dx*.65/L,5+R()*6,1,'#97744355',angle)
    }
    left-=L;x=X;y=Y
   }
@@ -85,6 +85,107 @@ function landmark(k){
  }
  c.drawImage(stamps.get(k),-550,-450)
 }
+// Map objects are reused while panning. Keep variation stable across frames.
+function resource(k,id){
+ const key=k+id;
+ if(!stamps.has(key)){
+  const layer=document.createElement('canvas');layer.width=320;layer.height=224;
+  const old=c;c=layer.getContext('2d');
+  try{
+   c.scale(2,2);c.translate(80,56);c.lineJoin=c.lineCap='round';
+   const R=random(4137+id*311+mines.indexOf(k)*97);
+   if(k==='麦田'||k==='丰田')farm(R,k==='丰田');else shaft(R,mines.indexOf(k));
+  }finally{c=old}
+  stamps.set(key,layer)
+ }
+ c.drawImage(stamps.get(key),-80,-56,160,112)
+}
+function shaft(R,type){
+ const ore=[['#885220','#e4a431','#ffe577'],['#495b63','#91aebb','#e5f8ff'],['#783d25','#bc6336','#ffa966']][type];
+ function chunk(x,y,w,h,p){
+  c.save();c.translate(x,y);c.scale(w,h);
+  shape([[-1,0],[-.74,-.63],[-.35,-1],[.49,-.9],[.92,-.42],[1,-.05],[.34,.09]],p[0]);
+  shape([[-1,0],[-.74,-.63],[.1,-.61],[.34,-.06]],p[1]);
+  shape([[-.74,-.63],[-.35,-1],[.49,-.9],[.1,-.61]],p[2]);
+  shape([[.1,-.61],[.49,-.9],[.92,-.42],[.41,-.47]],'#fff4ca30');c.restore()
+ }
+ for(let j=0;j<6;j++)oval(4,1,61-j*4,16-j,'#392c1a16');
+ for(let j=0;j<3;j++)for(let i=-4;i<=4;i++){
+  const x=i*11+R()*6-3,h=(41-Math.abs(x-(type-1)*9)*.57)*(1-j*.32);
+  chunk(x,j*5-10,8+R()*11,h*(.63+R()*.36),j===2?['#524936','#837658','#b3a383']:['#454437','#79755f','#aaa58b'])
+ }
+ shape([[-20,2],[-18,-26],[-10,-33],[13,-32],[20,-23],[19,2]],'#31271d');
+ shape([[-15,-2],[-11,-24],[10,-25],[15,-1]],'#100f0d');
+ shape([[-11,-5],[10,-5],[24,12],[-25,12]],'#94734b');
+ for(let j=0;j<5;j++)line([[-9-j*2,-4+j*3],[10+j*2,-4+j*3]],'#634b36',1.8);
+ for(let d of [-1,1]){
+  line([[d*6,-6],[d*14,12]],'#423228',2.5);line([[d*6,-6],[d*14,12]],'#b89b6b',.85);
+  line([[d*19,3],[d*17,-30]],'#443122',6);line([[d*19-1,3],[d*17-1,-30]],'#ac7343',3);
+  line([[d*16,-17],[d*7,-29]],'#875a36',3);
+  for(let j=0;j<10;j++)chunk(d*(23+R()*25),R()*10-4,3+R()*4,3+R()*5,['#554c39','#8e795b','#c4ae81'])
+ }
+ line([[-23,-29],[23,-30]],'#593c26',6);line([[-22,-31],[23,-32]],'#c18d52',2);
+ for(let a of [-17,17])oval(a,-30,1.2,1.2,'#33271a');
+ for(let i=0;i<27;i++){
+  const x=(i%2?-1:1)*(21+R()*19);
+  chunk(x,2+i*.33,2+R()*4,2+R()*5,ore)
+ }
+ for(let i=0;i<6;i++)chunk((type===2?-1:1)*(25+R()*8),-15+R()*5,1+R()*3,2+R()*3,ore)
+}
+function farm(R,full){
+ const rim=[[-63,-36],[-21,-40],[51,-38],[65,-31],[70,30],[55,39],[8,42],[-65,37],[-69,11]];
+ c.save();c.translate(2,4);shape(rim,'#54452477');c.restore();
+ shape(rim,'#92713e');line([...rim,rim[0]],'#b59a57',3);
+ for(let j=0;j<10;j++){
+  const y=j*7.3-29,left=-61+R()*5,right=58+R()*4;
+  for(let x=left;x<right;x+=2.45){
+   if((full?Math.abs(x-15+y*.08):Math.abs(x+6-y*.12))<3||full&&j===5)continue;
+   const b=y+Math.sin(x*.05+j*.3)*2+R()*2,h=(full?7:5)+R()*4;
+   const lean=Math.sin(x*.12+j*.4)*2+R()*2;
+   line([[x,b],[x+lean,b-h]],R()<.55?'#b48a37':'#d4a845',2.6);
+   oval(x+lean,b-h+1,.95,2.25,R()<.35?'#ffe39a':full?'#edbe54':'#dfc268',lean*.24)
+  }
+ }
+ for(let i=0;i<55;i++){
+  const a=R()*127-63,b=(R()<.5?-39:40)+R()*4;
+  oval(a,b,1+R()*4,1.2,i%3?'#73682f88':'#e9ce8188')
+ }
+ if(full){
+  for(const x of [37,48,58]){
+   oval(x+1,31,7,3,'#705328');
+   shape([[x-6,31],[x,14],[x+6,31]],'#f3ca6d');line([[x-3,23],[x+3,23]],'#805328',2)
+  }
+ }
+}
+function water(points){
+ for(const [col,w] of [['#75694199',104],['#b19d6e',99],['#d4bf8b',94],['#80aca1',90],['#6aa398',83],['#529693',75],['#488b91',66],['#42858a',57],['#3d7f86',47],['#397982',34],['#387783',21]])trail(points,col,w);
+ margins(points,true)
+}
+function shore(R,x,y,angle){
+ c.save();c.translate(x,y);c.rotate(angle);
+ const side=R()<.5?-1:1;
+ c.scale(1,side);
+ const bank=45+Math.sin(x*.043+y*.018)*2.8+R()*3;
+ oval(0,bank,9+R()*9,3+R()*3,'#b7a671',R()*.19-.1);
+ oval(0,bank+3,7+R()*7,3+R()*3,'#8f9855',R()*.22-.11);
+ oval(0,bank-6,6+R()*12,2+R()*3,'#b4d4ad55');
+ if(R()<.32){
+  for(let i=0;i<5;i++){
+   const a=R()*13-6,b=bank+R()*7-5,r=1+R()*2.8;
+   oval(a+1,b+1,r*1.4,r,'#50462e88');oval(a,b,r*1.3,r,'#8b8062');oval(a-1,b-.6,r*.86,r*.47,'#d6c69d')
+  }
+ }
+ if(R()<.28)for(let i=0;i<8;i++){
+  let a=R()*15-7;
+  shape([[a,bank],[a+R()*8-4,bank-side*(4+R()*11)],[a+2,bank]],i%2?'#657738':'#849444')
+ }
+ for(let j=0;j<3;j++){
+  const b=R()*40,w=3+R()*13;
+  oval(R()*10,b,w,.24+R()*.75,j===1?'#22565f42':'#c8ebe348',R()*.12-.06)
+ }
+ c.restore()
+}
+
 function draw(o,t){
  const {k,x,y,s,r}=o;c.save();c.translate(x,y);c.scale(s,s);c.rotate(r*pi/180);
  const rand=i=>Math.abs(Math.sin(i*387.45+x*.04+y*.17));
@@ -92,9 +193,11 @@ function draw(o,t){
  else if(k==='村落')village(c,1,t,false);
  else if(k==='鹿'||k==='野兔')grazing(c,0,0,t,k==='野兔',0,1);
  else if(paths.includes(k)){
- const river=k==='河流';
- for(let [col,w] of river?[['#716244',108],['#ccb680',101],['#80aca1',91],['#488b91',77],['#387783',56]]:[['#99855488',61],['#ccaf78',53],['#d8c08a',39]])trail(o.points,col,w);
- margins(o.points,river);
+ if(k==='河流')water(o.points);
+ else{
+  for(let [col,w] of [['#99855488',61],['#ccaf78',53],['#d8c08a',39]])trail(o.points,col,w);
+  margins(o.points,false)
+ }
  }else if(k==='湖泊'){oval(0,0,123,78,'#c2b079');oval(0,0,118,73,'#75a59a');oval(0,0,108,64,'#397782');for(let i=0;i<20;i++)oval(Math.sin(i*4)*75+Math.sin(t+i)*4,Math.cos(i*33)*38,7,1,'#fff9cf77')}
  else if(k==='石桥'){const R=random(86);
  c.fillStyle='#22312666';c.fillRect(-39,-77,96,162);
@@ -128,8 +231,9 @@ function draw(o,t){
   if(reed&&i%4===0)line([[tip,b-h],[tip+1,b-h-6]],'#91603a',2.7);
   if(k==='花丛'&&i%2)oval(tip,b-h,2.5,2,i%3?'#fff0bc':'#e18053')
  }}
- else if(k==='山岩'||mines.slice(0,3).includes(k)){
- oval(8,0,60,15,'#29291666');if(k==='山岩')c.scale(1.75,2);
+ else if(mines.includes(k)||k==='丰田')resource(k,Math.abs(Math.round(x+y))%4);
+ else if(k==='山岩'){
+ oval(8,0,60,15,'#29291666');c.scale(1.75,2);
  const R=random(Math.round(x*11+y*23));
  for(let i=0;i<12;i++){
   let a=(R()-.5)*86,h=i<5?21+R()*25:4+R()*12,w=h*(.36+R()*.35),b=i<5?-3:R()*5;
@@ -139,19 +243,7 @@ function draw(o,t){
   shape([[-w*.5,-h*.82],[0,-h],[w*.65,-h*.81],[0,-h*.72]],'#bbb192');
   line([[0,-h*.7],[w*.18,-h*.42],[-w*.06,-h*.26]],'#393f3580',1);c.restore()
  }
- if(k!=='山岩'){oval(0,-11,15,16,'#34291f');line([[-18,1],[-16,-28],[16,-28],[18,1]],'#94643b',6);for(let i=0;i<13;i++)oval(rand(i)*80-40,rand(i+3)*11-4,6,4,['#ffce41','#d2edff','#e1864e'][mines.indexOf(k)],i)}
- }else if(k==='麦田'||k==='丰田'){const key='grain'+k;
- if(stamps.has(key)){c.drawImage(stamps.get(key),-74,-50);c.restore();return}
- const layer=document.createElement('canvas');layer.width=148;layer.height=94;
- const old=c;c=layer.getContext('2d');c.translate(74,50);c.lineCap='round';
- const R=random(k==='麦田'?321:687);
- shape([[-70,-39],[65,-41],[70,38],[-67,41]],'#957344');
- for(let j=-34;j<=36;j+=7){
-  line([[-65,j],[65,j-2]],'#c8a351',5);
-  for(let i=-64;i<65;i+=4){const y=j+R()*3-i*.015;
-   line([[i,y],[i+2,y-3-R()*4]],R()<.5?'#ebcc70':'#f4d987',1.6)}
  }
- stamps.set(key,layer);c=old;c.drawImage(layer,-74,-50)}
  else if(k==='鸟群'){for(let i=0;i<9;i++){let a=i*23-90+Math.sin(t)*13,b=Math.abs(i-4)*12-25,w=Math.sin(5*t+i)*8;line([[a-10,b-w],[a,b],[a+10,b-w]],'#332f23',2.3)}}
  else if(k==='鱼群'){for(let i=0;i<8;i++)oval(Math.sin(i+t)*33,Math.cos(i*8+t)*16,6,2,'#eec486',Math.cos(i+t))}
  else if(k==='渔船'){c.translate(0,Math.sin(t)*2);
