@@ -3579,30 +3579,33 @@ function courtyard(b,r){
  }
  ctx.restore();
 }
+let mineBrush,noticeBounds;
 function drawDeposit(b,r){
   const d=deposits[b.ore];
   if(!d)return;
-  const dry=!b.stock;
+  const dry=!b.stock,mine=b.node==="gold";
+  const tiny=compactLabels||cam.zoom<.65;
+  const label=d.name+(dry?" · 采尽":tiny?"":" "+b.stock);
   ctx.save();
-  ctx.translate(r.cx,r.by);
-  if(!dry&&b.node==="gold"){
-    ctx.save();ctx.scale(cam.zoom,cam.zoom);
-    for(let i=0;i<5;i++){
-      const x=(i-2)*12,y=-8-(i%2)*7;
-      ctx.fillStyle="#503824";ctx.beginPath();ctx.moveTo(x-9,y);ctx.lineTo(x-4,y-13);
-      ctx.lineTo(x+5,y-16);ctx.lineTo(x+10,y-2);ctx.closePath();ctx.fill();
-      ctx.fillStyle=d.color;ctx.beginPath();ctx.moveTo(x-7,y-2);ctx.lineTo(x-3,y-12);
-      ctx.lineTo(x+4,y-14);ctx.lineTo(x+1,y-3);ctx.fill();
-    }
-    ctx.restore();
-  }
-  const label=d.name+(dry?" · 采尽":compactLabels?"":" "+b.stock);
   ctx.font="bold 12px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
   const w=Math.ceil(ctx.measureText(label).width)+14;
-  ctx.translate(0,-r.h+9);
+  const top=mine?r.by-62*cam.zoom-12:r.by-r.h+9;
+  if(r.by<34||r.cx<0||r.cx>fieldWidth){ctx.restore();return}
+  let x=clamp(r.cx,w/2+2,fieldWidth-w/2-2),y=Math.max(44,top);
+  if(noticeBounds&&y+11>noticeBounds.top&&y-11<noticeBounds.bottom&&
+     x+w/2>noticeBounds.left&&x-w/2<noticeBounds.right){
+    y=noticeBounds.bottom+12;
+  }
+  // If the HUD occupies the space above the seam, label its outer shoulder.
+  if(mine&&y>r.by-38*cam.zoom){
+    const offset=48*cam.zoom+w/2;
+    x=clamp(x+(x>fieldWidth/2?-offset:offset),w/2+2,fieldWidth-w/2-2);
+    if(noticeBounds&&y<noticeBounds.bottom+12&&x+w/2>noticeBounds.left&&x-w/2<noticeBounds.right)y=noticeBounds.bottom+12;
+  }
+  ctx.translate(x,y);
   ctx.fillStyle="rgba(23,35,32,.88)";ctx.beginPath();ctx.roundRect(-w/2,-10,w,20,5);ctx.fill();
   ctx.fillStyle=dry?"#b5aba0":d.color;ctx.fillText(label,0,0);
-  if(!dry)ctx.fillRect(-w/2+4,8,(w-8)*b.stock/d.stock,2);
+  if(!dry)ctx.fillRect(-w/2+4,8,(w-8)*Math.min(1,b.stock/d.stock),2);
   ctx.restore();
 }
 // 弩台、炮台朝最近一次射击的方向。没开过火就朝战场中间。
@@ -3639,6 +3642,12 @@ function drawBuilding(b) {
   if(hit<.22&&seen(b))ctx.translate(Math.sin(hit*88)*3*cam.zoom*(1-hit/.22),0);
   const assembling=!b.built||!!(b.samples&&siteProgress(b)<1);
   if(assembling)drawSite(b,r,im);
+  else if(b.node==="gold"&&deposits[b.ore]&&typeof mapBrush==="function"){
+    mineBrush??=mapBrush(ctx,{});
+    if(!b.stock)ctx.globalAlpha=.42;
+    mineBrush.draw({k:deposits[b.ore].name,x:r.cx,y:r.by,s:cam.zoom*1.12,r:0,variant:Math.abs(Math.round(b.x+b.y))%4},0);
+    ctx.globalAlpha=1;
+  }
   else if (im && im.width) {
     if(b.node&&b.stock===0)ctx.globalAlpha=.42;
     if(b.k==="ballista"&&aimSide(b)<0){ctx.save();ctx.translate(r.x*2+r.w,0);ctx.scale(-1,1);ctx.drawImage(im, r.x, r.y, r.w, r.h);ctx.restore()}
@@ -4181,6 +4190,8 @@ function lightField(){
   ctx.drawImage(fieldLight,0,0,fieldWidth,H);
   ctx.restore();
 }
+// Use the back of the mine mouth for sorting so workers stay visible at the entrance.
+function battleDepth(o){return (shownTroops.get(o.id)||o).y-(o.node==="gold"?22:0)}
 function castShadows(items){
   if(leanEffects)return;
   ctx.save();ctx.translate(cam.x,cam.y);ctx.scale(cam.zoom,cam.zoom);
@@ -4260,10 +4271,12 @@ function render() {
       const [x,y]=unitBlendXY(u,paintTime);
       if(u.hp>0)shownTroops.set(u.id,{x,y});
     }
-    items.sort((a,b)=>(shownTroops.get(a.id)||a).y-(shownTroops.get(b.id)||b).y);
-  }else items.sort((a,b)=>a.y-b.y);
+    items.sort((a,b)=>battleDepth(a)-battleDepth(b));
+  }else items.sort((a,b)=>(a.y-(a.node==="gold"?22:0))-(b.y-(b.node==="gold"?22:0)));
   castShadows(items);
   visibleBadges.length=0;
+  const notice=$("toast");
+  noticeBounds=notice.style.display==="block"?notice.getBoundingClientRect():null;
   for(const o of items)BT[o.k]?drawBuilding(o):drawUnit(o);
   lightField();
   // 前排绘制完再画军衔，避免后排徽记被挡。

@@ -123,8 +123,28 @@ function shaft(R,type){
  }
  for(let j=0;j<6;j++)oval(4,1,61-j*4,16-j,'#392c1a16');
  const slate=['#494638','#777560','#afa88a'],sand=['#554837','#8c7959','#c1af84'];
- const ridge=[[18,33,42,36,30,25,15],[14,23,35,43,37,26,20],[11,18,32,34,40,35,14]][type];
+ const ridge=[[14,32,45,43,38,23,12],[9,12,25,31,29,46,12],[10,14,23,28,28,20,16]][type];
  ridge.forEach((h,i)=>stone((i-3)*14,-7,13+R()*5,h*.93+R()*2,slate));
+ // Silver seam between two steep outcrops. Copper uses a timber winding frame.
+ if(type===1){
+  for(const [x,y] of [[-35,-52],[-21,-42],[29,-49]]){
+   shape([[x-13,-10],[x-4,y+6],[x+2,y],[x+12,-9]],'#4d5653');
+   shape([[x-13,-10],[x-4,y+6],[x+2,y],[x-3,-17]],'#94a29b');
+   shape([[x-8,y+20],[x-4,y+6],[x+2,y],[x+1,y+10]],'#d2e3de')
+  }
+ }
+ if(type===2){
+  for(let x of [24,47]){
+   line([[x,-6],[x,-40]],'#543421',4);
+   line([[x-1,-8],[x-1,-40]],'#bd8150',1.3)
+  }
+  line([[24,-26],[46,-39],[40,-19]],'#75472c',3);
+  line([[20,-41],[52,-41]],'#492e21',4);
+  line([[21,-42],[51,-42]],'#e2a364',1.4);
+  oval(36,-41,7,7,'#583824');oval(36,-41,5,5,'#d68a4b');oval(36,-41,2,2,'#52301d');
+  line([[42,-41],[42,-23]],'#493423',1.5);
+  shape([[36,-25],[48,-25],[46,-18],[38,-18]],'#854b2e')
+ }
  for(let i=0;i<15;i++){
   const x=(i%2?1:-1)*(19+R()*29);
   stone(x,-3+i*.42,7+R()*9,(57-Math.abs(x))*(.24+R()*.48),i%4?slate:sand)
@@ -160,6 +180,9 @@ function shaft(R,type){
  light.addColorStop(0,'#ffb53899');light.addColorStop(1,'#ed803000');oval(-13,-14,12,12,light);
  line([[-13,-21],[-13,-14]],'#463223',1);
  oval(-13,-14,2.1,3.2,'#cf6d20');oval(-13,-14,1.4,2.3,'#ffe896');
+ if(type===0){
+  for(let i=0;i<12;i++)stone(-33+R()*30,-34+R()*5,2+R()*3,2+R()*5,ore)
+ }
  for(let i=0;i<35;i++){
   const x=(i%2?-1:1)*(19+R()*(i%2?19:25));
   stone(x,1+i*.32,1.4+R()*4,1.8+R()*5,ore)
@@ -288,7 +311,7 @@ function draw(o,t){
   if(reed&&i%4===0)line([[tip,b-h],[tip+1,b-h-6]],'#91603a',2.7);
   if(k==='花丛'&&i%2)oval(tip,b-h,2.5,2,i%3?'#fff0bc':'#e18053')
  }}
- else if(mines.includes(k)||k==='丰田')resource(k,Math.abs(Math.round(x+y))%4);
+ else if(mines.includes(k)||k==='丰田')resource(k,o.variant??(Math.abs(Math.round(x+y))%4));
  else if(k==='山岩'){
  oval(8,0,60,15,'#29291666');c.scale(1.75,2);
  const R=random(Math.round(x*11+y*23));

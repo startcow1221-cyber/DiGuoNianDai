@@ -1,17 +1,22 @@
 'use strict';
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('fs'),http=require('http'),realm=require('./realtime/realm.cjs');
 const {WebSocketServer}=require('ws');
+const proof=process.argv.includes('--ores');
 const server=http.createServer((req,res)=>{
  const f=req.url==='/'?'index.html':req.url.slice(1);
  if(!/^(index\.html|static\/[a-z0-9.-]+)$/.test(f))return res.writeHead(404).end();
  res.setHeader('Content-Type',({html:'text/html',js:'text/javascript',css:'text/css'})[f.split('.').pop()]||'application/octet-stream');
  let body=fs.readFileSync('mobile/'+f);
- if(f.endsWith('.js'))body=body.toString().replace('paintTime=performance.now();','window.sample=[terrain.custom?.name,game.time,game.units.length,terrain.type(1600,640)];paintTime=performance.now();');
+ if(f.endsWith('.js'))body=body.toString().replace('paintTime=performance.now();','window.oreView=z=>{cam.zoom=z;focusOn({x:493,y:644});limitCamera()};window.sample=[terrain.custom?.name,game.time,game.units.length,terrain.type(1600,640)];paintTime=performance.now();');
  res.end(body)
 });
 const sockets=new WebSocketServer({server,path:'/duo/live'});sockets.on('connection',realm.attach);
 const item=(k,x,y,rest={})=>({k,x,y,s:1,r:0,...rest});
 const d={base:'空白草原',version:1,name:'春水',weather:'小雨',power:35,items:[item('出生点',480,680),item('出生点',2780,680),item('河流',1600,0,{points:[[0,0],[0,1536]]}),item('石桥',1600,900),item('松树',500,500),item('金矿',700,680,{amount:13479}),item('麦田',500,930,{amount:4000}),item('银矿',2500,680,{amount:3500}),item('麦田',2700,940,{amount:4700})]};
+if(proof){
+ d.weather='晴朗';
+ d.items.splice(5,1,item('金矿',320,600,{amount:13479}),item('银矿',668,740,{amount:12000}),item('铜矿',643,585,{amount:8000}));
+}
 const upload={name:'map.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(d))};
 server.listen(0,'127.0.0.1',async()=>{
  const b=await chromium.launch({channel:'chrome',args:['--disable-background-timer-throttling','--disable-renderer-backgrounding']});
@@ -35,7 +40,16 @@ server.listen(0,'127.0.0.1',async()=>{
    const p=await page();await p.tap('#soloSetup');
    if(name==='春水'){await load(p,'#soloField');await p.waitForFunction(()=>document.getElementById('soloField').value==='own')}
    else await p.selectOption('#soloField',name);
-   await p.tap('#btnStart');await check(p,name);await p.close()
+   await p.tap('#btnStart');await check(p,name);
+   if(proof){
+    await p.waitForTimeout(2600);
+    for(const z of [1.08,.49]){
+     await p.evaluate(z=>window.oreView(z),z);await p.waitForTimeout(600);
+     await p.screenshot({path:require('path').join(require('os').tmpdir(),'ores-'+z+'.png')})
+    }
+    assert.deepEqual(errors,[]);return
+   }
+   await p.close()
   }
   const a=await page(),g=await page();
   await a.tap('#ally');await a.tap('[data-act=create]');await a.waitForSelector('#realm .rHall');
