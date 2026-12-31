@@ -327,9 +327,9 @@ function armyCall(){
   }
   return armyCry=clip;
 }
-function armyWash(call,pan,level,water=false){
-  const ac=audioCtx,t=ac.currentTime,src=ac.createBufferSource(),g=ac.createGain();
-  const rate=.91+.21*rnd(game.time+14);
+function armyWash(call,pan,level,water=false,delay=0){
+  const ac=audioCtx,t=ac.currentTime+delay,src=ac.createBufferSource(),g=ac.createGain();
+  const rate=.91+.21*rnd(game.time+14+delay*13);
   src.playbackRate.value=rate;
   src.buffer=call?armyCall():noiseSample;
   if(call)src.connect(g);
@@ -367,13 +367,23 @@ function updateArmySound(actors){
     }
   }
   if(clash||boots>=4)s.breeze=t+2;
-  if(clash>=5)s.busyUntil=t+.65;
-  if(clash>=5&&t>=s.call){
+  // One shared cadence per visible fight, independent of total army size.
+  if(clash>=5){
+    s.busyUntil=t+.65;
+    const intensity=clamp((clash-5)/23,0,1),near=clamp(cam.zoom,.42,1);
     const pan=cx/clash/fieldWidth*1.3-.65;
-    s.call=t+3.7+rnd(t+36)*2.8;
-    burst(154,62,.43,.13,"sine",pan);
-    burst(680,127,.27,.11,"noise",pan);
-    armyWash(true,pan,Math.min(.68,.38+.02*clash));
+    if(t>=s.call){
+      s.call=t+(1.85+1.25*rnd(t+36))*(1-.65*intensity);
+      armyWash(true,pan,near*(.39+.23*intensity));
+      if(!low&&clash>=14)armyWash(true,clamp(pan+.34*rnd(t+27)-.17,-1,1),near*.24,false,.19);
+    }
+    if(t>=(s.shield||0)){
+      s.shield=t+(low ? .68 : .43)+.22*rnd(t+74)-.19*intensity;
+      const side=clamp(pan+.5*rnd(t+88)-.25,-1,1);
+      burst(154+35*rnd(t),62,.31,.11*near,"sine",side);
+      burst(680,127,.22,.105*near,"noise",side);
+      if(!low&&clash>=12)burst(2300+910*rnd(t+4),1220,.16,.046*near,"triangle",side,.087);
+    }
   }else if(boots>=4&&clash<3&&t>=s.step){
     const pan=bx/boots/fieldWidth*1.3-.65;
     s.step=t+.34+.06*rnd(t);
