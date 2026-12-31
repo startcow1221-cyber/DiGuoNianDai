@@ -12,6 +12,30 @@
   return u.target||(Number.isFinite(u.tx)?{x:u.tx,y:u.ty}:u);
  }
  // 追加转向取上一段的终点。巡逻回程也重新分配前后排。
+ // Reassign only identical troops. Keep the original footprint, roles and
+ // reserved destinations. Split both sets across the same axis at each level.
+ function matchRanks(units,slots,dx,dy,add){
+  const groups=new Map(),ordered=slots.slice();
+  units.forEach((u,i)=>{
+   if(!groups.has(u.k))groups.set(u.k,[]);
+   groups.get(u.k).push(i);
+  });
+  const origins=units.map(u=>from(u,add));
+  function pair(ids,targets,side){
+   if(ids.length===1){
+    const i=ids[0],o=slots[targets[0]];
+    o.squad.u=units[i];ordered[i]=o;return;
+   }
+   const a=side?-dy:dx,b=side?dx:dy;
+   const compare=points=>(i,j)=>(points[i].x-points[j].x)*a+(points[i].y-points[j].y)*b||i-j;
+   ids.sort(compare(origins));targets.sort(compare(slots));
+   const m=ids.length>>1;
+   pair(ids.slice(0,m),targets.slice(0,m),!side);
+   pair(ids.slice(m),targets.slice(m),!side);
+  }
+  for(const ids of groups.values())pair(ids,ids.slice(),true);
+  return ordered;
+ }
  function plan(nation,units,UT,to,{add=false,patrol=false,attack=false,free}={}){
   if(!units.length)return [];
   let x=0,y=0;
@@ -23,7 +47,7 @@
   const angle=Math.atan2(to.y-y,to.x-x),dx=Math.cos(angle),dy=Math.sin(angle);
   function leg(dest,dx,dy){
    const offsets=units.length===1?[{x:0,y:0,lane:0}]:formation.layout(nation,units,UT,dx,dy);
-   const g={dx,dy,pace:Infinity,fighters:[]};
+   const g={dx,dy,pace:Infinity,fighters:[],column:units.length>=32&&!attack&&!patrol};
    const reserved=new Set();
    const cell=(x,y)=>Math.floor(x/20)+1024*Math.floor(y/20);
    const slots=units.map((u,i)=>{
@@ -46,7 +70,7 @@
     const depth=o.x*dx+o.y*dy,side=o.y*dx-o.x*dy;
     const s={g,u,depth,side,ranged:d.ranged};
     // 先向本阵的行军列靠拢，再平行前进。只为实际移动订单生成入列点。
-    if(!attack&&units.length>1&&u.k!=='worker'){
+    if(!g.column&&!attack&&units.length>1&&u.k!=='worker'){
      const start=from(u,add);
      const ahead=(x-start.x)*dx+(y-start.y)*dy;
      const lateral=Math.abs((y-start.y)*dx-(x-start.x)*dy);
@@ -66,7 +90,7 @@
     if(!g.fighters.length)o.squad=null;
     else if(o.squad)o.speed=g.pace;
    }
-   return slots;
+   return g.column&&g.fighters.length?matchRanks(units,slots,dx,dy,add):slots;
   }
   const orders=leg(to,dx,dy);
   if(patrol){
@@ -97,6 +121,7 @@
   const {g,u}=s;measure(g,now);
   if(!g.count)return speed;
   const lead=u.x*g.dx+u.y*g.dy-s.depth-g.center;
+  if(g.column)return Math.min(speed,g.pace*clamp(1-(lead-28)/300,.9,2.4));
   return Math.min(speed,g.pace*clamp(1-lead/100,.42,2.4));
  }
  // 集火时各列先沿本翼接近，接敌后交给原来的射程和近战包围逻辑。

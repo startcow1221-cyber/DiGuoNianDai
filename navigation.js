@@ -163,6 +163,26 @@ function battlefieldNav(width,height,terrain=riverValley()) {
       const by=crossing&&terrain.bridges.find(v=>Math.abs(v-crossing.y)<64);
       if(by){
         const bx=terrain.river(by),laneY=by+(u.lane-1.5)*26;
+        // Keep the A* bridge choice. A wide formation narrows into four
+        // parallel lanes, then fans out only after clearing the opposite bank.
+        const squad=u.order?.squad||u.squad;
+        if(best===goal&&squad?.g.column&&!terrain.tiger&&!terrain.seven){
+          const dir=Math.sign(x-u.x);
+          const track=by+dir*(laneY-by);
+          const entry={x:bx-dir*172,y:track},exit={x:bx+dir*172,y:track};
+          const clear=(a,b)=>{
+            const n=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/5);
+            for(let j=1;j<=n;j++){
+              const t=j/n,px=a.x+(b.x-a.x)*t,py=a.y+(b.y-a.y)*t;
+              if(!free(u.side,px,py)||!free(u.side,px,a.y+(b.y-a.y)*(j-1)/n)||
+                 !free(u.side,a.x+(b.x-a.x)*(j-1)/n,py))return false;
+            }
+            return true;
+          };
+          if((entry.x-u.x)*dir>0&&(x-exit.x)*dir>0&&
+             clear(u,entry)&&clear(entry,exit)&&clear(exit,{x,y}))
+            return {path:[{x,y},exit,entry],goal,version,x,y};
+        }
         const adjusted=[];
         let valid=true;
         for(let i=0;i<path.length;i++){
