@@ -2,6 +2,7 @@ const fs=require("fs"), assert=require("node:assert/strict");
 const source=fs.readFileSync("game.js","utf8");
 function simulate(n,zoom,off=false,mute=false){
  let hits=[],voices=[],soundOn=!mute,paused=false,volume=1,gameOver=false,duo=null,quality="high",game={time:0},cam={x:0,y:0,zoom},fieldWidth=800,H=390,UT={sword:{}},mix={},noiseSample={},audioCtx={state:"running"},document={hidden:false};
+ const noteMelee=()=>false;
  const armyEars=new WeakMap(),rnd=x=>Math.abs(Math.sin(x)),clamp=(v,l,h)=>Math.min(h,Math.max(l,v)),screenToWorld=()=>({y:0}),riverGap=()=>900,armyWash=(call,p,v)=>{if(call)voices.push(v)},burst=(...args)=>hits.push(args);
  const units=Array.from({length:n},()=>({k:"sword",hp:100,x:off?5000:200,y:100,hitUntil:30}));
  eval(source.slice(source.indexOf("function updateArmySound"),source.indexOf("function toast("))+";for(;game.time<10;game.time+=.11)updateArmySound(units)");

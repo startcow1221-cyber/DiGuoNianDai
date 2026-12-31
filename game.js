@@ -213,23 +213,66 @@ const tileBY = gy => (gy + 0.85) * TH;
 const screenToWorld = (sx, sy) => ({ x: (sx - cam.x) / cam.zoom, y: (sy - cam.y) / cam.zoom });
 
 // 本地合成短音效，共享音量、噪声采样和动态压缩。
-let mix,noiseSample,volume=.7,quality="auto",fieldWidth=0;
+let mix,noiseSample,volume=.7,musicVolume=.45,quality="auto",fieldWidth=0;
 const soundTimers=new Map();
 function preferences(save=false){
   try{
-    if(save)localStorage.setItem("valley-options",JSON.stringify({volume,soundOn,quality}));
+    if(save)localStorage.setItem("valley-options",JSON.stringify({volume,musicVolume,soundOn,quality}));
     else{
       const v=JSON.parse(localStorage.getItem("valley-options")||"{}");
+      if(typeof v.musicVolume==="number")musicVolume=clamp(v.musicVolume,0,1);
       if(typeof v.volume==="number")volume=clamp(v.volume,0,1);
       if(typeof v.soundOn==="boolean")soundOn=v.soundOn;
       if(["auto","low","high"].includes(v.quality))quality=v.quality;
     }
   }catch{}
+  $("musicVolume").value=Math.round(musicVolume*100);
   $("volume").value=Math.round(volume*100);$("quality").value=quality;
-  $("btnSound").textContent=soundOn?"音效开":"音效关";
+  $("btnSound").textContent=soundOn?"声音开":"声音关";
   $("btnSound").setAttribute("aria-pressed",String(soundOn));
   if(mix)mix.gain.setTargetAtTime(soundOn?volume:0,audioCtx.currentTime,.018);
 }
+// One shared pair of loops. Only revealed actors from the local render list feed the mix.
+const score={tracks:[],pending:[],retry:[],owner:null,last:-1,weight:0,timer:0};
+function startScore(){
+  if(!mix||!soundOn||!volume)return;
+  if(!score.timer)score.timer=setInterval(updateScore,125);
+  ["valley","melee"].forEach((name,i)=>{
+    if(score.tracks[i]||score.pending[i]||performance.now()<score.retry[i]||(!i&&!musicVolume))return;
+    score.pending[i]=true;
+    fetch(window.scoreFiles?.[name]||"assets/audio/"+name+".mp3").then(r=>{
+      if(!r.ok)throw Error("audio "+r.status);
+      return r.arrayBuffer();
+    }).then(data=>audioCtx.decodeAudioData(data)).then(buffer=>{
+      const src=audioCtx.createBufferSource(),gain=audioCtx.createGain();
+      src.buffer=buffer;src.loop=true;gain.gain.value=0;src.connect(gain);
+      let pan;
+      if(i&&audioCtx.createStereoPanner){
+        pan=audioCtx.createStereoPanner();gain.connect(pan);pan.connect(mix);
+      }else gain.connect(mix);
+      src.start();score.tracks[i]={src,gain,pan};updateScore();
+    }).catch(()=>{score.retry[i]=performance.now()+10000})
+      .finally(()=>{score.pending[i]=false});
+  });
+}
+function updateScore(){
+  if(!mix)return;
+  const now=audioCtx.currentTime;
+  const audible=soundOn&&volume&&!document.hidden&&!paused&&!duo?.remotePaused&&!duo?.recovering;
+  if(score.owner!==game||!started||gameOver||document.hidden)score.owner=null;
+  const weight=audible&&started&&game&&!gameOver&&game===score.owner&&now-score.last<.5 ? score.weight : 0;
+  const [bg,crowd]=score.tracks;
+  if(bg)bg.gain.gain.setTargetAtTime(audible ? musicVolume*(.74-.44*weight) : 0,now,audible ? .32 : .035);
+  if(crowd)crowd.gain.gain.setTargetAtTime(.6*weight,now,audible ? .19 : .035);
+}
+function noteMelee(weight,pan){
+  score.owner=game;score.last=audioCtx.currentTime;score.weight=weight;
+  const track=score.tracks[1];
+  if(track?.pan)track.pan.pan.setTargetAtTime(pan,score.last,.14);
+  return !!track;
+}
+document.addEventListener("visibilitychange",updateScore);
+document.addEventListener("click",()=>{if(!mix||audioCtx.state!=="running"||!score.tracks[0]||!score.tracks[1])unlockAudio()},{capture:true});
 function unlockAudio(){
   if(!soundOn)return;
   try{
@@ -242,7 +285,8 @@ function unlockAudio(){
       const data=noiseSample.getChannelData(0);
       for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
     }
-    if(audioCtx.state==="suspended")audioCtx.resume().catch(()=>{});
+    if(audioCtx.state!=="running")audioCtx.resume().catch(()=>{});
+    startScore();
   }catch{}
 }
 function burst(start,end,duration,gain,kind="sine",pan=0,delay=0){
@@ -372,7 +416,8 @@ function updateArmySound(actors){
     s.busyUntil=t+.65;
     const intensity=clamp((clash-5)/23,0,1),near=clamp(cam.zoom,.42,1);
     const pan=cx/clash/fieldWidth*1.3-.65;
-    if(t>=s.call){
+    const recorded=noteMelee((.32+.68*intensity)*near,pan);
+    if(!recorded&&t>=s.call){
       s.call=t+(1.85+1.25*rnd(t+36))*(1-.65*intensity);
       armyWash(true,pan,near*(.39+.23*intensity));
       if(!low&&clash>=14)armyWash(true,clamp(pan+.34*rnd(t+27)-.17,-1,1),near*.24,false,.19);
@@ -4731,6 +4776,9 @@ $("breakMenu").addEventListener("cancel",e=>{e.preventDefault();pauseBattle(fals
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&!paused&&!duo?.live&&!networkBattle)pauseBattle(true)});
 $("btnSound").addEventListener("click",()=>{
   soundOn=!soundOn;if(soundOn&&!volume)volume=.7;unlockAudio();preferences(true);beep(510,.1,.04);
+});
+$("musicVolume").addEventListener("input",e=>{
+  musicVolume=Number(e.target.value)/100;unlockAudio();preferences(true);updateScore();
 });
 $("volume").addEventListener("input",e=>{
   volume=Number(e.target.value)/100;soundOn=volume>0;unlockAudio();preferences(true);

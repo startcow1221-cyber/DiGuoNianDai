@@ -1,3 +1,5 @@
+assets/audio/melee.mp3
+assets/audio/valley.mp3
 assets/buildings/academy.png
 assets/buildings/ballista.png
 assets/buildings/barracks.png

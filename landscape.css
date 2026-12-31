@@ -94,7 +94,7 @@ body{-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:non
 #breakMenu p{text-align:center;font-size:13px;margin:6px 0 12px;color:#d8c497}
 .ordersHelp{font-size:13px;line-height:1.65;padding:9px;background:#0002;border-left:2px solid #bf9a60}
 #breakMenu label{display:flex;align-items:center;justify-content:space-between;font-size:14px;min-height:44px}
-#volume,#quality{width:58%;accent-color:#e7c480}
+#volume,#musicVolume,#quality{width:58%;accent-color:#e7c480}
 #quality,#changeSide{background:#26352f;color:#ffe2a6;border:1px solid #92784e;border-radius:4px;padding:7px}
 #resume,#changeSide{width:100%;margin-top:8px}
 #changeSide{min-height:40px}

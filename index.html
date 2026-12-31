@@ -154,7 +154,7 @@
   <button id="cameraMode" class="fieldControl">全景</button>
   <button id="screenMode" class="fieldControl" title="全屏" aria-label="全屏"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 8V2H8M12 2H18V8M18 12V18H12M8 18H2V12"/></svg></button>
   <button class="hud-btn" id="fold" aria-controls="panel" aria-expanded="true" title="收起军令栏">收起军令栏</button>
-  <button class="hud-btn" id="btnSound" title="开关音效">音效:开</button>
+  <button class="hud-btn" id="btnSound" title="开关音乐和音效">音效:开</button>
   <button class="hud-btn" id="btnAgainTop" title="重开">重开</button>
   <button class="hud-btn" id="btnPause" title="暂停">暂停</button>
 </div>
@@ -200,7 +200,8 @@
   <h2 id="breakTitle">战局暂停</h2>
   <p id="missionHelp">双桥河谷　·　摧毁敌方王宫获胜</p>
   <div class="ordersHelp">选战斗兵，点移动再点小地图问号。驻留 3 秒搜遗迹、救流民，6 秒占金脉、粮仓或望楼。敌我同场停产，失守可夺回。<br>驻桥 8 秒夺补给，交战时停发。先拆关门和外围楼台，削弱王宫。投石车停稳 1.6 秒后开火。<br>盾兵自动挡箭。<span id="nationHelp"></span>长矛兵用警戒拒骑，骑兵直冲射手，弩兵破重甲。<br>单指拖动看战场，双指缩放。双击士兵选中同类，再点「推进」和目标位置，部队会沿途攻击。<br>点小地图切换视角，拖动可巡视。连点军营可轮换步、射、骑和攻城营地。选农夫点受损建筑，每修复 10 生命花 1 金。选建筑后切到建造栏可拆除。</div>
-  <label>音效音量<input type="range" id="volume" min="0" max="100" value="70"></label>
+  <label>总音量<input type="range" id="volume" min="0" max="100" value="70"></label>
+  <label>背景音乐<input type="range" id="musicVolume" min="0" max="100" value="45"></label>
   <label>画面模式<select id="quality"><option value="auto">均衡</option><option value="low">省电</option><option value="high">清晰</option></select></label>
   <button id="leaveStory" hidden>退出本关，返回战役</button><button id="resume">继续战斗</button>
 </dialog>
