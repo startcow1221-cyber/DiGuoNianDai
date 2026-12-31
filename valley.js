@@ -82,7 +82,7 @@ function paintValley(terrain,WORLD_W,WORLD_H,scale=.75){
     if(terrain.seven)regionWash(c,terrain);
     if(terrain.tiger||terrain.seven)passTrails(c,terrain.roads,preview);else for(const pts of terrain.roads)road(pts);
     // 中央会盟台：风化的同心铺石、八方刻纹和断续台阶。
-    if(!(terrain.tiger||terrain.seven)){const mid=WORLD_W/2;
+    if(!terrain.empty&&!(terrain.tiger||terrain.seven)){const mid=WORLD_W/2;
     c.save();c.translate(mid,mid);
     for(const [radius,ink] of [[273,"#68583755"],[262,"#948263"],[254,"#c6b587"],[230,"#b4a276"],[163,"#948261"],[156,"#d4c090"],[142,"#ad9969"]])wash(0,0,radius,radius,ink);
     for(let i=0;i<48;i++){

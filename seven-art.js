@@ -176,7 +176,7 @@ function sevenDecor(c,m,preview){
   }
   c.restore()
  }
- c.save();c.translate(m.C,m.C);c.scale(m.court,m.court);capital(c);c.restore()
+ if(!m.separateCapital){c.save();c.translate(m.C,m.C);c.scale(m.court,m.court);capital(c);c.restore()}
 }
 function northernRiver(c,m,preview){
  const {line,oval,box,poly}=brush(c),r=passRandom(431);
