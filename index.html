@@ -124,7 +124,7 @@
           <div class="rBrief"><b>玩家 1　电脑 1</b><span>全员就绪</span></div>
         </section>
         <aside id="soloRules">
-          <b>双桥河谷 <button id="soloExpand" data-act="expandMap" type="button" aria-expanded="false">放大</button></b>
+          <b><select id="soloField" aria-label="单机地图"><option value="">双桥河谷</option><option>虎牢关</option><option>七雄争霸</option><option>九州逐鹿</option><option value="import">导入地图…</option></select> <button id="soloExpand" data-act="expandMap" type="button" aria-expanded="false">放大</button></b>
           <div class="rGrid soloMapFrame"><canvas id="soloMap" width="420" height="194" aria-label="双桥河谷地图预览"></canvas></div>
           <div class="rRules">
             <label>资源<select id="soloRich"><option value="1">标准 ×1</option><option value="1.5">丰饶 ×1.5</option><option value="2">富庶 ×2</option></select></label>
@@ -272,6 +272,10 @@
 <script src="nations/qing.js"></script>
 <script src="battle-art.js?v=nations1"></script>
 <script src="war-ui.js"></script>
+<script src="realtime/maps.js"></script>
+<script src="map-presets.js"></script>
+<script src="map-brush.js"></script>
+<script src="solo-engine.js"></script>
 <script src="realm.js"></script>
 <script src="game.js?v=nations1"></script>
 </body>

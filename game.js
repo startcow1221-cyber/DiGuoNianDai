@@ -3197,6 +3197,15 @@ const groundRenderer=window.createGroundRenderer(canvas);
 function drawGround(){
   landscape??=paintValley(terrain,WORLD_W,WORLD_H);
   if(!groundRenderer.draw(landscape,cam,WORLD_W,WORLD_H,ctx,quality))drawMapLayer(landscape);
+  if(!terrain.animate&&typeof mapBrush==='function'&&terrain.woods?.length){
+   terrain.windBrush??=mapBrush(ctx,{weather:'晴朗',base:terrain.tiger?'虎牢关':'',power:0});
+   ctx.save();ctx.translate(cam.x,cam.y);ctx.scale(cam.zoom,cam.zoom);
+   terrain.windBrush.wind(terrain.woods,game.time,cam,fieldWidth,H,quality==='low'||game.units.length>135);ctx.restore()
+  }
+  if(terrain.animate){
+   ctx.save();ctx.translate(cam.x,cam.y);ctx.scale(cam.zoom,cam.zoom);
+   terrain.animate(ctx,cam,fieldWidth,H,game.time,quality==='low');ctx.restore()
+  }
   drawValleyLife({ctx,cam,game,fieldWidth,H,terrain,WORLD_W,WORLD_H});if(terrain.seven)sevenLife(ctx,cam,game,fieldWidth,H,terrain);else if(terrain.tiger)autumnLife(ctx,cam,game,fieldWidth,H,terrain);
   if(!buildMode)return;
   ctx.save();ctx.translate(cam.x,cam.y);ctx.scale(cam.zoom,cam.zoom);
@@ -5930,7 +5939,10 @@ const sharedControls={
   networkBattle={...options,backup,entities:new Map()};
   WORLD_W=options.width;WORLD_H=options.height;
   terrain=options.terrain;
-  if(terrain.roads){
+  if(terrain.custom){
+   landscape=mapLayer(terrain,WORLD_W,WORLD_H,Math.min(.85,3200/WORLD_W));valleyClouds=null;
+   if(terrain.roads){terrain.bridges=[];terrain.river=()=>-10000}
+  }else if(terrain.roads){
    terrain.bridges=[];terrain.river=()=>-10000;
    if(!terrain.tiger&&!terrain.seven)terrain.buildable=()=>true;
    landscape=paintValley(terrain,WORLD_W,WORLD_H,Math.min(.75,3200/WORLD_W));
@@ -5938,7 +5950,7 @@ const sharedControls={
   }
   if(terrain.roads){
    game.bridges=[];
-   game.fields=terrain.seven?terrain.posts.map(v=>({...v,landmark:"王畿",art:"beacon",bonus:"占领获得视野"})):terrain.tiger?terrain.sites.map(v=>({...v,art:fieldKinds[v.kind][1],bonus:v.kind==='food'?'共300金600粮':v.kind==='watch'?'破门驻守8秒 · 农夫驻关耗资修复':'120金60粮',landmark:'虎牢'})):Array.from({length:8},(_,i)=>{
+   game.fields=terrain.custom&&!terrain.seven&&!terrain.tiger?terrain.custom.items.filter(o=>o.k==='烽台').map(o=>({kind:'watch',x:o.x,y:o.y,duration:6,landmark:'烽台',art:'beacon',bonus:'占领获得视野'})):terrain.seven?terrain.posts.map(v=>({...v,landmark:"王畿",art:"beacon",bonus:"占领获得视野"})):terrain.tiger?terrain.sites.map(v=>({...v,art:fieldKinds[v.kind][1],bonus:v.kind==='food'?'共300金600粮':v.kind==='watch'?'破门驻守8秒 · 农夫驻关耗资修复':'120金60粮',landmark:'虎牢'})):Array.from({length:8},(_,i)=>{
     const a=(i+.5)*Math.PI/4,kind=i%2?'food':'mine', [name,art,bonus]=fieldKinds[kind];
     return {kind,name,art,bonus,landmark:"古道",duration:6,x:Math.round(WORLD_W*(.5+.153*Math.cos(a))),y:Math.round(WORLD_H*(.5+.153*Math.sin(a)))};
    });

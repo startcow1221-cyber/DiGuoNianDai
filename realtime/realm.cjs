@@ -11,7 +11,9 @@ const fort=require('./fort.cjs');
 const sevenLand=require('./seven.js');
 const origins=['qin','zhao','yan','qi','wei','chu','hanguo'];
 const capacity=field=>field==='valley'?2:field==='seven'?7:8;
-const width=r=>r.fort?6400:r.opts.field==='valley'?WORLD_W:r.opts.size,height=r=>r.fort?4800:r.opts.field==='valley'?WORLD_H:r.opts.size;
+const Maps=require('./maps.js');
+const slots=r=>r.opts.scene?Maps.starts(r.opts.scene).length:capacity(r.opts.field);
+const width=r=>r.opts.scene?Maps.sizes[r.opts.scene.base][0]:r.fort?6400:r.opts.field==='valley'?WORLD_W:r.opts.size,height=r=>r.opts.scene?Maps.sizes[r.opts.scene.base][1]:r.fort?4800:r.opts.field==='valley'?WORLD_H:r.opts.size;
 const rooms=new Map(),bots=['easy','normal','hard'],teams=['N','A','B'];
 const fx=require('./realm-effects.cjs');
 const {pack}=require('./realm-stream.cjs');
@@ -35,12 +37,30 @@ function lobby(r){
  }
  for(const p of r.people)if(p.color==null&&!automatic.has(p.i))automatic.set(p.i,available.shift());
  const people=r.people.map(p=>({i:p.i,spot:p.spot||0,color:p.color??automatic.get(p.i),colorChoice:p.color??-1,kind:p.kind,nation:p.nation,team:p.team,name:p.name,online:!!p.ws,ready:p.ready,dead:!!r.started&&!alive(p)}));
- broadcast(r,{lobby:{code:r.code,people,opts:r.opts,started:r.started,result:r.result}});
+ const snapshot={code:r.code,people,opts:r.opts,started:r.started,result:r.result};
+ if(!r.opts.scene)return broadcast(r,{lobby:snapshot});
+ // Send each scene once per connection, including a fresh copy after reconnect.
+ for(const {ws} of r.people)if(ws?.readyState===1&&ws.bufferedAmount<150000){
+  const opts=ws.lastScene===r.opts.scene?{...r.opts,scene:undefined,sameScene:true}:r.opts;
+  send(ws,{lobby:{...snapshot,opts}});ws.lastScene=r.opts.scene
+ }
 }
 function invalid(r){return r.people.every(p=>friendly(p,r.people[0]))}
 function config(r,p,m){
  const host=p.i===0;
  const historic=r.opts.field==='seven'&&r.opts.mode==='historic';
+ if(m.op==='scene'){
+  if(!host)return;
+  if(r.mapAt&&Date.now()-r.mapAt<1000)return tell(p,'请稍后切换地图');
+  r.mapAt=Date.now();
+  let t;try{t=Maps.prepare(m.v)}catch(e){return tell(p,'无法载入地图，请检查出生点、地形与资源')}
+  const scene=t.custom;
+  if(Maps.starts(scene).length<r.people.length)return tell(p,'请先减少房间人数');
+  r.opts.scene=scene;r.opts.field=Maps.sizes[scene.base][2];r.opts.mode='free';
+  for(const q of r.people){q.ready=false;q.spot=0}
+  return lobby(r)
+ }
+ if(r.opts.scene&&['map','tile','mode'].includes(m.op))return;
  if(host&&r.opts.field==='seven'&&m.op==='mode'&&['free','historic'].includes(m.v)){
   r.opts.mode=m.v;
   if(m.v==='historic')while(r.people.length<7)r.people.push(seat(r.people.length,'normal'));
@@ -75,7 +95,7 @@ function config(r,p,m){
  }
  if(m.op==='spot'){
   const q=Number.isInteger(m.i)&&r.people[m.i];
-  if(!q||q!==p&&(!host||q.kind==='human')||!Number.isInteger(m.v)||m.v<0||m.v>(capacity(r.opts.field)))return;
+  if(!q||q!==p&&(!host||q.kind==='human')||!Number.isInteger(m.v)||m.v<0||m.v>(slots(r)))return;
   if(m.v&&r.people.some(t=>t!==q&&t.spot===m.v)){tell(p,'该出生点已被占用');return lobby(r)}
   q.spot=m.v;
   for(const t of r.people)t.ready=false;
@@ -96,8 +116,8 @@ function config(r,p,m){
   if(m.op==='field'&&['valley','realm','tiger','seven'].includes(m.v)){
    if(m.v==='valley'&&r.people.length>2){tell(p,historic?'请先切换自由模式，再调至两席':'双桥河谷限两人，请先调至两席');return lobby(r)}
    if(m.v==='seven'&&r.people.length>7){tell(p,'七雄争霸限七人，请先调至七席');return lobby(r)}
-   r.opts.field=m.v;r.opts.mode='free';for(const q of r.people)q.spot=0;
-  }else if(m.op==='size'&&Number.isInteger(m.v)&&m.v>=2&&m.v<=(capacity(r.opts.field))){
+   delete r.opts.scene;r.opts.field=m.v;r.opts.mode='free';for(const q of r.people)q.spot=0;
+  }else if(m.op==='size'&&Number.isInteger(m.v)&&m.v>=2&&m.v<=(slots(r))){
    if(r.people.slice(m.v).some(q=>q.token))return tell(p,'请先让末尾席位的玩家离房');
    r.people.length=Math.min(m.v,r.people.length);
    while(r.people.length<m.v)r.people.push(seat(r.people.length,'normal'));
@@ -132,51 +152,63 @@ function create(r,p,k,x,y,building=false){
  r.objects.set(u.id,u);return u;
 }
 function start(r){
- const valley=r.opts.field==='valley';
+ const valley=r.opts.field==='valley',scene=r.opts.scene,custom=scene&&Maps.land(scene);
+ const starts=scene&&Maps.starts(scene);
+ if(custom)r.opts.size=width(r);
  if(valley){
-  r.land=riverValley();r.nav=battlefieldNav(WORLD_W,WORLD_H,r.land);r.nav.sync([]);
+  r.land=custom||riverValley();r.nav=battlefieldNav(WORLD_W,WORLD_H,r.land);r.nav.sync([]);
  }
  r.posts=(valley?[...layout.posts,...r.land.bridges.map(y=>({kind:'bridge',x:r.land.river(y),y,duration:8}))]:
  Array.from({length:8},(_,i)=>{const a=(i+.5)*Math.PI/4,l=r.opts.size;
  return {kind:i%2?'food':'mine',duration:6,x:Math.round(l*(.5+.153*Math.cos(a))),y:Math.round(l*(.5+.153*Math.sin(a)))}
  })).map(v=>({...v,progress:0,stock:v.kind==='bridge'?600:1200}));
- if(r.opts.field==="tiger")fort.setup(r);
+ if(r.opts.field==="tiger")fort.setup(r,custom);
  if(r.opts.field==='seven'){
-  r.land=sevenLand(r.opts);r.nav=battlefieldNav(r.opts.size,r.opts.size,r.land);r.nav.sync([]);
+  r.land=custom||sevenLand(r.opts);r.nav=battlefieldNav(r.opts.size,r.opts.size,r.land);r.nav.sync([]);
   r.posts=r.land.posts.map(p=>({...p,progress:0,stock:1200}))
  }
- const free=Array.from({length:capacity(r.opts.field)},(_,i)=>i+1).filter(i=>!r.people.some(p=>p.spot===i));
+ if(custom&&!r.nav){
+  r.land=custom;r.nav=battlefieldNav(width(r),height(r),custom);r.nav.sync([]);
+  r.posts=scene.items.filter(o=>o.k==='烽台').map(({x,y})=>({x,y,kind:'watch',duration:6,progress:0,stock:1200}))
+ }
+ const free=Array.from({length:slots(r)},(_,i)=>i+1).filter(i=>!r.people.some(p=>p.spot===i));
  for(const p of r.people)if(!p.spot)p.spot=free.splice(crypto.randomInt(free.length),1)[0];
  for(const q of r.people)if(q.kind!=='human'){q.name=unique(r,'Bot'+String.fromCharCode(65+q.i))}
  r.started=true;r.clock=0;r.serial=0;r.objects=new Map();r.mines=[];r.treaties=[];r.group=0;r.effects=[];
  const l=r.opts.size,c=l/2;
  const node=(ore,x,y)=>r.mines.push({id:r.mines.length+1,ore,x:Math.round(x),y:Math.round(y),stock:deposits[ore].stock*r.opts.rich});
+ if(scene)for(const o of scene.items)if(Maps.ores[o.k])r.mines.push({id:r.mines.length+1,ore:Maps.ores[o.k],x:o.x,y:o.y,stock:Math.round(o.amount*r.opts.rich)});
  // 环形等距出生。内圈富矿与中央金脉可争夺，外圈有各自的基础矿田。
  for(const p of r.people){
-  const a=r.fort?(p.spot<=4?Math.PI:0):Math.PI*2*(p.spot-1)/(capacity(r.opts.field))+Math.PI,dx=Math.cos(a),dy=Math.sin(a);
+  const a=r.fort?(p.spot<=4?Math.PI:0):Math.PI*2*(p.spot-1)/(slots(r))+Math.PI,dx=Math.cos(a),dy=Math.sin(a);
   const [,gx,gy]=(p.spot===1?layout.PLAYER_BASE:layout.ENEMY_BASE)[0];
-  const [sx,sy]=r.fort?r.land.starts[p.spot-1]:[];const x=r.fort?sx:valley?(gx+.5)*TW:Math.round(c+dx*l*.398),y=r.fort?sy:valley?(gy+.85)*TH:Math.round(c+dy*l*.398);
+  const [sx,sy]=r.fort?r.land.starts[p.spot-1]:[];const spawn=starts?.[p.spot-1];const x=spawn?spawn.x:r.fort?sx:valley?(gx+.5)*TW:Math.round(c+dx*l*.398),y=spawn?spawn.y:r.fort?sy:valley?(gy+.85)*TH:Math.round(c+dy*l*.398);
   Object.assign(p,{gold:1000,food:440,goldPool:1800,foodPool:1800,kills:0,known:new Map(),seen:new Set(),aiAt:0,attackAt:0,pop:5,cap:10});
+  if(p.hell){p.gold+=450;p.food+=180}
   p.lastBuildingWins=r.opts.victory==="buildings";p.eliminated=false;
   p.hq=create(r,p,'hq',x,y,true);
   const first=r.mines.length;
-  if(r.fort){
+  if(scene){
+   const nearby=r.mines.slice().sort((a,b)=>dist(a,p.hq)-dist(b,p.hq));
+   p.initial=[nearby.find(n=>goods(n)==='gold'),nearby.find(n=>goods(n)==='food')];
+  }else if(r.fort){
    node('copper',x,y-215);node('grain',x,y+215);node('silver',x-dx*730,y+70);node('harvest',x-dx*960,y+170)
   }else if(valley){
    for(const n of layout.RESOURCE_NODES)if((n.gx<13)===(p.spot===1))node(n.ore,(n.gx+.5)*TW,(n.gy+.85)*TH);
   }else{
   node('copper',x-dy*220,y+dx*220);node('grain',x+dy*220,y-dx*220);
   node('silver',c+dx*l*.235,c+dy*l*.235);
-  node('harvest',c+Math.cos(a+Math.PI/(capacity(r.opts.field)))*l*.29,c+Math.sin(a+Math.PI/(capacity(r.opts.field)))*l*.29);
+  node('harvest',c+Math.cos(a+Math.PI/(slots(r)))*l*.29,c+Math.sin(a+Math.PI/(slots(r)))*l*.29);
   }
   for(let j=0;j<5;j++){
    const w=create(r,p,'worker',x-dx*86+dy*(j-2)*25,y-dy*86-dx*(j-2)*25);
-   w.mine=r.mines[first+(j<3?0:1)];
+   w.mine=scene?(p.initial[j<3?0:1]||p.initial[0]||p.initial[1]):r.mines[first+(j<3?0:1)];
   }
  }
- if(r.fort){for(const sign of [-1,1]){node('gold',3200+sign*385,2400);node('gold',3200+sign*495,4020);node('silver',3200+sign*740,3770)}}
+ if(!scene){if(r.fort){for(const sign of [-1,1]){node('gold',3200+sign*385,2400);node('gold',3200+sign*495,4020);node('silver',3200+sign*740,3770)}}
  else if(r.land?.seven){for(let i=0;i<7;i++){const a=Math.PI+(i+.5)*Math.PI*2/7;node('gold',c+Math.cos(a)*l*.102,c+Math.sin(a)*l*.102)}}
  else if(!valley){node('gold',c,c);for(let i=0;i<4;i++)node('gold',c+Math.cos(i*Math.PI/2)*360,c+Math.sin(i*Math.PI/2)*360);}
+ }
  sweep(r);lobby(r);frames(r);
 }
 const goods=n=>['harvest','grain'].includes(n.ore)?'food':'gold';
@@ -188,7 +220,8 @@ function price(p,cost){
 }
 function train(p,b,k){
  if(!b||b.p!==p||b.hp<=0||!b.building||b.site||!recruits(p,b)?.includes(k))return false;
- const paid=fx.cost(p,k);
+ let paid=fx.cost(p,k);
+ if(p.hell&&k!=='worker')paid={gold:Math.round(paid.gold*.78),food:Math.round((paid.food||0)*.78)};
  if(b.q.length>=20||p.pop+UT[k].pop>p.cap||!price(p,paid))return false;
  p.pop+=UT[k].pop;b.q.push(k);b.paid.push(paid);return true;
 }
@@ -487,7 +520,7 @@ function work(r,u){
  if(dist(u,u.mine)>54)return walk(r,u,u.mine);
  u.action=goods(u.mine)==='gold'?'mine':'reap';
  if((u.harvest=(u.harvest||0)+(fx.profile(p).bonus.gather||1)*fx.near(p,u,'gatherNear'))>=10){
-  u.harvest=0;u.cargo=Math.min(u.mine.stock,deposits[u.mine.ore].load);u.goods=goods(u.mine);u.mine.stock-=u.cargo;
+  u.harvest=0;u.cargo=Math.min(u.mine.stock,Math.round(deposits[u.mine.ore].load*(u.p.hell?2.65:1)));u.goods=goods(u.mine);u.mine.stock-=u.cargo;
  }
 }
 function openStep(r,u,x,y){
@@ -597,7 +630,7 @@ function fight(r,u){
   if(u.repeat&&!u.q.length)train(p,u,u.repeat);
   if(u.q.length){
    const k=u.q[0],drill=u.k!=='hq'&&fx.perk(p,'drill');
-   if((u.time+=.1*(drill&&(!drill.camp||drill.camp===u.k)?drill.x:1))>=(k==='siege'?13:k==='worker'?5:k==='scout'?3.5:3.9+UT[k].pop*1.3)){
+   if((u.time+=.1*(u.p.hell?2.25:1)*(drill&&(!drill.camp||drill.camp===u.k)?drill.x:1))>=(k==='siege'?13:k==='worker'?5:k==='scout'?3.5:3.9+UT[k].pop*1.3)){
     const a=r.serial*2.4;u.paid.shift();
     const v=create(r,p,u.q.shift(),clamp(r,u.x+78*Math.cos(a)),clampY(r,u.y+78*Math.sin(a)));u.time=0;
     if(u.rally)v.order={...u.rally,kind:'move'};else if(k==='worker')v.mine=r.mines.filter(n=>p.known.has(n.id)&&n.stock&&goods(n)===(p.food<p.gold*.4?'food':'gold')).sort((a,b)=>dist(a,u)-dist(b,u))[0];
@@ -891,17 +924,18 @@ function attach(ws){
  const reject=fatal=>{send(ws,{fatal});ws.close(1008)};
  ws.on('error',()=>ws.terminate());
  ws.on('message',(raw,binary)=>{
-  if(binary||raw.length>(r?.started?128*1024:3500))return ws.terminate();
+  if(binary||raw.length>(r?.started?128*1024:p?.i===0?230000:3500))return ws.terminate();
   ws.last=Date.now();
   if(ws.last-at>=1000){budget=0;at=ws.last}
   if(++budget>35)return ws.terminate();
   let m;try{m=JSON.parse(raw.toString())}catch{return ws.terminate()}
   if(!m||typeof m.op!=='string')return;
+  if(raw.length>3500&&!r?.started&&m.op!=='scene')return;
   if(m.op==='ping')return;
   if(!p){
    if(m.op==='directory'){
     send(ws,{directory:[...rooms.values()].filter(room=>!room.started&&room.people[0].ws)
-     .map(room=>({code:room.code,host:room.people[0].name,field:room.opts.field,locked:!!room.password,total:room.people.length,
+     .map(room=>({code:room.code,host:room.people[0].name,field:room.opts.scene?'plain':room.opts.field,locked:!!room.password,total:room.people.length,
       filled:room.people.filter(seat=>seat.token||seat.kind!=='human').length}))});
     return;
    }

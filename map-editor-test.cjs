@@ -5,7 +5,11 @@ const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.log(e.stack?
 await p.goto(pathToFileURL(path.resolve('地图编辑器.html')).href);await p.waitForTimeout(900);
 await p.screenshot({path:'../editor-view.png'});assert.deepEqual(errors,[]);
 for(let base of ['双桥河谷','虎牢关','九州逐鹿','七雄争霸','空白草原']){
-await p.selectOption('#base',base);if(base==='七雄争霸'){assert.match(await p.locator('#list').innerText(),/洛邑/);await p.selectOption('#list','0');await p.click('#remove');assert.equal(await p.locator('#list option').count(),0);await p.click('#undo');assert.equal(await p.locator('#list option').count(),1)}await p.waitForTimeout(150);assert.deepEqual(errors,[])}
+await p.selectOption('#base',base);
+if(base!=='空白草原'){
+ await p.click('#play');
+ assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('battle-map-v1'))?.base),base)
+}if(base==='七雄争霸'){assert.match(await p.locator('#list').innerText(),/洛邑/);await p.selectOption('#list',await p.locator('#list option').filter({hasText:'洛邑'}).getAttribute('value'));await p.click('#remove');assert.equal(await p.locator('#list option').filter({hasText:'洛邑'}).count(),0);await p.click('#undo');assert.equal(await p.locator('#list option').filter({hasText:'洛邑'}).count(),1)}await p.waitForTimeout(150);assert.deepEqual(errors,[])}
 const box=await p.locator('#map').boundingBox();
 let i=0;
 for(let el of (await p.locator('#tools button').all()).slice(3)){

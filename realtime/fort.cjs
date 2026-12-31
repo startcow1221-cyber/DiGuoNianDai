@@ -1,6 +1,6 @@
 const pass=require('./pass.js'),{battlefieldNav}=require('./valley.cjs');
-function setup(r){
- const t=r.land=pass();
+function setup(r,custom){
+ const t=r.land=custom||pass();
  r.posts=t.sites.map(p=>({...p,stock:900,progress:0}));
  r.fort={guard:360,gate:500,wall:360,fire:0};
  r.nav=battlefieldNav(6400,4800,t);

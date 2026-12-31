@@ -315,5 +315,9 @@ seven-art.js
 realtime/pass.js
 realtime/seven.js
 realm.js
+realtime/maps.js
+map-presets.js
+map-brush.js
+solo-engine.js
 valley.js
 war-ui.js
