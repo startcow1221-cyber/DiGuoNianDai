@@ -222,6 +222,58 @@ for(const o of moving){
   }
  }
  seed=savedSeed;
+ // Sculpt overlapping boughs from the stamp's opacity mask. Light the upper
+ // left face of each spray, keeping the interior and lower leaves in shadow.
+ g.save();g.translate(72,145);g.scale(o.s,o.s);
+ // Keep the side of the trunk facing the clearing warm.
+ for(const side of [-1,1]){
+  stroke(g,[[0,-2],[-1,-14],[side*11,-26],[side*16,-40]],'#48291dac',3.1);
+  stroke(g,[[-1,-3],[-2,-14],[side*11-1,-26]],'#be794568',.92)
+ }
+ g.restore();
+ const previous=seed;
+ seed=191+o.x*57+o.y*43;
+ const maple=o.k==='红枫';
+ const tones=maple?['#52241a','#792818','#9e361b','#c7441d','#e76122','#fc9237','#ffcb65']:
+  ['#512a16','#783b14','#9b5017','#c97815','#e5971a','#ffbf32','#ffe57a'];
+ const sprays=[];
+ for(let n=0;n<120;n++){
+  const x=72+(rand()-.5)*75*o.s,y=145-(28+rand()*51)*o.s;
+  const k=4*(Math.floor(y*S)*288+Math.floor(x*S));
+  if(px[k+3]<235||px[k]<105||px[k+1]<44)continue;
+  const radius=o.s*(5+rand()*7);
+  if(sprays.some(p=>Math.hypot(p.x-x,p.y-y)<radius*.81))continue;
+  sprays.push({x,y,radius,depth:rand()})
+ }
+ sprays.sort((a,b)=>a.depth-b.depth);
+ for(const {x,y,radius:r,depth} of sprays){
+  const aspect=.59+rand()*.27;
+  const exposure=2.85+(72-x)/(22*o.s)+(145-y-53*o.s)/(17*o.s)+depth*.55;
+  glow(g,x+r*.24,y+r*.35,r*1.4,r*aspect*1.38,'#2e100dc9');
+  for(let j=0;j<33;j++){
+   const angle=rand()*pi*2,d=Math.sqrt(rand()),u=d*Math.cos(angle),v=d*Math.sin(angle);
+   const z=Math.sqrt(1-d*d);
+   const light=exposure+.88*z-1.62*u-1.82*v+rand()-.76;
+   const tone=Math.max(0,Math.min(5,Math.floor(light)));
+   const w=(1.14+rand()*1.73)*o.s,h=w*(.47+rand()*.38);
+   g.save();g.translate(x+r*u,y+r*aspect*v);g.rotate(.81*u+rand()*1.28-.62);
+   // Rounded blade with a folded, brighter upper half and a small occlusion lip.
+   const tip=Math.sin(j*2.39)*h*.44;
+   g.fillStyle='#32190e56';g.beginPath();g.ellipse(0,h*.72,w*.94,h*.7,0,0,2*pi);g.fill();
+   g.fillStyle=tones[tone];g.beginPath();g.moveTo(-w,0);
+   g.bezierCurveTo(-w*.72,h*1.6,w*.45,h*1.18,w,tip);
+   g.quadraticCurveTo(w*.28,-h*.92,-w,0);g.fill();
+   g.fillStyle=tones[tone+1];g.beginPath();g.moveTo(-w,0);
+   g.bezierCurveTo(-w*.86,-h*1.25,w*.07,-h*1.74,w,tip);
+   g.quadraticCurveTo(.12*w,-.28*h,-w,0);g.fill();
+   if(light>5.28){
+    g.beginPath();g.moveTo(-.92*w,-.1*h);g.quadraticCurveTo(-.62*w,-h,0,-h);
+    g.strokeStyle='#fff3acdd';g.lineWidth=.61;g.stroke()
+   }
+   g.restore()
+  }
+ }
+ seed=previous;
  crowns.set(o,g.canvas)
 }
 // Scatter small lit blades only on grassy terrain, leaving the road and lake clear.
@@ -334,7 +386,7 @@ for(const [x,y,k] of [[5,-23,.84],[-53,18,1],[51,14,.78]]){
 }
 for(const [x,y] of [[453,273],[520,202],[704,193]]){
  ground.save();ground.translate(x,y);ground.rotate(.43);
- glow(ground,0,0,62,13,'#ffcc6c55');glow(ground,-5,0,34,5,'#fff1b37a');
+ glow(ground,0,0,62,13,'#ffcc6c55');glow(ground,-5,0,34,5,'#fff1b348');
  ground.restore()
 }
 // Keep the existing pine stamp and add directional needle clusters along its tiers.
@@ -729,7 +781,7 @@ function meadow(){
   for(let v=0;v<S;v++)for(let u=0;u<S;u++){
    const n=k+4*(v*W*S+u),a=x+u/S,b=y+v/S;
    const tuft=noise(a/3.6,b/2.1)*17+noise(a/1.8,b)*12;
-   const l=fade*(wet*29+clump*26+tuft+rand()*7-7);
+   const l=fade*(wet*24+clump*17+tuft*.72+rand()*6-10);
    px[n]+=l;px[n+1]+=l*.86;px[n+2]+=l*.45-4*fade
   }
  }
@@ -737,16 +789,19 @@ function meadow(){
  for(let i=0;i<1900;i++){
   const x=rand()*W,y=rand()*H,density=mask[Math.floor(y)*W+Math.floor(x)];
   if(!density||density<rand()*183)continue;
-  const size=(.32+rand()**3*1.24)*(.79+y/H*.34);
+  const size=(.21+rand()**4*1.43)*(.73+y/H*.51);
   glow(g,x+3,y,10*size,2.6*size,'#21341f95');
-  const tilt=rand()*4-2;
+  const tilt=noise(x/54,y/24)*6+rand()*2-1;
   for(let j=0;j<13;j++){
    const u=x+(rand()-.5)*10*size,v=y+rand()*2;
-   const h=size*(1+rand()*6),b=(u-x)*.97+tilt+rand()*2-1;
+   const h=size*(2+rand()*7),b=(u-x)*1.12+tilt+rand()*2-1;
    g.fillStyle=['#263f21ad','#4d6828de','#839437d9','#aeaf4cca'][j%4];
-   g.beginPath();g.moveTo(u-.72*size,v);g.quadraticCurveTo(u-.4,v-h,u+b,v-h*.82);
-   g.quadraticCurveTo(u+.84*size,v-h*.69,u+.6*size,v);g.fill();
-   if(j%4===0)stroke(g,[[u+b*.55,v-h*.76],[u+b,v-h*.82]],'#ffef93c2',.49)
+   g.beginPath();g.moveTo(u-.51*size,v);g.quadraticCurveTo(u-.4,v-h,u+b,v-h*.82);
+   g.quadraticCurveTo(u+.64*size,v-h*.69,u+.46*size,v);g.fill();
+   if(j%3===0){
+    g.beginPath();g.moveTo(u-size*.42,v);g.quadraticCurveTo(u-.4,v-h,u+b,v-h*.82);
+    g.lineWidth=.44;g.strokeStyle=density>130?'#ffe88980':'#bfc46958';g.stroke()
+   }
   }
  }
 }
@@ -811,9 +866,31 @@ function morningGround(t){
 // Depth is anchored to the landscape, independent of the camera zoom.
 // Construction layers are no longer sampled after the water bake.
 for(const g of [sky,forest,shadows,light,soft])g.canvas.width=1;
+// Keep the ground beams below the foliage. Break each streak with small gaps.
 const air=layer(W,146),sidelight=layer();
+// Patches of seed heads sit at the grassy margins of the clearing.
+for(const [x,y,w] of [[311,366,51],[497,264,21],[417,183,32],[542,321,42],[741,299,49],[194,116,31],[638,82,19]]){
+ for(let i=0;i<38;i++){
+  const u=x+(rand()-rand())*w,v=y+(rand()-rand())*12,h=rand()*6+2;
+  const k=(Math.floor(v*S)*W*S+Math.floor(u*S))*4;
+  if(soil[k]>=soil[k+1]||soil[k+2]>soil[k+1]||ground.isPointInPath(lakePath,u*S,v*S))continue;
+  stroke(ground,[[u,v],[u-.6,v-h]],'#44591eaa',.6);
+  dot(ground,u,v-h+.5,1.2,.71,'#6b462c');
+  dot(ground,u-.6,v-h,.84,.85,i%4?'#fff3bf':'#f0a13c')
+ }
+}
+ground.save();ground.globalCompositeOperation='screen';
+for(const [x,y,len,w] of [[245,33,170,12],[377,43,190,19],[452,170,163,12],[518,240,194,24],[685,189,118,10],[327,333,91,11]]){
+ ground.save();ground.translate(x,y);ground.rotate(.43);
+ for(let i=0;i<85;i++){
+  const u=(rand()-.5)*len,v=(rand()-.5)*w*1.45;
+  glow(ground,u,v,1+rand()**3*16,.36+rand()*3.7,'#ffcc563b')
+ }
+ ground.restore()
+}
+ground.restore();
 const haze=air.createLinearGradient(0,0,0,146);
-haze.addColorStop(0,'#afbec737');haze.addColorStop(.74,'#f6d5980c');haze.addColorStop(1,'#ffffff00');
+haze.addColorStop(0,'#93b5c31e');haze.addColorStop(.74,'#f6d5980c');haze.addColorStop(1,'#ffffff00');
 air.fillStyle=haze;air.fillRect(0,0,W,146);
 for(const o of moving){
  if(!crowns.has(o)&&!needles.has(o))continue;
@@ -826,7 +903,7 @@ for(const o of moving){
 for(const [x,y,len,width] of [[38,34,117,15],[226,36,164,30],[342,32,199,14],[453,68,205,28],[488,216,175,18],[700,192,133,10]]){
  sidelight.save();sidelight.translate(x,y);sidelight.rotate(.43);
  for(let i=0;i<24;i++){
-  glow(sidelight,(rand()-.5)*len,(rand()-.5)*width,len*(.23+rand()*.66),.7+rand()*4,'#ffc75730')
+  glow(sidelight,(rand()-.5)*len,(rand()-.5)*width,len*(.23+rand()*.66),.7+rand()*4,'#ffc75725')
  }
  sidelight.restore()
 }
@@ -843,15 +920,15 @@ function morningAir(t){
  c.globalAlpha=.47;c.drawImage(mist.canvas,38+Math.sin(t*.45)*11,124,328,51);
  c.globalAlpha=.24;c.drawImage(mist.canvas,327+t*2,4,522,56);
  c.globalAlpha=1;c.globalCompositeOperation='screen';
- c.globalAlpha=.76+.14*Math.sin(t*.72);c.drawImage(sidelight.canvas,0,Math.sin(t)*1.3,W,H);
- c.globalAlpha=.42;c.drawImage(highlights.canvas,0,0,W,H);
+ c.globalAlpha=.62+.14*Math.sin(t*.72);c.drawImage(sidelight.canvas,0,Math.sin(t)*1.3,W,H);
+ c.globalAlpha=.26;c.drawImage(highlights.canvas,0,0,W,H);
  c.globalAlpha=1;for(const [x,y,w] of [[-200,178,20],[-85,147,9],[5,226,27],[136,210,14]]){
   c.save();c.translate(x+Math.sin(t*.42+x)*3,0);c.rotate(.43);
-  glow(c,y,0,y*1.25,w,'#ffcc704b');c.restore()
+  glow(c,y,0,y*1.25,w,'#ffcc7022');c.restore()
  }
- c.globalAlpha=.82+.11*Math.sin(t*.84);c.drawImage(shafts.canvas,Math.sin(t*.6)*4,0,W,H);
- c.globalAlpha=1;glow(c,4,2,295,192,'#ff942153');glow(c,37,4,148,94,'#ffdf8e45');
- glow(c,168,124,220,126,'#ffcc6e23');glow(c,623,63,196,97,'#ffba5631');
+ c.globalAlpha=.71+.11*Math.sin(t*.84);c.drawImage(shafts.canvas,Math.sin(t*.6)*4,0,W,H);
+ c.globalAlpha=1;glow(c,4,2,295,192,'#ff8c2952');glow(c,37,4,148,94,'#ffdf8e34');
+ glow(c,168,124,220,126,'#ffcc6e0d');glow(c,623,63,196,97,'#ffba5618');
  for(const [x,y,p,r] of dust){
   const u=x+Math.sin(t*.68+p)*6+t*1.3+4*breeze(x,t),v=y-t*1.9+Math.sin(p*3+t)*2;
   c.globalAlpha=.5+.5*Math.sin(p+t*1.6);dot(c,u,v,r,r,'#fff7ba');
