@@ -28,7 +28,10 @@ for(let i=0;i<=300;i++){
 }
 for(let i=1;i<=300;i++)route.push([552+i*.99,192.165-i*.058+i*i*.00066]);
 let t=0,playing=false,lit=true,last=0,walker=65,target=435,face=1,steps=0,rings=[],brush;
+const animal=layer();
+let animalBrush;
 function restart(){
+ animalBrush=mapBrush(animal,doc);
  t=0;walker=65;target=435;steps=0;face=1;rings=[];brush=mapBrush(c,doc)
 }
 function soldier(){
@@ -290,13 +293,79 @@ for(const [x,y,k] of [[5,-23,.84],[-53,18,1],[51,14,.78]]){
  }
  stroke(g,[[-35,-25],[-28,-22],[29,-23],[36,-27]],'#3c2419',2.2);
  stroke(g,[[-24,-47],[20,-47]],'#ffdf92',1.2);
- g.fillStyle='#2a18145e';g.fillRect(-29,-22,58,4);
+ const roof=g.createLinearGradient(-30,-40,32,-25);
+ roof.addColorStop(0,'#ffe79e52');roof.addColorStop(.52,'#ac572339');roof.addColorStop(1,'#371a10b8');
+ g.fillStyle=roof;g.beginPath();g.moveTo(-36,-25);g.lineTo(-21,-46);g.lineTo(18,-46);g.lineTo(36,-26);g.lineTo(26,-22);g.lineTo(-29,-22);g.fill();
+ const eave=g.createLinearGradient(0,-22,0,-14);
+ eave.addColorStop(0,'#24110ad9');eave.addColorStop(1,'#461f0b00');
+ g.fillStyle=eave;g.fillRect(-29,-22,58,8);
+ g.fillStyle='#33180688';g.fillRect(22,-22,7,22);
+ for(const u of [-22,6]){
+  g.fillStyle='#322016';g.fillRect(u,-17,9,9);
+  stroke(g,[[u,-7],[u+9,-7]],'#ffdb91',1);
+  for(let j=1;j<9;j+=3)stroke(g,[[u+j,-17],[u+j,-9]],'#b0743c',.85)
+ }
+ for(let j=0;j<3;j++){
+  g.fillStyle=['#39271b','#967659','#c9a97b'][j];g.fillRect(-11-j,2-j*1.35,19+2*j,1.45)
+ }
+ stroke(g,[[-29,-20],[-29,0]],'#ffd275',1.1);
+ glow(g,5,3,42,4,'#2916048c');
  g.restore()
 }
 for(const [x,y] of [[453,273],[520,202],[704,193]]){
  ground.save();ground.translate(x,y);ground.rotate(.43);
  glow(ground,0,0,62,13,'#ffcc6c55');glow(ground,-5,0,34,5,'#fff1b37a');
  ground.restore()
+}
+// Keep the existing pine stamp and add directional needle clusters along its tiers.
+const needles=new Map();
+for(const o of moving.filter(o=>o.k==='松树')){
+ const g=layer(88,132);
+ g.translate(44,127);
+ stroke(g,[[-2,0],[0,-70]],'#483121',5);
+ stroke(g,[[-3,-1],[-2,-52]],'#d59750',1);
+ for(let i=0;i<9;i++){
+  const y=-17-i*9,w=29-i*2.65,lean=rand()*6-3;
+  for(const side of [-1,1]){
+   const u=side*w*(.85+.18*rand());
+   g.fillStyle=side<0?'#304329':'#122e26';
+   g.beginPath();g.moveTo(lean,y-24);g.lineTo(u,y+3);g.lineTo(lean-side*4,y-3);g.fill();
+   for(let j=0;j<54;j++){
+    const f=rand(),x=lean+u*f*.88-side*2,v=y-19+f*18+rand()*5;
+    const b=side*(2+rand()*5),h=3+rand()*7;
+    g.fillStyle=side<0?(j%3?'#607531':'#96a443'):(j%3?'#1e402e':'#425e32');
+    g.beginPath();g.moveTo(x,v);g.lineTo(x+b,v+h);g.lineTo(x-side*2,v+h*.55);g.fill();
+    stroke(g,[[x,v],[x+b*.8,v+h*.8]],side<0&&j%4===0?'#fff49e':'#b0b85166',.62)
+   }
+  }
+ }
+ needles.set(o,g.canvas)
+}
+// A small clipped lighting pass travels with the existing wildlife animation.
+function wildlifeLight(o,time){
+ const g=animal;
+ g.save();animalBrush.draw(o,time);
+ const {x,y}=animalBrush.position(o),rabbit=o.k==='野兔',h=(rabbit?22:34)*o.s;
+ const left=x-40,top=y-64;
+ if(lit){
+  const tint=g.createLinearGradient(x-9,y-h,x+6,y);
+  tint.addColorStop(0,'#ffeaa712');tint.addColorStop(.42,'#d4772706');tint.addColorStop(.75,'#682e1e45');tint.addColorStop(1,'#251627a2');
+  g.globalCompositeOperation='source-atop';g.fillStyle=tint;g.fillRect(left,top,80,76);
+  glow(c,x+3,y+1,rabbit?16:24,5,'#261e18af');
+  c.save();c.translate(x,y);c.transform(1,0,-.94,-.43,0,0);c.globalAlpha=.35;c.filter='brightness(0.32)';
+  c.drawImage(g.canvas,left*S,top*S,80*S,76*S,-40,-64,80,76);c.restore()
+ }
+ g.restore();c.drawImage(g.canvas,left*S,top*S,80*S,76*S,left,top,80,76);
+ g.clearRect(Math.floor(left)-1,Math.floor(top)-1,83,79)
+}
+// Footpaths and the stone lip around the well.
+for(let i=0;i<130;i++){
+ const x=rand()*64-29,y=rand()*12-8;
+ dot(hamlet,x,y,rand()*2,.42,i%3?'#69492f42':'#fff1ba73')
+}
+for(let j=0;j<13;j++){
+ const a=j*2*pi/13;
+ stroke(hamlet,[[-4+9*Math.cos(a),24+4*Math.sin(a)],[-4+13*Math.cos(a),24+7*Math.sin(a)]],'#614c3a99',.7)
 }
 function hearth(t){
  c.drawImage(hamlet.canvas,467,6,212,154);
@@ -381,7 +450,12 @@ function render(){
  if(lit)morningGround(t);
  c.save();c.beginPath();c.ellipse(209,238,159,93,0,0,pi*2);c.clip();ripples(t);c.restore();
  for(const o of moving){
+  if(o.k==='鹿'||o.k==='野兔'){if(lit){brush.fauna().pose(o,t+3.6);wildlifeLight(o,t+3.6)}else{animalBrush.fauna().pose(o,t+3.6);brush.draw(o,t+3.6)}continue}
   if(lit&&o.k==='村落')hearth(t);else brush.draw(o,t+3.6);
+  if(lit&&needles.has(o)){
+   c.save();c.translate(o.x,o.y);c.scale(o.s,o.s);c.rotate(.012*Math.sin(t*1.5+o.x));
+   c.drawImage(needles.get(o),-44,-127,88,132);c.restore()
+  }
   if(lit&&crowns.has(o))c.drawImage(crowns.get(o),o.x-72,o.y-145,144,150)
  }
  soldier();if(lit)morningAir(t);c.restore();
