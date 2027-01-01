@@ -17,6 +17,24 @@ assert.deepEqual(await p.evaluate(()=>{
  paint();
  return [a===b,g.getImageData(115,174,1,1).data[3]>0,doc.items.length]
 }),[true,true,2]);
+// Observe two grazing deer and a roost through a whole cycle, then simulate a passing patrol.
+assert.deepEqual(await p.evaluate(()=>{
+ const item=(k,x,y)=>({k,x,y,s:1,r:0});
+ const deer=item('鹿',545,201),calf=item('鹿',557,243),birds=item('鸟群',660,71);
+ const doc={base:'空白草原',items:[item('湖泊',212,205),deer,calf,birds,item('松树',627,116)]};
+ const h=mapHabitat(doc),f=mapFauna(doc,null,h);
+ let drink=false,rest=false,wet=false,leak=false;
+ const patrol=[{x:470,y:200,hp:10,k:'spear'}];
+ for(let i=0;i<=260;i++){
+  const t=i*.1;f.observe(t,patrol,()=>false);
+  const a=f.pose(deer,t),b=f.pose(calf,t);
+  drink||=a.drinking&&b.drinking;rest||=f.pose(birds,t).rest>.95;
+  wet||=h.wet(a.x,a.y)||h.wet(b.x,b.y);leak||=a.alarm||b.alarm
+ }
+ f.observe(27,patrol,()=>true);const alarm=f.pose(deer,27).alarm;
+ f.observe(34,[],()=>true);
+ return [drink,rest,wet,leak,alarm,f.pose(deer,34).alarm]
+}),[true,true,false,false,true,false]);
 for(const k of ['飘雪','薄雾','雷雨','晴朗']){await p.selectOption('#weather',k);await p.waitForTimeout(100)}
 assert.deepEqual(errors,[]);
 for(let base of ['双桥河谷','虎牢关','九州逐鹿','七雄争霸','空白草原']){

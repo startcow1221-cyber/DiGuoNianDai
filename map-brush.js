@@ -1,3 +1,134 @@
+// Local scenery only. No orders, RNG or state from wildlife enter the battle simulation.
+function mapFauna(doc,terrain,habitat){
+ const items=doc.items||[],leaders=[],herds=new WeakMap(),trees=[],plans=new WeakMap();
+ const [W,H]=(typeof WarMaps!=="undefined"&&WarMaps.sizes[doc.base])||({'空白草原':[3328,1536],'洛邑示例':[2400,1500],'双桥河谷':[3328,1536],'七雄争霸':[5400,5400],'九州逐鹿':[5400,5400],'虎牢关':[6400,4800]}[doc.base]||[Infinity,Infinity]);
+ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+ for(const o of items){
+  if(o.k==='鹿'){
+   let group=leaders.find(g=>g.count<6&&dist(g.lead,o)<135);
+   if(!group){group={lead:o,count:0};leaders.push(group)}
+   herds.set(o,{lead:group.lead,index:group.count++})
+  }
+  if(['阔叶','红枫','松树','林地'].includes(o.k))trees.push(o)
+ }
+ for(const [x,y] of terrain?.woods||[])trees.push({x,y,s:1,k:'林地'});
+ const zones=new Map();
+ let next=0;
+ function observe(t,units,visible){
+  if(t<next&&t>=next-.25)return;
+  next=t+.2;zones.clear();
+  for(const u of units){
+   if(u.hp<=0||u.k==='worker'||!visible(u))continue;
+   const key=Math.floor(u.x/80)+256*Math.floor(u.y/80);
+   if(!zones.has(key))zones.set(key,{x:u.x,y:u.y})
+  }
+ }
+ function danger(x,y){
+  let best,d=155;
+  const key=Math.floor(x/80)+256*Math.floor(y/80);
+  for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){
+   const u=zones.get(key+i+j*256);
+   if(!u)continue;
+   const r=Math.hypot(x-u.x,y-u.y);
+   if(r<d){d=r;best=u}
+  }
+  return best
+ }
+ function dry(x,y){
+  return x>=0&&y>=0&&x<W&&y<H&&!habitat.wet(x,y)&&terrain?.type?.(x,y)!=='rock'
+ }
+ function ray(o,a,limit,pad){
+  const u=Math.cos(a),v=Math.sin(a);
+  let length=0,water=false;
+  for(let d=0;d<=limit+pad;d+=9){
+   const x=o.x+d*u,y=o.y+d*v;
+   if(!dry(x,y)){water=habitat.wet(x,y);break}
+   length=d
+  }
+  const l=Math.max(0,Math.min(limit,length-pad));
+  return {x:l*u,y:l*v,l,water}
+ }
+ function plan(o){
+  const {lead,index}=herds.get(o)||{lead:o,index:0};
+  const seed=lead.x*.137+lead.y*.113+lead.r*Math.PI/180,delay=index*.47;
+  const p={x:o.x,y:o.y,seed,delay,last:null,until:-1,look:1};
+  if(o.k==='鸟群'){
+   let range=310;
+   for(const tree of trees){
+    const d=dist(o,tree);
+    if(d<range){range=d;p.roost={x:tree.x,y:Math.max(10,tree.y-(tree.k==='松树'?76:50)*tree.s)}}
+   }
+  }else{
+   const pad=(o.k==='鹿'?25:12)*o.s;
+   let shore,walk;
+   if(lead!==o){
+    const front=plans.get(lead)||plan(lead);
+    const r=ray(o,front.angle,230,pad);
+    if(r.water&&r.l>8)shore=r;else if(!front.drink&&r.l>38)walk=r
+   }
+   for(let i=0;i<12;i++){
+    const a=seed+i*Math.PI/6,r=ray(o,a,230,pad);
+    if(!walk||walk.l<38&&r.l>walk.l)walk=r;
+    if(r.water&&r.l>8&&(!shore||lead===o&&r.l<shore.l))shore=r
+   }
+   const target=shore||walk;
+   p.angle=Math.atan2(target.y,target.x);
+   const l=shore?target.l:Math.min(56,target.l);
+   p.dx=Math.cos(p.angle)*l;p.dy=Math.sin(p.angle)*l;p.drink=!!shore
+  }
+  plans.set(o,p);return p
+ }
+ function pose(o,t){
+  const p=plans.get(o)||plan(o),bird=o.k==='鸟群';
+  const dt=p.last===null||t<p.last||t-p.last>1?null:t-p.last;
+  const cycle=((t+p.seed-p.delay)%26+26)%26;
+  const f=Math.min(1,cycle/8,(26-cycle)/8),blend=f*f*(3-2*f);
+  let x=o.x+p.dx*blend,y=o.y+p.dy*blend,rest=0;
+  if(bird){
+   rest=p.roost?blend:0;
+   x=(o.x+Math.sin(t*.47)*52)*(1-rest)+(p.roost?.x||0)*rest;
+   y=(o.y+Math.cos(t*.69)*18)*(1-rest)+(p.roost?.y||0)*rest
+  }
+  const threat=zones.size?danger(p.x,p.y):null;
+  if(threat&&p.escape)p.until=Math.max(p.until,t+1);
+  if(threat&&t>=p.until&&!p.escape){
+   p.returnTo={x:p.x,y:p.y};p.wasRest=rest;
+   const a=Math.atan2(p.y-threat.y,p.x-threat.x);
+   let r={x:Math.cos(a)*124,y:-95};
+   if(bird){const margin=108*o.s;
+    r.x=Math.max(margin-p.x,Math.min(W-margin-p.x,r.x));
+    r.y=Math.min(H-50*o.s-p.y,Math.max(55*o.s-p.y,r.y))}else{
+    r=ray(p,a,108,20*o.s);
+    for(const delta of [1,-1,1.52,-1.52]){
+     if(r.l>60)break;
+     const alt=ray(p,a+delta,96,20*o.s);
+     if(alt.l>r.l)r=alt
+    }
+   }
+   p.escape={x:p.x+r.x,y:p.y+r.y};p.until=t+5;p.start=t
+  }
+  const alarm=t<p.until;
+  if(alarm){x=p.escape.x;y=p.escape.y;rest=p.wasRest*Math.max(0,1-(t-p.start)*2)}
+  else if(p.escape){
+   if(bird||dist(p,p.returnTo)<2)p.escape=null;
+   else{x=p.returnTo.x;y=p.returnTo.y}
+  }
+  const dx=x-p.x,dy=y-p.y,d=Math.hypot(dx,dy);
+  const speed=alarm?(bird?145:88):bird?68:45;
+  const step=dt===null?d:Math.min(d,speed*dt);
+  if(Math.abs(dx)>1)p.look=Math.sign(dx);
+  if(d>0){
+   const q=step/d,u=p.x+dx*q,v=p.y+dy*q;
+   if(bird||dry(u,v)){p.x=u;p.y=v}
+  }
+  p.last=t;
+  const drinking=!bird&&!p.escape&&p.drink&&f===1&&d<3;
+  if(drinking)p.look=Math.sign(p.dx)||1;
+  return {x:p.x,y:p.y,look:p.look,drinking,alarm,rest:alarm?rest:rest*Math.max(0,1-d/60),moving:d>1}
+ }
+ return {pose,observe,position:o=>plans.get(o)||o}
+}
+
 // Test a short walking corridor once per placement, never query pixels during animation.
 function mapHabitat(doc,terrain){
  const ranges=new WeakMap(),water=[];
@@ -36,8 +167,9 @@ function mapHabitat(doc,terrain){
 }
 
 function mapBrush(c,doc,terrain){
- let habitat;
- function resetHabitat(){habitat=null}
+ let habitat,animals;
+ function fauna(){return animals??=mapFauna(doc,terrain,biome())}
+ function resetHabitat(){habitat=null;animals=null}
  function biome(){return habitat??=mapHabitat(doc,terrain)}
 const pi=Math.PI,paths=['河流','道路'],scatter=['松树','阔叶','红枫','花丛','野草','芦苇'],mines=['金矿','银矿','铜矿','麦田'];
 function oval(x,y,w,h,col,a=0){c.fillStyle=col;c.beginPath();c.ellipse(x,y,w,h,a,0,pi*2);c.fill()}
@@ -434,11 +566,17 @@ function crag(R){
   else for(let j=0;j<9;j++)oval(x+R()*13-6,y-R()*8,1+R()*3,1+R()*2,['#374626','#5e743a','#889547'][j%3])
  }
 }
-function flock(t){
+function flock(t,pose){
  for(let i=0;i<9;i++){
   const a=i*22-90+Math.sin(t+i*.2)*13,b=Math.abs(i-4)*10-23+Math.sin(i*42)*7;
-  c.save();c.translate(a,b);const z=.6+.35*Math.cos(i*11)**2;c.scale(z,z);
-  const w=Math.sin(4*t+i*1.7)*7;
+  const r=pose.rest;
+  c.save();c.translate(a*(1-r)+Math.sin(i*8)*19*r,b*(1-r)+Math.cos(i*5)*12*r);
+  if(r>.94){
+   oval(0,0,4,2.5,'#453829');oval(3,-2,2,2,'#302c23');oval(-1,0,2,1,'#b8a37b');
+   shape([[-2,0],[-7,-2],[-6,1]],'#302c23');c.restore();continue
+  }
+  const z=.6+.35*Math.cos(i*11)**2;c.scale(z,z);
+  const w=Math.sin((pose.alarm?10:4)*t+i*1.7)*7;
   for(let d of [-1,1])shape([[0,0],[d*5,-4-w*.58],[d*13,-w-2],[d*7,-w*.45],[0,2]],'#40392c');
   oval(0,0,1.4,3.4,'#362f26');oval(-.5,-1, .55,1.2,'#e3cc95');c.restore()
  }
@@ -468,11 +606,18 @@ function hull(){
  line([[-11,-7],[-29,9]],'#986743',2);oval(-29,9,4,1.5,'#694931',-.7)
 }
 function draw(o,t){
- const {k,x,y,s,r}=o;c.save();c.translate(x,y);c.scale(s,s);c.rotate(r*pi/180);
+ const {k,x,y,s,r}=o;
+ if(k==='鹿'||k==='野兔'||k==='鸟群'){
+  const state=fauna().pose(o,t);
+  c.save();c.translate(state.x,state.y);c.scale(s,s);
+  if(k==='鸟群')flock(t,state);else wildlife(t+x*.021,k==='野兔',state);
+  c.restore();return
+ }
+ c.save();c.translate(x,y);c.scale(s,s);c.rotate(r*pi/180);
 
  if(k==='洛邑'||k==='虎牢关')landmark(k);
  else if(k==='村落'){village(c,1,t,false);vignette(k,208,110,60,()=>estate(k))}
- else if(k==='鹿'||k==='野兔')wildlife(t+x*.021,k==='野兔',o);
+
  else if(paths.includes(k)){
  if(k==='河流')water(o.points);
  else{
@@ -517,7 +662,7 @@ function draw(o,t){
  }else if(scatter.includes(k))meadow(k,Math.abs(Math.round(x+y))%8,t)
  else if(mines.includes(k)||k==='丰田')resource(k,o.variant??(Math.abs(Math.round(x+y))%4));
  else if(k==='山岩')landStamp(k,x,y,crag)
- else if(k==='鸟群')flock(t)
+
  else if(k==='鱼群')shoal(t)
  else if(k==='渔船')skiff(t)
  else if(k==='烽台')vignette(k,104,128,108,beacon)
@@ -588,13 +733,17 @@ function meadow(k,id,t){
   }
  })
 }
-function wildlife(t,rabbit,o){
- const phase=t*.42,step=Math.sin(t*5);
- const [left,right]=biome().travel(o),span=Math.min(30,Math.sin(phase)<0?left:right);
- c.translate(Math.sin(phase)*span,Math.sin(phase*2)*4*span/30);c.scale(Math.cos(phase)<0?-1:1,1);
+function wildlife(t,rabbit,state){
+ const step=state.moving?Math.sin(t*(state.alarm?14:6)):0;
+ c.scale(state.look,1);
+ if(state.drinking){
+  c.beginPath();c.ellipse(rabbit?13:26,2,5+Math.sin(t*3)*2,1.5,0,0,pi*2);
+  c.strokeStyle='#faf0c59c';c.lineWidth=.8;c.stroke()
+ }
  oval(1,1,rabbit?11:17,3.5,'#42371948');
+ if(state.alarm&&!rabbit&&state.moving)c.translate(0,-4*Math.max(0,step));
  if(rabbit){
-  c.translate(0,-Math.max(0,Math.sin(t*4))*6);
+  if(state.moving)c.translate(0,-Math.max(0,Math.sin(t*(state.alarm?10:5)))*6);else if(state.drinking)c.rotate(.46);
   oval(-2,-6,8,6,'#ad8967');oval(-3,-7,7,5,'#caaa80');oval(-9,-6,3,3,'#f9f0db');
   oval(-4,-5,4,4,'#b99a76');oval(-1,-1,4,1.4,'#ebe0c3');oval(5,-3,2,3,'#f7e5c4',-.4);
   for(let j of [3,7]){
@@ -604,14 +753,14 @@ function wildlife(t,rabbit,o){
   oval(6,-10,5,5,'#dfc49e');oval(8,-8,3,2,'#fff0cd');oval(8,-11,1.25,1.3,'#29201a');oval(11,-9,.8,.6,'#824d3c')
  }else{
   for(let j of [-10,-6,6,10]){
-   const u=j+Math.sign(j)*step*(Math.abs(j)>7?2:-2);
+   const u=j+Math.sign(j)*step*(Math.abs(j)>7?1:-1)*(state.alarm?7:2);
    line([[j,-15],[u-1,-7],[u,0]],Math.abs(j)>7?'#875231':'#553922',2.2);
    oval(u+.6,0,1.8,1,'#35291e')
   }
   oval(-14,-20,5,2,'#fff1c9',.64);oval(0,-16,15,8,'#98522e');oval(0,-17,14,6,'#bf743c');
   oval(-1,-11,9,2,'#e5b373');oval(-11,-16,3,5,'#f6daaa');
   for(let i=0;i<9;i++)oval(-8+i*1.7,-20+i%3*2,1,.8,'#ffe8bc');
-  const b=-21-11*Math.sin(t*1.2);
+  const b=state.drinking?-3+Math.sin(t*3):state.alarm?-31:-21-9*Math.sin(t*1.2);
   shape([[5,-19],[16,b-2],[20,b+3],[11,-12],[7,-11]],'#aa6234');
   line([[11,-13],[19,b+2]],'#edd19c',1.6);
   c.translate(19,b);
@@ -851,7 +1000,7 @@ function ecology(w,h){
 const treesForSoil=['阔叶','红枫','松树'];
 
 
-return {draw,ecology,priority,weather:climate,trail,wind,ripples,biome,resetHabitat}
+return {draw,position:o=>animals?.position(o)||o,fauna,ecology,priority,weather:climate,trail,wind,ripples,biome,resetHabitat}
 }
 function mapLayer(t,w,h,scale,preview=false){
  const d=t.custom,canvas=paintValley(t,w,h,scale),c=canvas.getContext('2d');
@@ -866,15 +1015,17 @@ function mapLayer(t,w,h,scale,preview=false){
  c.restore();
  if(!preview){
   let live;
-  t.animate=(ctx,cam,width,height,time,low)=>{
+  const hasAnimals=moving.some(o=>['鹿','野兔','鸟群'].includes(o.k));
+  t.animate=(ctx,cam,width,height,time,low,units=[],visible=()=>true)=>{
    live??=mapBrush(ctx,d,t);
+   if(hasAnimals)live.fauna().observe(time,units,visible);
    const z=cam.zoom;
    if(!low&&z>.25)for(const o of lakes){
     const x=cam.x+o.x*z,y=cam.y+o.y*z,m=140*z*o.s;
     if(x>=-m&&x<=width+m&&y>=-m&&y<=height+m)live.ripples(o,time)
    }
    for(const o of moving){
-    const x=cam.x+o.x*z,y=cam.y+o.y*z,m=140*z*o.s;
+    const x=cam.x+o.x*z,y=cam.y+o.y*z,m=z*(140*o.s+(o.k==='鸟群'?600:o.k==='鹿'||o.k==='野兔'?350:0));
     if(x<-m||x>width+m||y<-m||y>height+m)continue;
     live.draw(o,low||z<.46?Math.floor(time*5)/5:time)
    }

@@ -3204,7 +3204,7 @@ function drawGround(){
   }
   if(terrain.animate){
    ctx.save();ctx.translate(cam.x,cam.y);ctx.scale(cam.zoom,cam.zoom);
-   terrain.animate(ctx,cam,fieldWidth,H,game.time,quality==='low');ctx.restore()
+   terrain.animate(ctx,cam,fieldWidth,H,game.time,quality==='low',game.units,seen);ctx.restore()
   }
   drawValleyLife({ctx,cam,game,fieldWidth,H,terrain,WORLD_W,WORLD_H});if(terrain.seven)sevenLife(ctx,cam,game,fieldWidth,H,terrain);else if(terrain.tiger)autumnLife(ctx,cam,game,fieldWidth,H,terrain);
   if(!buildMode)return;

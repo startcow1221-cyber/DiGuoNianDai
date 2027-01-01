@@ -12,7 +12,7 @@ const server=http.createServer((req,res)=>{
 });
 const sockets=new WebSocketServer({server,path:'/duo/live'});sockets.on('connection',realm.attach);
 const item=(k,x,y,rest={})=>({k,x,y,s:1,r:0,...rest});
-const d={base:'空白草原',version:1,name:'春水',season:'秋景',weather:'小雨',power:35,items:[item('出生点',480,680),item('出生点',2780,680),item('河流',1600,0,{points:[[0,0],[0,1536]]}),item('石桥',1600,900),item('阔叶',500,500),item('金矿',700,680,{amount:13479}),item('麦田',500,930,{amount:4000}),item('银矿',2500,680,{amount:3500}),item('麦田',2700,940,{amount:4700})]};
+const d={base:'空白草原',version:1,name:'春水',season:'秋景',weather:'小雨',power:35,items:[item('出生点',480,680),item('出生点',2780,680),item('河流',1600,0,{points:[[0,0],[0,1536]]}),item('石桥',1600,900),item('阔叶',500,500),item('金矿',700,680,{amount:13479}),item('麦田',500,930,{amount:4000}),item('银矿',2500,680,{amount:3500}),item('麦田',2700,940,{amount:4700}),item('鹿',570,531),item('鹿',620,553),item('野兔',720,514),item('鸟群',587,473)]};
 if(proof){
  d.weather='晴朗';
  d.items.splice(5,1,item('金矿',320,600,{amount:13479}),item('银矿',668,740,{amount:12000}),item('铜矿',643,585,{amount:8000}));

@@ -62,7 +62,7 @@ function paint(t,exporting=false){
  for(let o of doc.items.slice().sort((a,b)=>priority(a)-priority(b)||a.y-b.y))draw(o,t);
  brush.wind(terrain.woods,t,{x:X,y:Y,zoom},cv.width,cv.height);
  if(sel&&!exporting&&!preview){
- c.strokeStyle='#fff2a7';c.lineWidth=2/zoom;c.beginPath();if(sel.w)c.ellipse(sel.x,sel.y,sel.w*sel.s,sel.h*sel.s,0,0,pi*2);else c.arc(sel.x,sel.y,Math.max(13/zoom,22*sel.s),0,pi*2);c.stroke();
+ c.strokeStyle='#fff2a7';c.lineWidth=2/zoom;c.beginPath();if(sel.w)c.ellipse(sel.x,sel.y,sel.w*sel.s,sel.h*sel.s,0,0,pi*2);else c.arc(brush.position(sel).x,brush.position(sel).y,Math.max(13/zoom,22*sel.s),0,pi*2);c.stroke();
  if(sel.points)brush.trail(sel.points.map(([a,b])=>[a*sel.s+sel.x,b*sel.s+sel.y]),'#fff2a7',2/zoom)
  }
  brush.weather(t,w,h);
@@ -106,7 +106,7 @@ for(let [g,str] of Object.entries(groups)){let h=document.createElement('h2');h.
 function pos(e){const [w,h]=dims[doc.base];return [clamp(Math.round((e.offsetX-X)/zoom),0,w),clamp(Math.round((e.offsetY-Y)/zoom),0,h)]}
 function pick(x,y){
  let target=null,best=Infinity;
- for(let o of doc.items){let d=Math.hypot(x-o.x,y-o.y),radius=(o.w||{洛邑:250,虎牢关:190,山岩:90,湖泊:110,村落:85,石桥:65}[o.k]||40)*o.s;
+ for(let o of doc.items){const at=brush.position(o);let d=Math.hypot(x-at.x,y-at.y),radius=(o.w||{洛邑:250,虎牢关:190,山岩:90,湖泊:110,村落:85,石桥:65}[o.k]||40)*o.s;
  if(o.points){for(let i=1;i<o.points.length;i++){let [a,b]=o.points[i-1],[u,v]=o.points[i];u-=a;v-=b;let m=(x-o.x)/o.s-a,n=(y-o.y)/o.s-b,f=clamp((m*u+n*v)/(u*u+v*v||1),0,1);d=Math.min(d,Math.hypot(m-u*f,n-v*f)*o.s)}d+=10;radius+=20*o.s}
  if(d<Math.max(12/zoom,radius)&&d<best){target=o;best=d}}
  return target
@@ -126,7 +126,7 @@ cv.onpointerdown=e=>{
 cv.onpointermove=e=>{
  const d=drag;if(!d||d.id!==e.pointerId)return;let [x,y]=pos(e),[w,h]=dims[doc.base];
  if(d.k==='平移'){X=d.X+e.clientX-d.a;Y=d.Y+e.clientY-d.b}
- else if(d.k==='选择'&&sel){sel.x=clamp(x+d.dx,0,w);sel.y=clamp(y+d.dy,0,h)}
+ else if(d.k==='选择'&&sel){if(brush.position(sel)!==sel)brush.resetHabitat();sel.x=clamp(x+d.dx,0,w);sel.y=clamp(y+d.dy,0,h)}
  else if(Math.hypot(x-d.x,y-d.y)>(paths.includes(d.k)?8:32)*d.s){
  if(paths.includes(d.k)&&sel.points.length<2000)sel.points.push([(x-sel.x)/sel.s,(y-sel.y)/sel.s]);
  if(scatter.includes(d.k)&&doc.items.length<3000)sel=add(d.k,x,y,d.s);
