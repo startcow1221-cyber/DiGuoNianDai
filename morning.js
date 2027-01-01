@@ -83,13 +83,14 @@ for(const o of moving){
 shadows.globalCompositeOperation='source-in';shadows.fillStyle='#14252ee6';shadows.fillRect(0,0,W,H);
 sky.save();sky.translate(0,498);sky.scale(1,-1);sky.globalAlpha=.7;sky.drawImage(boat.canvas,0,0,W,H);sky.restore();
 glow(sky,126,165,68,112,'#ffebaece');
-const lakePath=new Path2D();
+const lakePath=new Path2D(),bank=[];
 // Match the source brush's seeded shoreline, staying inside the reeds.
 let state=759+((Math.floor(209*.37)+Math.floor(238*.71))&3)*413;
 const phase=((Math.imul(state,1664525)+1013904223)>>>0)/4294967296*6;
 for(let i=0;i<240;i++){
  const a=i*pi/120,e=-3+3*Math.sin(6*a+phase)+1.6*Math.sin(11*a)+1.1*Math.sin(19*a-phase)+.55*Math.cos(39*a);
- lakePath.lineTo(209+1.45*(118+e)*Math.cos(a),238+1.45*(73+e)*Math.sin(a))
+ bank.push([209+1.45*(118+e)*Math.cos(a),238+1.45*(73+e)*Math.sin(a)]);
+ lakePath.lineTo(...bank[i]);
 }
 lakePath.closePath();
 surface.save();surface.clip(lakePath);
@@ -135,11 +136,49 @@ for(const o of moving){
  forest.fillStyle=g;forest.fillRect(0,0,W,H);forest.restore();
  highlights.drawImage(forest.canvas,0,0,W,H)
 }
+// Bake wet banks and broken canopy shade once, in world coordinates.
+const ground=layer();
+ground.drawImage(terrain.canvas,0,0,W,H);
+ground.drawImage(light.canvas,0,0,W,H);
+ground.save();ground.globalAlpha=.66;ground.drawImage(soft.canvas,0,0,W,H);ground.restore();
+for(const o of moving){
+ if(!['松树','红枫','阔叶'].includes(o.k))continue;
+ glow(ground,o.x+9,o.y,48*o.s,16*o.s,'#09222b99');
+ for(let j=0;j<85;j++){
+  const x=o.x+rand()*90-12,y=o.y+(x-o.x)*.44+rand()*34-18;
+  glow(ground,x,y,3+rand()*9,1+rand()*4,j%5?'#102a3739':'#fff09c59')
+ }
+}
+surface.save();surface.clip(lakePath);surface.filter='blur(9px)';
+for(const [w,col] of [[54,'#39857738'],[32,'#789e764f'],[17,'#ddc68950'],[8,'#26494170']]){
+ surface.strokeStyle=col;surface.lineWidth=w;surface.stroke(lakePath)
+}
+surface.restore();
+for(const [i,[x,y]] of bank.entries()){
+ const a=i*pi/120;
+ const density=3+2.8*Math.sin(a*13)+2*Math.cos(a*23);
+ for(let j=0;j<density;j++){
+  const d=rand()*10-1,u=x+d*Math.cos(a)+rand()*4,v=y+d*Math.sin(a)+rand()*3;
+  const r=.5+rand()**3*3;
+  dot(ground,u,v,r*1.6,r*.83,'#403d26a8');
+  dot(ground,u-.36*r,v-.65*r,r,r*.63,j%2?'#847858':'#a99c75');
+  dot(ground,u-.67*r,v-.93*r,r*.6,r*.21,'#fbe1aa9a');
+  if(Math.sin(a*12)+Math.cos(a*7)>.2){
+   ground.strokeStyle=j%2?'#4a622b':'#94a244';ground.lineWidth=.85;
+   ground.beginPath();ground.moveTo(u,v);ground.lineTo(u+rand()*6-3,v-2-rand()*7);ground.stroke()
+  }
+  if(rand()<.21)dot(surface,x-Math.cos(a)*r*4,y-Math.sin(a)*r*4,r,.33,'#fff3cc56')
+ }
+}
+// Cool foreground shade frames the warm clearing.
+const shade=layer();
+for(const [x,y,w,h] of [[34,377,280,145],[730,388,330,177],[856,176,144,290],[20,158,138,123]]){
+ glow(shade,x,y,w,h,'#163342aa')
+}
 function morningGround(t){
- c.save();c.drawImage(light.canvas,0,0,W,H);
- c.globalAlpha=.49;c.drawImage(soft.canvas,0,0,W,H);c.restore();
+
  c.save();c.clip(lakePath);
- c.globalAlpha=.63;
+ c.globalAlpha=.76;
  for(let i=248;i<700;i+=2){
   const y=i*.5,dx=Math.sin(i*.58+t*2.3)*2.1+Math.sin(i*.18-t*1.7)*1.5;
   c.drawImage(sky.canvas,0,i,800,2,dx,y,400,1.03)
@@ -168,12 +207,18 @@ function morningGround(t){
 }
 function morningAir(t){
  c.save();
- c.globalAlpha=.59;c.drawImage(mist.canvas,38+Math.sin(t*.45)*11,124,328,51);
- c.globalAlpha=.28;c.drawImage(mist.canvas,327+t*2,11,522,36);
+ c.globalCompositeOperation="multiply";c.drawImage(shade.canvas,0,0,W,H);
+ c.globalCompositeOperation="source-over";
+ c.globalAlpha=.72;c.drawImage(mist.canvas,38+Math.sin(t*.45)*11,124,328,51);
+ c.globalAlpha=.53;c.drawImage(mist.canvas,327+t*2,11,522,36);
  c.globalAlpha=1;c.globalCompositeOperation='screen';
  c.drawImage(highlights.canvas,0,0,W,H);
+ for(const [x,y,w] of [[-200,178,20],[-85,147,9],[5,226,27],[136,210,14]]){
+  c.save();c.translate(x+Math.sin(t*.42+x)*3,0);c.rotate(.43);
+  glow(c,y,0,y*1.25,w,'#ffda845a');c.restore()
+ }
  c.drawImage(shafts.canvas,Math.sin(t*.6)*4,0,W,H);
- glow(c,4,2,295,192,'#ff9421e8');glow(c,37,4,148,94,'#ffdf8ef2');
+ glow(c,4,2,295,192,'#ff942192');glow(c,37,4,148,94,'#ffdf8eae');
  glow(c,168,124,220,126,'#ffcc6e23');glow(c,623,63,196,97,'#ffba5631');
  for(const [x,y,p,r] of dust){
   const u=x+Math.sin(t*.68+p)*6+t*1.3,v=y-t*1.9+Math.sin(p*3+t)*2;
@@ -193,7 +238,7 @@ function render(){
  c.save();
  const z=1+.033*(1-Math.cos(t*pi/10));
  c.translate(407,196);c.scale(z,z);c.translate(-407,-196);
- c.drawImage(terrain.canvas,0,0,W,H);
+ c.drawImage(lit?ground.canvas:terrain.canvas,0,0,W,H);
  if(lit)morningGround(t);
  c.save();c.beginPath();c.ellipse(209,238,159,93,0,0,pi*2);c.clip();ripples(t);c.restore();
  for(const o of moving)brush.draw(o,t+3.6);
@@ -201,7 +246,7 @@ function render(){
  $('small').textContent=(Math.floor(t*10)/10).toFixed(1)+' / 10s';$('i').style.width=t*10+'%';
  $('#reset').hidden=t>=10;
  $('#run').textContent=playing?'暂停':t>=10?'重播':t?'继续':'开始';
- view.style.filter=lit?'contrast(1.12) saturate(1.13) brightness(1.055)':'none';
+ view.style.filter=lit?'contrast(1.09) saturate(1.04) brightness(1.01)':'none';
  $('#compare').textContent=lit?'看原画':'看晨光'
 }
 function tick(now){
