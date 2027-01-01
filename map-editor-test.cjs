@@ -35,7 +35,15 @@ assert.deepEqual(await p.evaluate(()=>{
  f.observe(34,[],()=>true);
  return [drink,rest,wet,leak,alarm,f.pose(deer,34).alarm]
 }),[true,true,false,false,true,false]);
-for(const k of ['飘雪','薄雾','雷雨','晴朗']){await p.selectOption('#weather',k);await p.waitForTimeout(100)}
+for(const season of ['春景','夏景','秋景','冬景','原景']){
+ await p.selectOption('#season',season);
+ assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('zhanzhan-map-v1')).season),season)
+}
+assert.deepEqual(await p.evaluate(()=>{
+ const g=document.createElement('canvas').getContext('2d'),b=mapBrush(g,{weather:'阵雨',power:100,items:[]});
+ return [0,14,28,40,56].map(t=>[b.sky(t).rain,Math.round(b.sky(t).wet*100)])
+}),[[0,0],[1,100],[0,93],[0,50],[0,0]]);
+for(const k of ['阵雨','飘雪','薄雾','雷雨','晴朗']){await p.selectOption('#weather',k);await p.waitForTimeout(100)}
 assert.deepEqual(errors,[]);
 for(let base of ['双桥河谷','虎牢关','九州逐鹿','七雄争霸','空白草原']){
 await p.selectOption('#base',base);

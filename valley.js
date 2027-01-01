@@ -268,6 +268,7 @@ function paintValley(terrain,WORLD_W,WORLD_H,scale=.75){
     for(const [a,b,s] of trees){
       if(r()<((terrain.custom?.season==="秋景"||terrain.editorAutumn)?.78:(terrain.tiger||terrain.seven)?.76:.17)){
         // 落叶乔木，枝干、背光团叶、向阳叶缘分层。
+        const season=terrain.custom?.season||terrain.editorSeason;
         const amber=r()<.41||terrain.custom?.season==='秋景'||terrain.editorAutumn;
         if(amber&&(terrain.custom||terrain.editorScene)){
           for(let j=0;j<23;j++){
@@ -284,6 +285,13 @@ function paintValley(terrain,WORLD_W,WORLD_H,scale=.75){
             const m=u+r(-13,12)*s,n=v+r(-14,6)*s;
             wash(m,n,8*s,6*s,amber?pick(["#bc6d32","#a7552e","#ce833d"]):pick((terrain.tiger||terrain.seven)?["#a6361b","#dd5325","#b72b15"]:["#48734a","#649351","#76984f"]));
             stroke(m-5*s,n-4*s,6*s,-s,amber?"#ecc16f":"#a7ba65",2*s);
+          }
+        }
+        if(season==='冬景'||season==='春景'||season==='夏景'){
+          for(let j=0;j<24;j++){
+            const dx=Math.sin(j*2.4)*21*s,dy=(-50+Math.cos(j*2.4)*12+Math.abs(dx)*.4)*s;
+            wash(a+dx,b+dy,10*s,6*s,season==='冬景'?'#dae4e1':season==='夏景'?'#477541':'#94af58');
+            if(season==='春景')wash(a+dx,b+dy,3*s,2*s,'#ffe3cf')
           }
         }
         continue;
