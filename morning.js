@@ -412,20 +412,30 @@ function fishingBoat(o,time){
  const gust=breeze(o.x,time-3.6);
  g.save();g.translate(56,68+bob);g.scale(o.s,o.s);g.rotate(Math.sin(time*1.7)*.035);
  g.globalCompositeOperation='source-atop';
- // Catch the wind on each sail panel, leaving the mast and rigging anchored.
- for(let j=0;j<5;j++){
-  const y=-45+j*7,x=9+Math.sqrt(j)*6;
-  const cloth=g.createLinearGradient(0,y-1,0,y+6);
-  cloth.addColorStop(0,'#71351c89');cloth.addColorStop(.52,'#fff7cf4f');cloth.addColorStop(1,'#b06b303d');
-  g.fillStyle=cloth;g.fillRect(-5,y-1,x+8,6.8);
-  g.beginPath();g.moveTo(-4,y+1);g.quadraticCurveTo(4+gust*7,y+1,6+gust*7,y+5);
-  g.strokeStyle='#fff9d087';g.lineWidth=1.6;g.stroke();
-  const fold=g.createLinearGradient(-5,0,x+1,0);
-  fold.addColorStop(0,'#66391261');fold.addColorStop(.33+gust*.12,'#fff5c549');fold.addColorStop(1,'#73422257');
-  g.fillStyle=fold;g.fillRect(-5,y-1,x+6,7);
-  stroke(g,[[-5,y+.4],[x,y-1.6]],'#522810bd',.8);
-  stroke(g,[[x,y-2],[x+1.5,y+4]],'#855631aa',.9)
+ // Battens stay attached to the mast. Tension and gusts bow the canvas between them.
+ g.globalCompositeOperation='source-over';
+ const belly=1.65+gust*2.8+.24*Math.sin(time*3);
+ const tip=j=>10+Math.sqrt(j)*6;
+ for(let j=4;j>=0;j--){
+  const y=-45+7*j,x=tip(j),end=tip(j+1);
+  g.save();g.beginPath();g.moveTo(-5,y);g.lineTo(x,y-2);
+  g.quadraticCurveTo(x+belly+1,y+1.5,end,y+5);
+  g.lineTo(-5,y+7);g.closePath();g.clip();
+  const weave=g.createLinearGradient(-5,0,end+1,0);
+  for(const [p,col] of [[0,'#916137'],[.18,'#dfb575'],[.38+gust*.13,'#fff0c1'],[.78,'#e9c383'],[1,'#b07c47']])weave.addColorStop(p,col);
+  g.fillStyle=weave;g.fillRect(-6,y-3,35,11);
+  const fold=g.createLinearGradient(0,y,0,y+6);
+  fold.addColorStop(0,'#71381761');fold.addColorStop(.45,'#fff6d05c');fold.addColorStop(1,'#a05a352b');
+  g.fillStyle=fold;g.fillRect(-6,y-2,35,10);
+  for(let k=0;k<7;k++)stroke(g,[[-5,y+k],[x+2,y+k-2]],k%2?'#fef7d733':'#71381924',.34);
+  g.restore();
+  stroke(g,[[-5,y],[x,y-2]],'#432413',1.12);
+  stroke(g,[[-5,y+.65],[x,y-1.35]],'#ffe3a5',.32);
+  dot(g,x,y-2,.76,.68,'#523522')
  }
+ stroke(g,[[-5,-10],[tip(5),-12]],'#603d26',.94);
+ stroke(g,[[-6,-47],[10,-47],[32,-9]],'#624124bc',.48);
+ g.globalCompositeOperation='source-atop';
  for(let j=0;j<3;j++){
   const y=-3+j*2.5;
   stroke(g,[[-31+j*4,y-3],[-19,y],[15,y],[32-j*3,y-5]],'#33190dbc',1.1);
@@ -441,18 +451,25 @@ function fishingBoat(o,time){
   g.beginPath();g.ellipse(u,-8,4.2,5.1,-.4,-1.65,1.22);
   g.lineWidth=.65;g.strokeStyle='#ffd18b';g.stroke()
  }
- for(let i=0;i<19;i++){
-  const x=-4+i*.71;
-  stroke(g,[[x,-44],[x+.25,-12]],i%2?'#7143190c':'#fffce512',.34)
+ // Tapered streaks follow the hull planks.
+ for(let i=0;i<20;i++){
+  const x=-20+(i*17%32),y=-4+(i*2.71%7);
+  stroke(g,[[x,y],[x+4+(i%5),y-.17]],i%2?'#ffcb777d':'#29170dbb',.39)
  }
  g.restore();
  const water=o.y+bob+4*o.s;
- c.save();c.clip(lakePath);
- for(let i=0;i<59;i++){
-  const dx=(.6+i*.036)*(Math.sin(i*.82+time*3)+.6*Math.sin(i*.51-time*2));
-  c.globalAlpha=(.67-i*.007)*(.91+.09*Math.cos(i*1.6-time*3));
-  c.drawImage(g.canvas,0,(68+bob+4*o.s-i-1)*S,112*S,S,o.x-56+dx,water+i*.86,112,.94)
+ c.save();
+ // Sample adjacent rows without overlapping translucent edges. The reflected
+ // canvas is flipped once, then refracted at distinct depths below the hull.
+ c.save();c.translate(o.x,water);c.scale(1,-1);
+ const line=68+bob+4*o.s;
+ for(let i=0;i<54;i+=2){
+  const swell=Math.sin(i*.47+time*1.7)+.65*Math.cos(i*.8-time*1.4);
+  const dx=(.72+i*.072)*swell;
+  c.globalAlpha=(.62-i*.006)*(.92+.08*Math.cos(i*.67-time*2));
+  c.drawImage(g.canvas,0,(line-2-i+swell*1.15)*S,112*S,2*S,-56+dx,-i-2,112,2.04)
  }
+ c.restore();
  c.globalAlpha=1;glow(c,o.x,water,45,6,'#0a242bb9');
  for(let j=0;j<4;j++){
   const p=(time*.34+j*.25)%1;
@@ -568,6 +585,22 @@ for(let i=0;i<370;i++){
  }
 }
 // Foreground blades bend away from their bases. Their tips catch low sunlight.
+// Irregular bank vegetation: flowers, seed heads and pointed blades between stones.
+for(const i of [5,12,25,32,42,47,70,78,92,139,146,160,168,178,185,191,204,212,219,226]){
+ const [x,y]=bank[i],a=i*pi/120;
+ const u=x+Math.cos(a)*10,root=y+Math.sin(a)*10;
+ glow(fringe,u,root,16,4,'#182b19b3');
+ for(let j=0;j<24;j++){
+  const f=u+rand()*21-10,h=3+rand()*13,b=rand()*10-5;
+  const v=root+Math.sin(j*11+i)*2.7+Math.cos(i*3)*(f-u)*.21;
+  dot(fringe,f,v,2.2,1.1,'#30341f6b');
+  fringe.fillStyle=['#233a1f','#5f782b','#99a73a','#3c562b'][j%4];
+  fringe.beginPath();fringe.moveTo(f-.66,v);fringe.quadraticCurveTo(f,v-h*.83,f+b*1.6,v-h);
+  fringe.quadraticCurveTo(f+.84,v-h*.56,f+.7,v);fringe.fill();
+  if(j%3===0)stroke(fringe,[[f+b*.72,v-h*.68],[f+b*1.6,v-h]],'#ffec9bc4',.7);
+  if(j%7===0&&i%4)dot(fringe,f+b*1.6,v-h,1.1,1.4,j%2?'#e77529':'#fff7bb')
+ }
+}
 const sedge=layer(105,62);
 for(let i=0;i<66;i++){
  const u=8+rand()*88,v=52+rand()*6,h=(8+rand()**2*34)*(.5+.5*Math.sin(u*pi/105)),d=(rand()-.5)*29;
@@ -585,6 +618,53 @@ for(const [u,h,d] of [[18,24,-5],[44,39,5],[62,31,-3],[81,25,6]]){
  stroke(sedge,[[u+d-.8,y],[u+d*1.34-.8,y-9]],'#df8c39',1.15);
  dot(sedge,u+d*1.34-.6,y-9,.9,.65,'#ffed9e')
 }
+// Broad reflected clouds and shallow-water colour below a continuous ripple field.
+pool.save();pool.clip(lakePath);
+glow(pool,192,218,111,51,'#ffd09758');
+glow(pool,286,226,74,64,'#eeb27847');
+glow(pool,161,325,192,49,'#67888b88');
+for(let j=0;j<350;j++){
+ const x=186+(rand()-rand())*104,y=157+(x-170)*.24+rand()*81;
+ glow(pool,x,y,2+rand()*16,.42+rand()*1.44,j%4?'#ffe3b52c':'#fff1ce52')
+}
+pool.restore();
+// Warp the baked sky in both axes, retaining small changes along a single crest.
+{
+ const frame=pool.getImageData(0,0,800,710),rgba=frame.data,src=rgba.slice();
+ for(let y=250;y<700;y++)for(let x=68;x<774;x++){
+  const k=4*(y*800+x);
+  if(!src[k+3])continue;
+  const a=Math.sin(y*.34+x*.046+Math.sin(x*.072+y*.11)*1.8);
+  const b=Math.sin(y*.73-x*.024+a*.7),d=Math.cos(x*.081+y*.24+b*.72);
+  const ix=Math.round(x+4*d+2*b),iy=Math.round(y+1.9*a+1.1*b);
+  const q=4*(iy*800+ix);
+  if(!src[q+3])continue;
+  const flash=Math.max(0,a*.6+b*.4)**5*34;
+  for(let n=0;n<3;n++)rgba[k+n]=src[q+n]*(.97+.069*d)+flash
+ }
+ pool.putImageData(frame,0,0)
+}
+// Wind-scattered ground cover follows patches of moist soil.
+for(let i=0;i<600;i++){
+ const x=rand()*W,y=rand()*H,k=(Math.floor(y*S)*W*S+Math.floor(x*S))*4;
+ if(soil[k]>=soil[k+1]||soil[k+2]>soil[k+1]||ground.isPointInPath(lakePath,x*S,y*S)||(x<204&&y<106)||((x-573)/98)**2+((y-100)/55)**2<1)continue;
+ const wet=Math.sin(x*.069+y*.08)+Math.cos(y*.14);
+ glow(ground,x,y,8+rand()*20,3+rand()*8,wet>.12?'#23352937':'#edd5652c');
+ for(let j=0;j<12;j++){
+  const u=x+rand()*14-7,v=y+rand()*6-3;
+  dot(ground,u,v,.4+rand()*1.4,.26+rand()*.34,j%3?'#302f1a35':'#ffe09c53')
+ }
+}
+// Near-shore submerged root shadows and vertical streaks from far-bank trees.
+pool.save();pool.clip(lakePath);
+for(const [x,y,w,h] of [[65,206,46,52],[154,146,24,51],[236,152,22,52],[279,176,34,48],[341,194,31,41]]){
+ glow(pool,x,y,w,h,'#102e3e87');
+ for(let j=0;j<9;j++)glow(pool,x+Math.sin(j*77)*w*.66,y+Math.cos(j*33)*8,w*.16,h*.83,'#17333e33')
+}
+pool.restore();
+// Cache highlights into the reflection layer. Floating leaves stay above the ripples.
+pool.save();pool.clip(lakePath);pool.globalAlpha=.25;pool.drawImage(surface.canvas,0,0,W,H);pool.restore();
+surface.canvas.width=1;
 const wavelets=Array.from({length:490},()=>[46+rand()*331,141+rand()*204,2+rand()*11,rand()*pi*2]);
 // Follow the shoal brush's paths so each wake originates at its fish.
 function wakes(o,time){
@@ -603,13 +683,13 @@ function wakes(o,time){
 function morningGround(t){
  const wind=breeze(209,t);
 
- c.save();c.clip(lakePath);
+ c.save();
  c.globalAlpha=.91;
- for(let i=248;i<700;i+=2){
+ for(let i=248;i<700;i+=6){
   const y=i*.5,dx=Math.sin(i*.39+t*2.3)*(1.3+wind)+Math.sin(i*.14-t*1.7)*1.5;
-  c.drawImage(pool.canvas,0,i,800,2,dx*.63,y,400,1.07)
+  c.drawImage(pool.canvas,0,i,800,6,dx*.32,y,400,3.04)
  }
- c.globalAlpha=.41;c.drawImage(surface.canvas,0,0,W,H);
+ c.clip(lakePath);c.globalAlpha=1;
  c.lineWidth=.64;
  for(let j=0;j<10;j++){
   c.beginPath();c.globalAlpha=.22+.16*Math.sin(j*4+t*1.75);
@@ -626,7 +706,7 @@ function morningGround(t){
  for(let i=0;i<125;i++){
   const y=152+i*.75,x=113+Math.sin(i*137+t*.9)*(8+i*.19)+Math.sin(i*11+t)*4;
   const alpha=(.5+.5*Math.sin(i*33+t*2.6))*(1-i/128);
-  c.globalAlpha=alpha;dot(c,x,y,1+10*alpha,.32+alpha*.51,'#fff1bf')
+  c.globalAlpha=alpha;stroke(c,[[x-7*alpha,y+.22],[x,y-.32],[x+9*alpha,y+.13]],'#fff2c0',.6+alpha*.76)
  }
  c.restore();
  for(const [x,y,w] of [[552,196,16],[622,183,15],[642,186,7],[671,195,6],[472,249,12],[411,346,8],[724,200,15],[777,213,6],[441,293,9]]){
@@ -645,7 +725,7 @@ function morningGround(t){
 // Depth is anchored to the landscape, independent of the camera zoom.
 // Construction layers are no longer sampled after the water bake.
 for(const g of [sky,forest,shadows,light,soft])g.canvas.width=1;
-const air=layer(),sidelight=layer();
+const air=layer(W,146),sidelight=layer();
 const haze=air.createLinearGradient(0,0,0,146);
 haze.addColorStop(0,'#afbec737');haze.addColorStop(.74,'#f6d5980c');haze.addColorStop(1,'#ffffff00');
 air.fillStyle=haze;air.fillRect(0,0,W,146);
@@ -670,7 +750,7 @@ for(const o of moving){
  glow(sidelight,o.x,o.y-52*o.s,55*o.s,54*o.s,'#ffffffef')
 }
 function morningAir(t){
- c.drawImage(air.canvas,0,0,W,H);
+ c.drawImage(air.canvas,0,0,W,146);
  c.save();
  c.globalCompositeOperation="multiply";c.drawImage(shade.canvas,0,0,W,H);
  c.globalCompositeOperation="source-over";
