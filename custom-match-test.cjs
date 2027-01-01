@@ -7,12 +7,12 @@ const server=http.createServer((req,res)=>{
  if(!/^(index\.html|static\/[a-z0-9.-]+)$/.test(f))return res.writeHead(404).end();
  res.setHeader('Content-Type',({html:'text/html',js:'text/javascript',css:'text/css'})[f.split('.').pop()]||'application/octet-stream');
  let body=fs.readFileSync('mobile/'+f);
- if(f.endsWith('.js'))body=body.toString().replace('paintTime=performance.now();','window.oreView=z=>{cam.zoom=z;focusOn({x:493,y:644});limitCamera()};window.sample=[terrain.custom?.name,game.time,game.units.length,terrain.type(1600,640)];paintTime=performance.now();');
+ if(f.endsWith('.js'))body=body.toString().replace('paintTime=performance.now();','window.oreView=z=>{cam.zoom=z;focusOn({x:493,y:644});limitCamera()};window.sample=[terrain.custom?.name,game.time,game.units.length,terrain.type(1600,640),terrain.custom?.season];paintTime=performance.now();');
  res.end(body)
 });
 const sockets=new WebSocketServer({server,path:'/duo/live'});sockets.on('connection',realm.attach);
 const item=(k,x,y,rest={})=>({k,x,y,s:1,r:0,...rest});
-const d={base:'空白草原',version:1,name:'春水',weather:'小雨',power:35,items:[item('出生点',480,680),item('出生点',2780,680),item('河流',1600,0,{points:[[0,0],[0,1536]]}),item('石桥',1600,900),item('松树',500,500),item('金矿',700,680,{amount:13479}),item('麦田',500,930,{amount:4000}),item('银矿',2500,680,{amount:3500}),item('麦田',2700,940,{amount:4700})]};
+const d={base:'空白草原',version:1,name:'春水',season:'秋景',weather:'小雨',power:35,items:[item('出生点',480,680),item('出生点',2780,680),item('河流',1600,0,{points:[[0,0],[0,1536]]}),item('石桥',1600,900),item('阔叶',500,500),item('金矿',700,680,{amount:13479}),item('麦田',500,930,{amount:4000}),item('银矿',2500,680,{amount:3500}),item('麦田',2700,940,{amount:4700})]};
 if(proof){
  d.weather='晴朗';
  d.items.splice(5,1,item('金矿',320,600,{amount:13479}),item('银矿',668,740,{amount:12000}),item('铜矿',643,585,{amount:8000}));
@@ -33,6 +33,7 @@ server.listen(0,'127.0.0.1',async()=>{
  }
  async function check(p,name){
   await p.waitForFunction(n=>window.sample?.[0]===n&&sample[1]>.5&&sample[2]>=5,name);
+  if(name==='春水')assert.equal(await p.evaluate(()=>sample[4]),'秋景');
   console.log(await p.evaluate(()=>sample))
  }
  try{

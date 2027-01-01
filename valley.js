@@ -216,6 +216,10 @@ function paintValley(terrain,WORLD_W,WORLD_H,scale=.75){
   if((terrain.tiger||terrain.seven))paintPassRelief(c,terrain,preview,r,wash,draw,draw,patch,pine,stone);else {
   // 石壁由前后两层错落的断崖构成。
   for(const [x,y,w,h] of terrain.ridges){
+    if(terrain.custom||terrain.editorScene)for(let j=0;j<25;j++){
+      const a=j*2.4;
+      wash(x+Math.cos(a)*w*.96,y+Math.sin(a)*h*.9,12+j%6,6+j%4,"#63593835")
+    }
     patch(x+4,y+12,w*1.09,h,"#48563d77");
     wash(x,y,w,h,"#596044");
     for(const layer of [-.25,.46]){
@@ -262,9 +266,15 @@ function paintValley(terrain,WORLD_W,WORLD_H,scale=.75){
     }
     trees.sort((a,b)=>a[1]-b[1]);
     for(const [a,b,s] of trees){
-      if(r()<((terrain.tiger||terrain.seven)?.76:.17)){
+      if(r()<((terrain.custom?.season==="秋景"||terrain.editorAutumn)?.78:(terrain.tiger||terrain.seven)?.76:.17)){
         // 落叶乔木，枝干、背光团叶、向阳叶缘分层。
-        const amber=r()<.41;
+        const amber=r()<.41||terrain.custom?.season==='秋景'||terrain.editorAutumn;
+        if(amber&&(terrain.custom||terrain.editorScene)){
+          for(let j=0;j<23;j++){
+            const v=j*2.4+a,d=(j%8)*s;
+            wash(a+Math.cos(v)*d*4,b+Math.sin(v)*d*1.7,2.3*s,1.1*s,j%2?'#e9ac4a':'#be6327')
+          }
+        }
         stroke(a,b,-1,-48*s,"#493827",5*s);
         for(const d of [-1,1,0]){
           const u=a+15*s*d,v=b-(d?34:53)*s;

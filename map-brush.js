@@ -1,4 +1,44 @@
-function mapBrush(c,doc){
+// Test a short walking corridor once per placement, never query pixels during animation.
+function mapHabitat(doc,terrain){
+ const ranges=new WeakMap(),water=[];
+ for(const b of doc.items||[]){
+  if(b.k!=='湖泊'&&b.k!=='河流')continue;
+  const p=b.points,a=-b.r*Math.PI/180,path=new Path2D();
+  if(b.k==='湖泊')path.ellipse(0,0,118,73,0,0,Math.PI*2);
+  else{
+   path.moveTo(...p[0]);
+   for(let i=1;i<p.length-1;i++)path.quadraticCurveTo(...p[i],(p[i][0]+p[i+1][0])/2,(p[i][1]+p[i+1][1])/2);
+   path.lineTo(...p[p.length-1])
+  }
+  water.push({b,path,u:Math.cos(a)/b.s,v:Math.sin(a)/b.s})
+ }
+ const g=document.createElement('canvas').getContext('2d');
+ g.lineWidth=90;g.lineCap=g.lineJoin='round';
+ function wet(x,y){
+  if(terrain?.type?.(x,y)==='water')return true;
+  return water.some(({b,path,u,v})=>{
+   const dx=x-b.x,dy=y-b.y,X=u*dx-v*dy,Y=v*dx+u*dy;
+   return b.k==='湖泊'?g.isPointInPath(path,X,Y):g.isPointInStroke(path,X,Y)
+  })
+ }
+ function travel(o){
+  if(ranges.has(o))return ranges.get(o);
+  const a=o.r*Math.PI/180,u=Math.cos(a)*o.s,v=Math.sin(a)*o.s;
+  const limit=d=>{
+   for(let m=0;m<=54;m+=3)for(let y of [-5,0,5]){
+    if(wet(o.x+d*m*u-y*v,o.y+d*m*v+y*u))return Math.max(0,m-(o.k==='鹿'?27:15))
+   }
+   return 30
+  };
+  const r=[limit(-1),limit(1)];ranges.set(o,r);return r
+ }
+ return {wet,travel}
+}
+
+function mapBrush(c,doc,terrain){
+ let habitat;
+ function resetHabitat(){habitat=null}
+ function biome(){return habitat??=mapHabitat(doc,terrain)}
 const pi=Math.PI,paths=['河流','道路'],scatter=['松树','阔叶','红枫','花丛','野草','芦苇'],mines=['金矿','银矿','铜矿','麦田'];
 function oval(x,y,w,h,col,a=0){c.fillStyle=col;c.beginPath();c.ellipse(x,y,w,h,a,0,pi*2);c.fill()}
 function line(points,col,width){c.beginPath();for(let p of points)c.lineTo(...p);c.strokeStyle=col;c.lineWidth=width;c.stroke()}
@@ -16,17 +56,17 @@ function random(seed){
 }
 function shape(points,col){c.beginPath();for(const p of points)c.lineTo(...p);c.closePath();c.fillStyle=col;c.fill()}
 function canopy(k,id){
- const key=k+id;
+ const key=k+id+(doc.season==='秋景'?'fall':'');
  if(!stamps.has(key)){
   const layer=document.createElement('canvas');layer.width=112;layer.height=128;
   const g=layer.getContext('2d');g.translate(56,118);g.lineCap='round';
-  const old=c;c=g;try{tree(k,random(id+219))}finally{c=old}stamps.set(key,layer)
+  const old=c;c=g;try{tree(k,random(id+219));fringe(k,id)}finally{c=old}stamps.set(key,layer)
  }
  c.drawImage(stamps.get(key),-56,-118)
 }
 function tree(k,R){
  const pine=k==='松树',lean=R()*12-6;
- const colors=pine?['#203f36','#30553e','#487448','#789757']:k==='红枫'?['#723920','#a54625','#ca652f','#ed9b43']:['#24483c','#365f44','#577e45','#95a951'];
+ const colors=pine?['#203f36','#30553e','#487448','#789757']:k==='红枫'?['#723920','#a54625','#ca652f','#ed9b43']:doc.season==='秋景'?['#784126','#a76421','#d49330','#f4ce65']:['#24483c','#365f44','#577e45','#95a951'];
  line([[0,0],[-lean*.3,-19],[lean,-55]],'#513d2d',7);
  line([[-2,-2],[-lean*.3-2,-19],[lean-2,-54]],'#a17b4c',2);
  for(let j of [-1,1])line([[0,-13],[j*13,-26],[j*21,-41]],'#614733',3);
@@ -67,7 +107,15 @@ function margins(points,river){
    for(;left<L;left+=step){
     const d=(R()>.5?1:-1)*(river?44+R()*10:22+R()*8),angle=Math.atan2(dy,dx);
     const m=x+(left*dx-d*dy)/L,h=y+(left*dy+d*dx)/L;
-    if(river){shore(R,x+left*dx/L,y+left*dy/L,angle);continue}
+    if(river){
+     const u=x+left*dx/L,v=y+left*dy/L;shore(R,u,v,angle);
+     if(Math.sin(u*.02+v*.033)>.88)oval(u+dy/L*9,v-dx/L*9,7,.65,'#bde6d577',angle);
+     continue
+    }
+    if(Math.sin(m*.073+h*.024)>.6)for(let i of [-1,1]){
+     const q=d-10*i;
+     oval(m+q*dy/L,h-q*dx/L,6,.9,'#90683d52',angle)
+    }
     oval(m,h,4+R()*8,1+R()*4,R()<.4?'#57613677':'#e3cf9688',angle);
     if(R()<.36){oval(m,h,3,2,'#564f39aa');oval(m-1,h-1,2,1,'#e7d7a8')}
     oval(m+d*dy*.65/L,h-d*dx*.65/L,5+R()*6,1,'#97744355',angle)
@@ -81,6 +129,10 @@ function landmark(k){
  const layer=document.createElement('canvas');layer.width=1100;layer.height=900;
  const g=layer.getContext('2d');g.translate(550,450);
  if(k==='洛邑')capital(g);else scenic(g,passRandom(74),'gate');
+ if(k==='虎牢关'){
+  gateStone(g,{wall:true},'wall');gateStone(g,{gate:true},'gate')
+ }
+ const old=c;c=g;try{estate(k)}finally{c=old}
  stamps.set(k,layer)
  }
  c.drawImage(stamps.get(k),-550,-450)
@@ -94,7 +146,21 @@ function resource(k,id){
   try{
    c.scale(2,2);c.translate(80,56);c.lineJoin=c.lineCap='round';
    const R=random(4137+id*311+mines.indexOf(k)*97);
-   if(k==='麦田'||k==='丰田')farm(R,k==='丰田');else shaft(R,mines.indexOf(k));
+   if(k==='麦田'||k==='丰田'){
+    farm(R,k==='丰田');
+    for(let i=0;i<32;i++){
+     const x=R()*112-56,y=38+R()*5;
+     oval(x,y,2,.6,'#b48739',R()*3);
+     if(i%7===0)tuft(x,y,R,5)
+    }
+   }else{
+    const kind=mines.indexOf(k);shaft(R,kind);
+    for(let i=0;i<14;i++){
+     const x=(i%2?1:-1)*(24+R()*32),y=9+R()*9;
+     if(i%4===0)tuft(x,y,R,6);
+     else oval(x,y,1+R()*1.6,1,['#efb93c','#cce3ea','#cf7241'][kind],R()*3)
+    }
+   }
   }finally{c=old}
   stamps.set(key,layer)
  }
@@ -403,10 +469,10 @@ function hull(){
 }
 function draw(o,t){
  const {k,x,y,s,r}=o;c.save();c.translate(x,y);c.scale(s,s);c.rotate(r*pi/180);
- const rand=i=>Math.abs(Math.sin(i*387.45+x*.04+y*.17));
+
  if(k==='洛邑'||k==='虎牢关')landmark(k);
- else if(k==='村落')village(c,1,t,false);
- else if(k==='鹿'||k==='野兔')grazing(c,0,0,t,k==='野兔',0,1);
+ else if(k==='村落'){village(c,1,t,false);vignette(k,208,110,60,()=>estate(k))}
+ else if(k==='鹿'||k==='野兔')wildlife(t+x*.021,k==='野兔',o);
  else if(paths.includes(k)){
  if(k==='河流')water(o.points);
  else{
@@ -427,7 +493,13 @@ function draw(o,t){
    c.fillRect(a,b,25.5,9.4);line([[a,b],[a+25,b]],'#ebdfbf',.9)
   }
  }
+ for(let i=0;i<130;i++){
+  const a=R()*74-37,b=R()*156-78;
+  oval(a,b,R()*2+.5,.75,i%2?'#5d513738':'#fff6ce66');
+  if(i%15===0)line([[a,b],[a-3,b+2],[a-1,b+4],[a-4,b+6]],'#584c3b99',.7)
+ }
  for(let d of [-43,36]){
+  for(let j=0;j<35;j++)oval(d+R()*9-4,R()*150-75,4,2,'#5e713854');
   c.fillStyle='#897f68';c.fillRect(d,-82,8,164);
   c.fillStyle='#e0d7b9';c.fillRect(d,-82,5,164);
   for(let j=-2;j<=2;j++){
@@ -439,53 +511,251 @@ function draw(o,t){
  else if(['松树','阔叶','红枫'].includes(k)){
   for(let i=0;i<5;i++)oval(11+i,-1+i,28-i*3,11-i,'#22352815',.23);
  oval(1,1,10,3,'#2b381e65');
+ if(k==='红枫'||k==='阔叶'&&doc.season==='秋景')litter(k==='红枫',Math.abs(Math.round(x+y))%8,t);
  const breeze=t===null?0:(.033+.045*(doc.weather==='雷雨'||doc.weather==='小雨'?doc.power/100:0))*(Math.sin(t*1.7-x*.006-y*.0017)+.32*Math.sin(t*3.2+y*.09));
  c.transform(1,0,breeze,1,0,0);canopy(k,Math.abs(Math.round(x*7+y*13))%12);
- }else if(scatter.includes(k)){const reed=k==='芦苇';
- oval(1,1,23,6,'#35432337');
- for(let i=0;i<19;i++){
-  let a=Math.sin(i*37+x)*22,b=Math.cos(i*17+y)*5,h=(.32+rand(i+4))*(reed?27:10),tip=a+Math.sin(i*8)*6+Math.sin(t*2-x*.02+i*.18)*h*.18;
-  shape([[a-1.6,b],[tip,b-h],[a+1.6,b]],['#435a33','#71833c','#aabb5b'][i%3]);
-  if(reed&&i%4===0)line([[tip,b-h],[tip+1,b-h-6]],'#91603a',2.7);
-  if(k==='花丛'&&i%2)oval(tip,b-h,2.5,2,i%3?'#fff0bc':'#e18053')
- }}
+ }else if(scatter.includes(k))meadow(k,Math.abs(Math.round(x+y))%8,t)
  else if(mines.includes(k)||k==='丰田')resource(k,o.variant??(Math.abs(Math.round(x+y))%4));
  else if(k==='山岩')landStamp(k,x,y,crag)
  else if(k==='鸟群')flock(t)
- else if(k==='鱼群'){for(let i=0;i<8;i++)oval(Math.sin(i+t)*33,Math.cos(i*8+t)*16,6,2,'#eec486',Math.cos(i+t))}
+ else if(k==='鱼群')shoal(t)
  else if(k==='渔船')skiff(t)
- else if(k==='烽台'){c.fillStyle='#836b49';c.fillRect(-23,-50,46,50);for(let i=-2;i<=2;i++)line([[i*11,-52],[i*11,-42]],'#afa080',7);line([[0,-54],[0,-91]],'#503926',3);c.fillStyle='#b34227';c.fillRect(1,-90,27,15)}
- else {oval(0,0,24,24,'#1e423d');c.fillStyle='#ffe6ac';c.font='bold 23px serif';c.textAlign='center';c.fillText(String(doc.items.filter(a=>a.k===k).indexOf(o)+1),0,8)}
+ else if(k==='烽台')vignette(k,104,128,108,beacon)
+ else if(k==='出生点'){
+  oval(2,3,26,25,'#16282266');oval(0,0,25,25,'#473822');oval(0,0,23,23,'#f4d58d');oval(0,0,20,20,'#1e423d');
+  c.fillStyle='#ffe6ac';c.font='bold 23px serif';c.textAlign='center';c.fillText(String(doc.items.filter(a=>a.k===k).indexOf(o)+1),0,8)
+ }
  c.restore()
+ if(k==='湖泊'&&t)ripples(o,t)
 }
-const priority=o=>['河流','湖泊','道路','石桥'].indexOf(o.k)+1||5;
-function weather(t,w,h){
- c.save();
+const order=['河流','湖泊','道路','鱼群','渔船','石桥'];
+const priority=o=>o.k==='出生点'?10:o.k==='鸟群'?9:order.indexOf(o.k)+1||7;
+// Decorative layers only. Region relief and walkable surfaces remain owned by paintValley.
+function vignette(key,w,h,top,paint){
+ const name='detail:'+key;
+ if(!stamps.has(name)){
+  const layer=document.createElement('canvas'),old=c;
+  layer.width=w*2;layer.height=h*2;
+  try{
+   c=layer.getContext('2d');c.scale(2,2);c.translate(w/2,top);
+   c.lineJoin=c.lineCap='round';paint()
+  }finally{c=old}
+  stamps.set(name,layer)
+ }
+ c.drawImage(stamps.get(name),-w/2,-top,w,h)
+}
+function fringe(k,id){
+ const R=random(731+id*837),pine=k==='松树',red=k==='红枫';
+ for(let i=0;i<7;i++){
+  const a=R()*6.28;
+  line([[0,-10],[Math.cos(a)*4,-2],[Math.cos(a)*10,Math.sin(a)*2]],i%2?'#795531':'#513c2a',1.6)
+ }
+ for(let i=0;i<14;i++){
+  const x=R()*34-17,y=R()*5;
+  tuft(x,y,R,2+R()*5);
+  if(i%2)oval(x,y,2,.8,red?'#cc7638':'#c8b46b',R()*3)
+ }
+ for(let i=0;i<75;i++){
+  const v=R(),a=R()*6.28,d=Math.sqrt(R());
+  const x=pine?(R()-.5)*43*(1-v):Math.cos(a)*31*d;
+  const y=pine?-22-v*77:-51+Math.sin(a)*23*d;
+  const lit=x<3&&i%3;
+  const col=!pine&&(red||doc.season==='秋景')?(lit?'#ffc162a8':'#79341b75'):(lit?'#bed37788':'#143e3377');
+  for(let j=0;j<3;j++)oval(x+j*1.7,y+R()*3,1.6,.74,col,pine?(x<0?-.8:.8):a+j)
+ }
+}
+function meadow(k,id,t){
+ const reed=k==='芦苇',flowers=k==='花丛';
+ oval(0,1,23,5,'#3e482934');
+ c.transform(1,0,.115*Math.sin(t*2+id),1,0,0);
+ vignette(k+id,76,60,50,()=>{
+  const R=random(744+id*983);
+  for(let i=0;i<44;i++){
+   const x=(R()-.5)*43,y=R()*10-5,h=(reed?34:14)*(.22+.76*R()),d=(R()-.5)*15;
+   const tip=x+d,b=y-h;
+   shape([[x-1,y],[x+d*.25-1,y-h*.68],[tip,b],[x+d*.31+.7,y-h*.62],[x+1,y]],['#40572e','#617934','#899c48','#b4b95b'][i%4]);
+   if(reed&&i%6===1){
+    line([[tip,b],[tip+d*.3,b-6]],'#8f5830',2.4);
+    line([[tip-.5,b-2],[tip+d*.3-.6,b-6]],'#e5bd74',.8)
+   }
+   if(flowers&&i%4===1){
+    for(let j=0;j<5;j++){
+     const a=j*1.257;
+     oval(tip+Math.cos(a)*1.6,b+Math.sin(a)*1.2,1.4,.95,i%3?'#fff2cb':'#e58054',a)
+    }
+    oval(tip,b,1,.9,'#e7a131')
+   }
+  }
+ })
+}
+function wildlife(t,rabbit,o){
+ const phase=t*.42,step=Math.sin(t*5);
+ const [left,right]=biome().travel(o),span=Math.min(30,Math.sin(phase)<0?left:right);
+ c.translate(Math.sin(phase)*span,Math.sin(phase*2)*4*span/30);c.scale(Math.cos(phase)<0?-1:1,1);
+ oval(1,1,rabbit?11:17,3.5,'#42371948');
+ if(rabbit){
+  c.translate(0,-Math.max(0,Math.sin(t*4))*6);
+  oval(-2,-6,8,6,'#ad8967');oval(-3,-7,7,5,'#caaa80');oval(-9,-6,3,3,'#f9f0db');
+  oval(-4,-5,4,4,'#b99a76');oval(-1,-1,4,1.4,'#ebe0c3');oval(5,-3,2,3,'#f7e5c4',-.4);
+  for(let j of [3,7]){
+   const a=-.25+Math.sin(t*3+j)*.2;
+   oval(j-1,-16,2,6,'#ebdbbb',a);oval(j-1,-16,.85,4,'#cb9474',a)
+  }
+  oval(6,-10,5,5,'#dfc49e');oval(8,-8,3,2,'#fff0cd');oval(8,-11,1.25,1.3,'#29201a');oval(11,-9,.8,.6,'#824d3c')
+ }else{
+  for(let j of [-10,-6,6,10]){
+   const u=j+Math.sign(j)*step*(Math.abs(j)>7?2:-2);
+   line([[j,-15],[u-1,-7],[u,0]],Math.abs(j)>7?'#875231':'#553922',2.2);
+   oval(u+.6,0,1.8,1,'#35291e')
+  }
+  oval(-14,-20,5,2,'#fff1c9',.64);oval(0,-16,15,8,'#98522e');oval(0,-17,14,6,'#bf743c');
+  oval(-1,-11,9,2,'#e5b373');oval(-11,-16,3,5,'#f6daaa');
+  for(let i=0;i<9;i++)oval(-8+i*1.7,-20+i%3*2,1,.8,'#ffe8bc');
+  const b=-21-11*Math.sin(t*1.2);
+  shape([[5,-19],[16,b-2],[20,b+3],[11,-12],[7,-11]],'#aa6234');
+  line([[11,-13],[19,b+2]],'#edd19c',1.6);
+  c.translate(19,b);
+  for(let d of [-1,1]){
+   line([[0,-3],[d*3-2,-10],[d*5-3,-15]],'#5b3c26',1.5);
+   line([[d*3-2,-10],[d*3-6,-13]],'#5b3c26',1.2)
+  }
+  oval(-4,-5,4,1.7,'#9c5c33',.6);oval(0,0,6,5,'#b7753c');oval(5,2,4,2.7,'#ecc28d');
+  oval(8,1,1.7,1.3,'#35291d');oval(2,-1,1.25,1.35,'#251a13');oval(2.4,-1.5,.42,.42,'white')
+ }
+}
+function shoal(t){
+ for(let i=0;i<8;i++){
+  const a=t*.72+i*2.4,b=i*8+t*.9;
+  c.save();c.translate(Math.sin(a)*32,Math.cos(b)*15);
+  c.rotate(Math.atan2(-13.5*Math.sin(b),23*Math.cos(a)));
+  const v=2*Math.sin(t*6+i);
+  oval(-1,2,6,2,'#143f4866');shape([[-3,0],[-8,v-2],[-7,v],[-8,v+2]],'#dfa357');
+  oval(0,0,5,1.9,i%3?'#edc282':'#d68440');oval(0,-.7,3,.54,'#fff1c4');oval(3,0,.6,.6,'#603b2a');c.restore()
+ }
+}
+function beacon(){
+ oval(9,1,38,8,'#443b274d');
+ const R=random(33);
+ for(let j=0;j<10;j++){
+  const w=27-j*.72,y=-j*5;
+  line([[-w,y],[w,y]],'#575142',5.3);
+  for(let x=-w;x<w;x+=10){
+   c.fillStyle=x>9?'#756951':R()<.5?'#b0a482':'#a39575';c.fillRect(x,y-2.8,Math.min(w-x,9.5),4.5)
+  }
+ }
+ for(let j=-2;j<=2;j++){
+  line([[j*9,-53],[j*9,-47]],'#756448',7);
+  line([[j*9-3,-55],[j*9+3,-55]],'#e4cca1',2)
+ }
+ for(let x of [-13,0,13])line([[x,-56],[x,-69]],'#713e23',3);
+ shape([[-24,-64],[-11,-74],[11,-74],[24,-64],[0,-61]],'#344442');
+ for(let i=-4;i<=4;i++)line([[i*2,-74],[i*4.5,-64]],'#65716a',1.3);
+ line([[-23,-65],[-12,-63],[12,-63],[23,-65]],'#c39b5f',1.6);
+ line([[0,-74],[0,-100]],'#51371e',2);
+ shape([[1,-98],[14,-96],[31,-99],[25,-92],[31,-86],[14,-83],[1,-85]],'#a74229');
+ line([[2,-96],[14,-94],[28,-97]],'#edb35a',1);
+ for(let x of [-11,0,11])line([[x,-34],[x,-28]],'#39332a',3);
+ for(let i=0;i<12;i++)tuft(R()*54-27,3,R,7)
+}
+function estate(k){
+ const R=random(k==='村落'?546:118);
+ if(k==='村落'){
+  for(let i=0;i<46;i++){
+   const a=R()*3.14;tuft(Math.cos(a)*94,Math.sin(a)*40,R,5)
+  }
+  for(let [x,y] of [[-62,29],[58,23],[-24,32]]){
+   pebble(x,y,4,3);pebble(x+6,y,3,2)
+  }
+  return
+ }
+ for(let d of [-1,1])for(let j=0;j<2;j++){
+  const x=d*(k==='洛邑'?257:268),y=(j?1:-1)*177;
+  for(let i=0;i<36;i++){
+   const u=x+R()*48-24,v=y+R()*119-59;
+   if(i%4===0)pebble(u,v,6,4);else tuft(u,v,R,8)
+  }
+  for(let i=0;i<4;i++){
+   c.save();c.translate(x+d*R()*18,y+i*33-50);c.scale(.75,.75);
+   tree(k==='虎牢关'?'红枫':'松树',R);c.restore()
+  }
+ }
+}
+
+function litter(red,id,t){
+ const colors=red?['#9b4222','#c25d2a','#de8735','#f4ab48']:['#986125','#c88629','#dba742','#fad674'];
+ vignette('leaf'+red+id,108,42,22,()=>{
+  const R=random(937+id*164);
+  for(let i=0;i<80;i++){
+   const a=R()*6.283,d=R()**1.5,x=Math.cos(a)*d*38+d*11,y=Math.sin(a)*d*14;
+   oval(x+.5,y+.7,2,.8,'#58401955',a);
+   oval(x,y,1+R()*1.7,.65+R()*.6,colors[i%4],a)
+  }
+ });
+ if(t==null)return;
+ for(let j=0;j<3;j++){
+  const wind=doc.weather==='雷雨'?1.65:1;
+  const q=(t*wind*(.127+j*.019)+id*.163+j*.33)%1,a=q*14+id+j;
+  oval(Math.sin(a)*6+q*16*wind+Math.sin(j*4+id)*16,(q-1)*(40+j*9),2.4,.44+Math.abs(Math.sin(a)),colors[(id+j)%4],Math.sin(a)*1.3)
+ }
+}
+function climate(t,w,h){
  const k=doc.weather,p=doc.power/100;
- if(k!=='晴朗'){
- c.globalAlpha=p*(k==='薄雾'?.43:.28);c.fillStyle=k==='薄雾'||k==='飘雪'?'#e8ede3':'#13263e';c.fillRect(0,0,w,h);
- c.globalAlpha=p;const snow=k==='飘雪';
- if(k==='雷雨'&&t%9<.18){c.globalAlpha*=.23;c.fillStyle='white';c.fillRect(0,0,w,h)}
- if(k!=='薄雾')for(let i=0;i<500;i++){let x=(i*1777+t*50)%w,y=(i*631+t*(snow?60:560))%h;if(snow)oval(x,y,3,3,'white');else line([[x,y],[x-4,y+20]],'#e8f9ff',2)}
+ if(!p||!k||k==='晴朗')return;
+ c.save();
+ const fog=k==='薄雾',snow=k==='飘雪',storm=k==='雷雨';
+ c.globalAlpha=p*(fog?.16:snow?.15:storm?.27:.12);
+ c.fillStyle=fog||snow?'#e8ede3':'#13263e';c.fillRect(0,0,w,h);
+ if(fog){
+  for(let i=0;i<7;i++){
+   c.save();c.translate(((t*(4+i)+i*317)%(w*2))-w*.5,(i*.378%1)*h);c.scale(w*.59,h*.24);
+   const mist=c.createRadialGradient(0,0,0,0,0,1);mist.addColorStop(0,'#fff7dc');mist.addColorStop(1,'#fff7dc00');
+   c.globalAlpha=p*.43;c.fillStyle=mist;c.fillRect(-1,-1,2,2);c.restore()
+  }
+ }else{
+  if(storm&&t%9<.26){c.globalAlpha=p*.14*(1-t%9/.26);c.fillStyle='#fffbe6';c.fillRect(0,0,w,h)}
+  const count=Math.min(540,Math.ceil(w*h/1100*p*(storm?1.6:1)));
+  for(let j=0;j<3;j++){
+   const z=.55+j*.34;
+   c.globalAlpha=p*(.35+j*.19);c.beginPath();
+   for(let i=j;i<count;i+=3){
+    const x=((i*179.17+t*53*z)%(w+40))-20,y=((i*631.31+t*(snow?41:storm?570:390)*z)%(h+40))-20;
+    if(snow){const u=x+Math.sin(i+t*z)*9;c.moveTo(u+1.9*z,y);c.arc(u,y,1.9*z,0,pi*2)}
+    else{c.moveTo(x,y);c.lineTo(x+2*z,y+(storm?17:10)*z)}
+   }
+   if(snow){c.fillStyle='white';c.fill()}else{c.lineWidth=z;c.strokeStyle='#d9ebef';c.stroke()}
+  }
  }
  c.restore()
 }
+function ripples(o,t){
+ if(!doc.power||!['小雨','雷雨'].includes(doc.weather))return;
+ const n=doc.power*(doc.weather==='雷雨'?.32:.18);
+ c.save();c.translate(o.x,o.y);c.scale(o.s,o.s);c.rotate(o.r*pi/180);
+ for(let i=0;i<n;i++){
+  const f=(t*1.6+i*.613)%1,a=i*2.4,d=Math.sqrt((i*.379)%1);
+  c.globalAlpha=.62*(1-f);c.beginPath();c.ellipse(Math.cos(a)*104*d,Math.sin(a)*60*d,6*f,2*f,0,0,pi*2);
+  c.lineWidth=.8;c.strokeStyle='#ebfff4';c.stroke()
+ }
+ c.restore()
+}
+
+
 function wind(woods,t,cam,width,height,low=false){
  const z=cam.zoom;
  if(z<.085)return;
  for(let [x,y,w,h] of woods){
   if(cam.x+(x+w)*z<0||cam.x+(x-w)*z>width||cam.y+(y+h)*z<0||cam.y+(y-h-95)*z>height)continue;
   for(let i=0;i<Math.min(16,Math.ceil(w*h/2300));i++){
-   const a=i*2.4+x,d=Math.sqrt((i+1)/17);
+   const a=i*2.4+x,d=Math.sqrt((i+1)/Math.min(17,Math.ceil(w*h/2300)+1));
    draw({x:x+Math.cos(a)*w*d,y:y+Math.sin(a)*h*d,s:.7+.24*Math.sin(i*33),r:0,k:i%5===0&&doc.base==='虎牢关'?'红枫':i%4===2?'松树':'阔叶'},low||z<.4?Math.floor(t*6)/6:t)
   }
  }
 }
-return {draw,priority,weather,trail,wind}
+return {draw,priority,weather:climate,trail,wind,ripples,biome,resetHabitat}
 }
 function mapLayer(t,w,h,scale,preview=false){
  const d=t.custom,canvas=paintValley(t,w,h,scale),c=canvas.getContext('2d');
- const brush=mapBrush(c,d),moving=[],trees=['松树','阔叶','红枫'];
+ const brush=mapBrush(c,d,t),moving=[],lakes=d.items.filter(o=>o.k==='湖泊'),trees=['松树','阔叶','红枫'];
  c.save();c.setTransform(scale,0,0,scale,0,0);c.lineCap=c.lineJoin='round';
  for(const o of d.items.slice().sort((a,b)=>brush.priority(a)-brush.priority(b)||a.y-b.y)){
   if(o.k==='出生点'||!preview&&WarMaps.ores[o.k]||t.tiger&&o.k==='虎牢关'&&!preview)continue;
@@ -496,8 +766,12 @@ function mapLayer(t,w,h,scale,preview=false){
  if(!preview){
   let live;
   t.animate=(ctx,cam,width,height,time,low)=>{
-   live??=mapBrush(ctx,d);
+   live??=mapBrush(ctx,d,t);
    const z=cam.zoom;
+   if(!low&&z>.25)for(const o of lakes){
+    const x=cam.x+o.x*z,y=cam.y+o.y*z,m=140*z*o.s;
+    if(x>=-m&&x<=width+m&&y>=-m&&y<=height+m)live.ripples(o,time)
+   }
    for(const o of moving){
     const x=cam.x+o.x*z,y=cam.y+o.y*z,m=140*z*o.s;
     if(x<-m||x>width+m||y<-m||y>height+m)continue;

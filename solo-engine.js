@@ -2263,6 +2263,7 @@ const WarMaps=(()=>{
  function read(d){
   check(d?.version===1&&typeof d.base==='string'&&Object.hasOwn(sizes,d.base)&&Array.isArray(d.items)&&d.items.length<=3000);
   const [w,h,field]=sizes[d.base];
+  check(d.season===undefined||['原景','秋景'].includes(d.season),'林相无效');
   check(typeof d.name==='string'&&d.name.length<=30&&['晴朗','小雨','雷雨','飘雪','薄雾'].includes(d.weather)&&Number.isFinite(d.power)&&d.power>=0&&d.power<=100);
   let count=0,length=0,area=0;
   const items=d.items.map(o=>{
@@ -2290,7 +2291,7 @@ const WarMaps=(()=>{
   check(sp.every((p,i)=>p.x>=150&&p.y>=150&&p.x<=w-150&&p.y<=h-150&&sp.slice(0,i).every(q=>Math.hypot(p.x-q.x,p.y-q.y)>=400)),'出生点离边界至少150，彼此至少400');
   if(field==='tiger')check(items.filter(o=>o.k==='虎牢关').length===1&&items.some(o=>o.k==='虎牢关'&&o.x===3200&&o.y===2400&&o.r===0&&o.s===1),'虎牢关攻城规则需要关楼位于原位');
   check(items.filter(o=>ores[o.k]).length<=160&&items.filter(o=>['洛邑','虎牢关','村落','湖泊'].includes(o.k)).length<=48,'地图大地标或资源过多');
-  const result={version:1,...(d.relief===true?{relief:true}:{}),base:d.base,name:d.name,weather:d.weather,power:d.power,items};
+  const result={version:1,...(d.season==='秋景'?{season:d.season}:{}),...(d.relief===true?{relief:true}:{}),base:d.base,name:d.name,weather:d.weather,power:d.power,items};
   check(new TextEncoder().encode(JSON.stringify(result)).length<=220000,'地图过大，请减少对象');
   return result
  }

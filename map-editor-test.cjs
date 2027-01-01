@@ -3,9 +3,17 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
 const p=await b.newPage({viewport:{width:1240,height:740}});p.setDefaultTimeout(20000);
 const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.log(e.stack?.slice(0,300))});
 await p.goto(pathToFileURL(path.resolve('地图编辑器.html')).href);await p.waitForTimeout(900);
-await p.screenshot({path:'../editor-view.png'});assert.deepEqual(errors,[]);
+await p.screenshot({path:'../editor-view.png'});
+assert.deepEqual(await p.evaluate(()=>{
+ const h=mapHabitat({items:[{k:'湖泊',x:150,y:150,r:0,s:1},{k:'河流',x:500,y:0,s:1,r:0,points:[[0,0],[0,600]]}]});
+ return [h.wet(150,150),h.wet(500,40),h.wet(300,150),...h.travel({k:'野兔',x:283,y:150,s:1,r:0})]
+}),[true,true,false,0,30]);
+for(const k of ['飘雪','薄雾','雷雨','晴朗']){await p.selectOption('#weather',k);await p.waitForTimeout(100)}
+assert.deepEqual(errors,[]);
 for(let base of ['双桥河谷','虎牢关','九州逐鹿','七雄争霸','空白草原']){
 await p.selectOption('#base',base);
+await p.selectOption('#season','秋景');
+assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('zhanzhan-map-v1')).season),'秋景');
 if(base!=='空白草原'){
  await p.click('#play');
  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('battle-map-v1'))?.base),base)
@@ -20,7 +28,7 @@ await p.selectOption('#weather','小雨');await p.click('#undo');assert.equal(aw
 const save=async id=>{let promise=p.waitForEvent('download');await p.click(id);return (await promise).path()};
 const file=await save('#save');console.log('json saved');
 await p.selectOption('#base','洛邑示例');await p.setInputFiles('#file',file);await p.waitForFunction(()=>document.getElementById('hint').textContent==='地图已载入');
-assert.equal(await p.inputValue('#weather'),'小雨');assert.deepEqual(errors,[]);
+assert.equal(await p.inputValue('#season'),'秋景');assert.equal(await p.inputValue('#weather'),'小雨');assert.deepEqual(errors,[]);
 const saved=JSON.parse(require('fs').readFileSync(file,'utf8'));
 assert.deepEqual(saved,await p.evaluate(()=>JSON.parse(localStorage.getItem('zhanzhan-map-v1'))));
 await p.reload();await p.waitForTimeout(500);
