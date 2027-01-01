@@ -1,11 +1,12 @@
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id),cv=$('map'),c=cv.getContext('2d'),pi=Math.PI,clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
-const groups={编辑:'选择 平移 橡皮',山川:'林地 山丘 河流 道路 石桥 山岩 湖泊',草木:'松树 阔叶 红枫 花丛 野草 芦苇',生灵:'鸟群 鹿 野兔 鱼群 渔船',物产:'金矿 银矿 铜矿 麦田 丰田',地标:'洛邑 虎牢关 村落 烽台 出生点'};
+const groups={编辑:'选择 平移 橡皮',山川:'林地 山丘 河流 道路 石桥 山岩 湖泊',草木:'松树 阔叶 红枫 花丛 野草 芦苇',生灵:'鸟群 鹿 野兔 鱼群 渔船',物产:'金矿 银矿 铜矿 麦田 丰田',地标:'洛邑 虎牢关 村落 烽台 出生点',林下:'灌木 苔藓 碎石'};
 const kinds=Object.values(groups).join(' ').split(' ').slice(3),paths=['河流','道路'],scatter=groups.草木.split(' '),mines=['金矿','银矿','铜矿','麦田','丰田'];
 const dims={'洛邑示例':[2400,1500],'空白草原':[3328,1536],'双桥河谷':[3328,1536],'虎牢关':[6400,4800],'七雄争霸':[5400,5400],'九州逐鹿':[5400,5400]};
 let terrain,regionKey,doc,bg,sel,mode='选择',drag,zoom=1,X=0,Y=0,clock=0,preview=false,back=[],future=[],dirty=true;
 const key='zhanzhan-map-v1',snap=()=>JSON.stringify(doc),say=s=>$('hint').textContent=s;
+const forms=new Map(),extraNature=['灌木','苔藓','碎石'];
 function add(k,x,y,s=1){let o={k,x,y,s,r:0};
  if(['林地','山丘'].includes(k)){
   if(!doc.relief){
@@ -567,6 +568,12 @@ const dawnFX=(()=>{
 })();
 
 function draw(o,t){
+ if(o.form!==undefined){
+  const pad=160*o.s*zoom;
+  if(o.x*zoom+X+pad>=0&&o.y*zoom+Y+pad>=0&&o.x*zoom+X-pad<cv.width&&o.y*zoom+Y-pad<cv.height)
+   NatureArt.draw(c,o,t,doc.season||'原景');
+  return
+ }
  if(o.decor){
   if(doc.lighting==='dawn')drawPart(o,t);
   return
@@ -698,7 +705,21 @@ function refresh(){
  let label=document.createElement('label'),el=document.createElement('input');el.type='number';el.value=sel[key];el.min=min;el.max=max;label.append(title,el);$('props').append(label);
  el.onchange=()=>{const old=snap();sel[key]=clamp(Math.round(Number(el.value)),min,max);record(old)}
  }}
- $('list').replaceChildren(...doc.items.map((o,i)=>new Option((i+1)+' · '+o.k,i,false,o===sel)).reverse());if(!sel)$('list').selectedIndex=-1;
+ const kind=sel?sel.k:mode;
+ if(!sel?.decor&&NatureArt.has(kind)){
+  const label=document.createElement('label'),pick=document.createElement('select');
+  pick.id='natureForm';label.append('造型',pick);
+  if(sel&&sel.form===undefined)pick.add(new Option('原款',''));
+  NatureArt.variants[kind].forEach((name,i)=>pick.add(new Option((i+1)+' · '+name,String(i))));
+  pick.value=sel?String(sel.form??''):String(forms.get(kind)??0);
+  pick.onchange=()=>{
+   if(pick.value==='')return;
+   forms.set(kind,+pick.value);
+   if(sel){const old=snap();sel.form=+pick.value;record(old)}
+  };
+  $('props').append(label)
+ }
+ $('list').replaceChildren(...doc.items.map((o,i)=>new Option((i+1)+' · '+o.k+(o.form!==undefined?' · '+NatureArt.variants[o.k][o.form]:''),i,false,o===sel)).reverse());if(!sel)$('list').selectedIndex=-1;
  $('info').textContent=doc.items.length+' 个对象 · '+Math.round(zoom*100)+'%';
 }
 function record(old){
@@ -718,6 +739,11 @@ function pick(x,y){
  let target=null,best=Infinity;
  for(let o of doc.items){if(o.decor&&doc.lighting!=='dawn')continue;const at=brush.position(o);let d=Math.hypot(x-at.x,y-at.y),radius=(o.w||{洛邑:250,虎牢关:190,山岩:90,湖泊:110,村落:85,石桥:65}[o.k]||40)*o.s;
  if(o.points){for(let i=1;i<o.points.length;i++){let [a,b]=o.points[i-1],[u,v]=o.points[i];u-=a;v-=b;let m=(x-o.x)/o.s-a,n=(y-o.y)/o.s-b,f=clamp((m*u+n*v)/(u*u+v*v||1),0,1);d=Math.min(d,Math.hypot(m-u*f,n-v*f)*o.s)}d+=10;radius+=20*o.s}
+ if(o.form!==undefined){
+  const h=NatureArt.tree(o.k)?56:o.k==='山岩'?29:8;
+  d=Math.min(d,Math.hypot(x-o.x-h*o.s*Math.sin(o.r*pi/180),y-o.y+h*o.s*Math.cos(o.r*pi/180)));
+  radius=o.s*(h>10?40:22)
+ }
  if(o.decor)radius=o.s*(o.k==='灌木'?20*o.sw:o.k==='碎岩'||o.k==='岩壁'?o.sw:30*o.sw);
  if(d<Math.max(12/zoom,radius)&&d<best){target=o;best=d}}
  return target
@@ -731,7 +757,7 @@ cv.onpointerdown=e=>{
  drag={id:e.pointerId,k,x,y,a:e.clientX,b:e.clientY,X,Y,old:snap(),s:$('scale').value/100};
  if(k==='平移')return;
  if(k==='选择'||k==='橡皮'){sel=pick(x,y);if(sel){drag.dx=sel.x-x;drag.dy=sel.y-y;if(k==='橡皮'){doc.items.splice(doc.items.indexOf(sel),1);sel=null}}}
- else if(doc.items.length<3000)sel=add(k,x,y,drag.s);else{drag=null;say('已达 3000 个对象');return}
+ else if(doc.items.length<3000){sel=add(k,x,y,drag.s);if(NatureArt.has(k))sel.form=forms.get(k)??0}else{drag=null;say('已达 3000 个对象');return}
  dirty=true
 };
 cv.onpointermove=e=>{
@@ -740,7 +766,7 @@ cv.onpointermove=e=>{
  else if(d.k==='选择'&&sel){if(brush.position(sel)!==sel||['湖泊','河流'].includes(sel.k))brush.resetHabitat();sel.x=clamp(x+d.dx,0,w);sel.y=clamp(y+d.dy,0,h)}
  else if(Math.hypot(x-d.x,y-d.y)>(paths.includes(d.k)?8:32)*d.s){
  if(paths.includes(d.k)&&sel.points.length<2000)sel.points.push([(x-sel.x)/sel.s,(y-sel.y)/sel.s]);
- if(scatter.includes(d.k)&&doc.items.length<3000)sel=add(d.k,x,y,d.s);
+ if(scatter.includes(d.k)&&doc.items.length<3000){sel=add(d.k,x,y,d.s);if(NatureArt.has(d.k))sel.form=forms.get(d.k)??0}
  d.x=x;d.y=y
  }dirty=true
 };
@@ -757,7 +783,7 @@ $('base').onchange=e=>{let k=e.target.value;if(!k)return;e.target.value='';let o
 function download(blob,ext){let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=doc.name+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 $('play').onclick=()=>{
  try{
-  const d=WarMaps.prepare({...doc,items:doc.items.filter(o=>!o.decor)}).custom;
+  const d=WarMaps.prepare({...doc,items:doc.items.filter(o=>!o.decor&&!extraNature.includes(o.k))}).custom;
   try{localStorage.setItem('battle-map-v1',JSON.stringify(d))}catch{}
   say('在单机备战或联机房间选择「导入地图」载入下载的文件');
   download(new Blob([JSON.stringify(d)],{type:'application/json'}),'.json')
@@ -768,7 +794,7 @@ $('png').onclick=()=>{let prev=[cv.width,cv.height,X,Y,zoom];const [w,h]=dims[do
 function valid(d){
  if(!d||d.lighting!==undefined&&!["original","dawn"].includes(d.lighting)||d.season!==undefined&&!['原景','春景','夏景','秋景','冬景'].includes(d.season)||d.version!==1||!Object.hasOwn(dims,d.base)||typeof d.name!=='string'||d.name.length>30||!Array.from($('weather').options).some(o=>o.value===d.weather)||!Number.isFinite(d.power)||d.power<0||d.power>100||!Array.isArray(d.items)||d.items.length>3000)return false;
  let n=0;
- return d.items.filter(o=>o?.k==='林地'||o?.k==='山丘').reduce((v,o)=>v+o.w*o.h*o.s**2,0)<=3500000&&d.items.every(o=>o&&(!['林地','山丘'].includes(o.k)||d.relief===true&&[o.w,o.h].every(n=>Number.isFinite(n)&&n>0&&n<=600))&&(o.decor===true?['灌木','碎岩','岩壁','松树','阔叶','红枫'].includes(o.k)&&[o.sw,o.sh].every(v=>Number.isFinite(v)&&v>0&&v<=5000)&&Number.isInteger(o.id)&&o.id>=0&&o.id<(o.k==='灌木'?6:12):!o.decor&&kinds.includes(o.k))&&[o.x,o.y,o.r,o.s].every(Number.isFinite)&&o.x>=0&&o.y>=0&&o.x<=dims[d.base][0]&&o.y<=dims[d.base][1]&&Math.abs(o.r)<=360&&o.s>=.25&&o.s<=3&&(!mines.includes(o.k)||Number.isInteger(o.amount)&&o.amount>0&&o.amount<=999999)&&(paths.includes(o.k)?Array.isArray(o.points)&&o.points.length>=2&&o.points.length<=2000&&(n+=o.points.length)<=100000&&o.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(v=>Number.isFinite(v)&&Math.abs(v)<=30000)):o.points===undefined))
+ return d.items.filter(o=>o?.k==='林地'||o?.k==='山丘').reduce((v,o)=>v+o.w*o.h*o.s**2,0)<=3500000&&d.items.every(o=>o&&(o.form===undefined?(o.decor||!extraNature.includes(o.k)):(!o.decor&&NatureArt.has(o.k)&&Number.isInteger(o.form)&&o.form>=0&&o.form<5))&&(!['林地','山丘'].includes(o.k)||d.relief===true&&[o.w,o.h].every(n=>Number.isFinite(n)&&n>0&&n<=600))&&(o.decor===true?['灌木','碎岩','岩壁','松树','阔叶','红枫'].includes(o.k)&&[o.sw,o.sh].every(v=>Number.isFinite(v)&&v>0&&v<=5000)&&Number.isInteger(o.id)&&o.id>=0&&o.id<(o.k==='灌木'?6:12):!o.decor&&kinds.includes(o.k))&&[o.x,o.y,o.r,o.s].every(Number.isFinite)&&o.x>=0&&o.y>=0&&o.x<=dims[d.base][0]&&o.y<=dims[d.base][1]&&Math.abs(o.r)<=360&&o.s>=.25&&o.s<=3&&(!mines.includes(o.k)||Number.isInteger(o.amount)&&o.amount>0&&o.amount<=999999)&&(paths.includes(o.k)?Array.isArray(o.points)&&o.points.length>=2&&o.points.length<=2000&&(n+=o.points.length)<=100000&&o.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(v=>Number.isFinite(v)&&Math.abs(v)<=30000)):o.points===undefined))
 }
 $('open').onclick=()=>$('file').click();$('file').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{if(f.size>8e6)throw Error();let d=JSON.parse(await f.text());if(!valid(d))throw Error();let old=snap();reset(d);record(old);say('地图已载入')}catch{say('无法读取，请检查地图版本和文件内容')}e.target.value=''};
 new ResizeObserver(()=>{cv.width=cv.clientWidth;cv.height=cv.clientHeight;fit();refresh()}).observe(cv);
