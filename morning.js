@@ -179,6 +179,15 @@ for(const [x,y,w,h] of [[34,377,280,145],[730,388,330,177],[856,176,144,290],[20
  glow(shade,x,y,w,h,'#16334272')
 }
 // Local strokes pick up light on the existing crowns without replacing their silhouettes.
+// Width, height and lean of individual trees, pivoted at the roots.
+const profiles=new Map([
+ [131,[.86,.96,.12]],[169,[1.06,1.09,-.05]],[198,[.86,.91,-.14]],
+ [273,[.88,1.03,-.025]],[377,[.84,.85,-.09]],[448,[.92,1.05,-.14]],
+ [431,[.76,1.03,.09]],[471,[.94,1.07,.08]],[656,[.83,1.06,.12]],
+ [697,[1,.93,-.07]],[32,[.76,1.14,.1]],[62,[.83,.91,-.08]],
+ [536,[.83,.86,.045]],[621,[.95,.83,.04]],[698,[.81,1.07,.065]],
+ [744,[.92,.88,-.025]],[818,[.88,.92,-.05]]
+]);
 const crowns=new Map();
 for(const o of moving){
  if(!['红枫','阔叶'].includes(o.k))continue;
@@ -244,6 +253,13 @@ for(const o of moving){
   const radius=o.s*(5+rand()*7);
   if(sprays.some(p=>Math.hypot(p.x-x,p.y-y)<radius*.81))continue;
   sprays.push({x,y,radius,depth:rand()})
+ }
+ // Side shoots break the repeated round contour.
+ for(let n=0;n<4;n++){
+  const side=n%2?1:-1, level=rand();
+  const x=72+side*(18+rand()*14)*o.s,y=145-(37+level*26)*o.s;
+  stroke(g,[[72,145-18*o.s],[x-side*9*o.s,y+12*o.s],[x,y]],'#53301eee',1.45*o.s);
+  for(let j=0;j<3;j++)sprays.push({x:x+(rand()-.5)*12*o.s,y:y+rand()*9*o.s,radius:(5+rand()*6)*o.s,depth:rand()*.56})
  }
  sprays.sort((a,b)=>a.depth-b.depth);
  for(const {x,y,radius:r,depth} of sprays){
@@ -776,20 +792,24 @@ function meadow(){
   const edge=Math.min(Math.max(x-178,y-84),Math.hypot(x-574,(y-100)*1.84)-79,
    Math.hypot(x-208,(y-238)*1.62)-162)+jitter;
   if(soil[k]>=soil[k+1]||soil[k+2]+21>=soil[k+1]||edge<0)continue;
-  const fade=Math.min(1,edge/24),wet=noise(x/46,y/29),clump=noise(x/14,y/8);
+  const fade=Math.min(1,edge/19),wet=noise(x/67,y/37),clump=noise(x/19,y/10);
+  const slope=y-.375*x+noise(x/55,y/27)*4;
+  const sun=noise(x/135,slope/19)*.85+noise(x/72,slope/6)*.43;
+  const turf=fade*(sun*58+wet*16+clump*9+Math.min(1,y/197)*36-26);
   mask[y*W+x]=Math.max(1,fade*(121+wet*155+clump*130));
   for(let v=0;v<S;v++)for(let u=0;u<S;u++){
    const n=k+4*(v*W*S+u),a=x+u/S,b=y+v/S;
    const tuft=noise(a/3.6,b/2.1)*17+noise(a/1.8,b)*12;
-   const l=fade*(wet*24+clump*17+tuft*.72+rand()*6-10);
-   px[n]+=l;px[n+1]+=l*.86;px[n+2]+=l*.45-4*fade
+   const l=fade*(tuft*.61+rand()*5-5);
+   px[n]+=l+turf-6*fade;px[n+1]+=l*.86+turf*.81;px[n+2]+=l*.45+turf*.31-6*fade
   }
  }
  g.putImageData(frame,0,0);
- for(let i=0;i<1900;i++){
+ const meadowSeed=seed;
+ for(let i=0;i<3100;i++){
   const x=rand()*W,y=rand()*H,density=mask[Math.floor(y)*W+Math.floor(x)];
   if(!density||density<rand()*183)continue;
-  const size=(.21+rand()**4*1.43)*(.73+y/H*.51);
+  const size=(.17+rand()**5*1.2)*(.73+y/H*.51);
   glow(g,x+3,y,10*size,2.6*size,'#21341f95');
   const tilt=noise(x/54,y/24)*6+rand()*2-1;
   for(let j=0;j<13;j++){
@@ -804,6 +824,31 @@ function meadow(){
    }
   }
  }
+ // Find the verge from the actual painted soil, leaving the wheel tracks clear.
+ for(let y=158;y<H;y++){
+  for(let x=351;x<W-3;x++){
+   if(!mask[y*W+x])continue;
+   const k=(y*W*S+x)*S*4;
+   let edge=false;
+   for(const delta of [-3,3,-3*W*S,3*W*S]){
+    const n=k+delta*4*S;
+    if(soil[n]>soil[n+1]+13&&soil[n+1]>soil[n+2]+14){edge=true;break}
+   }
+   if(!edge||rand()>.21+noise(x/13,y/10)*.44)continue;
+   const size=.48+rand()*.88;
+   if(rand()<.25){
+    dot(g,x+1,y+.5,size*1.8,size,'#30231d96');
+    dot(g,x,y,size*1.35,size*.78,'#ad9674');
+    dot(g,x-.4,y-.42,size*.86,size*.41,'#ecd199')
+   }else{
+    for(let i=0;i<6;i++){
+     const u=x+rand()*4-2,h=size*(.8+rand()*3.2);
+     stroke(g,[[u,y],[u+(rand()-.4)*3,y-h]],i<3?'#48521dcc':i===5?'#ffdf7bbf':'#b2ac43bf',.68)
+    }
+   }
+  }
+ }
+ seed=meadowSeed;
 }
 meadow();
 const wavelets=Array.from({length:490},()=>[46+rand()*331,141+rand()*204,2+rand()*11,rand()*pi*2]);
@@ -912,6 +957,18 @@ for(const o of moving){
  if(!crowns.has(o)&&!needles.has(o))continue;
  glow(sidelight,o.x,o.y-52*o.s,55*o.s,54*o.s,'#ffffffef')
 }
+// Sunlight scattered through gaps above the clearing. Bake once.
+const scatter=layer(W,245);
+for(const [x,y,len,w,a] of [[81,41,173,26,.52],[82,57,124,5,.53],[199,36,251,8,.44],[262,39,223,22,.42],[302,31,211,4,.41],[412,18,263,12,.36],[441,39,250,4,.37],[498,25,178,7,.35],[62,163,131,9,.44],[459,203,123,9,.39]]){
+ scatter.save();scatter.translate(x,y);scatter.rotate(a);
+ glow(scatter,0,0,len,w*2.4,'#ffba461b');
+ glow(scatter,0,0,len,w,'#ffbc4e48');
+ glow(scatter,-len*.14,-w*.39,len*.8,w*.19,'#ffdf8133');
+ scatter.restore()
+}
+scatter.globalCompositeOperation='destination-out';
+for(const o of moving)if(crowns.has(o)||needles.has(o))
+ glow(scatter,o.x,o.y-49*o.s,42*o.s,39*o.s,'#ffffffff');
 function morningAir(t){
  c.drawImage(air.canvas,0,0,W,146);
  c.save();
@@ -920,6 +977,7 @@ function morningAir(t){
  c.globalAlpha=.47;c.drawImage(mist.canvas,38+Math.sin(t*.45)*11,124,328,51);
  c.globalAlpha=.24;c.drawImage(mist.canvas,327+t*2,4,522,56);
  c.globalAlpha=1;c.globalCompositeOperation='screen';
+ c.globalAlpha=.77+.08*Math.sin(t*.64);c.drawImage(scatter.canvas,0,Math.sin(t*.4)*1.1,W,245);
  c.globalAlpha=.62+.14*Math.sin(t*.72);c.drawImage(sidelight.canvas,0,Math.sin(t)*1.3,W,H);
  c.globalAlpha=.26;c.drawImage(highlights.canvas,0,0,W,H);
  c.globalAlpha=1;for(const [x,y,w] of [[-200,178,20],[-85,147,9],[5,226,27],[136,210,14]]){
@@ -927,7 +985,7 @@ function morningAir(t){
   glow(c,y,0,y*1.25,w,'#ffcc7022');c.restore()
  }
  c.globalAlpha=.71+.11*Math.sin(t*.84);c.drawImage(shafts.canvas,Math.sin(t*.6)*4,0,W,H);
- c.globalAlpha=1;glow(c,4,2,295,192,'#ff8c2952');glow(c,37,4,148,94,'#ffdf8e34');
+ c.globalAlpha=1;glow(c,4,2,295,192,'#ff952935');glow(c,37,4,148,94,'#ffdf8e21');
  glow(c,168,124,220,126,'#ffcc6e0d');glow(c,623,63,196,97,'#ffba5618');
  for(const [x,y,p,r] of dust){
   const u=x+Math.sin(t*.68+p)*6+t*1.3+4*breeze(x,t),v=y-t*1.9+Math.sin(p*3+t)*2;
@@ -964,6 +1022,10 @@ function render(){
   if(sways){
    c.save();c.translate(o.x,o.y);
    c.transform(1,0,-breeze(o.x,t)*(crowns.has(o)||needles.has(o) ? .035 : .18),1,0,0);
+   if(crowns.has(o)&&profiles.has(o.x)){
+    const [width,height,lean]=profiles.get(o.x);
+    c.transform(width,0,lean,height,0,0)
+   }
    c.translate(-o.x,-o.y)
   }
   if(lit&&o.k==='村落')hearth(t);else brush.draw(o,t+3.6);
