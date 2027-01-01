@@ -751,12 +751,113 @@ function wind(woods,t,cam,width,height,low=false){
   }
  }
 }
-return {draw,priority,weather:climate,trail,wind,ripples,biome,resetHabitat}
+// Bake undergrowth below editable objects. No extra map entities or resource nodes.
+function ecology(w,h){
+ const mask=document.createElement('canvas'),step=6;
+ mask.width=Math.ceil(w/step);mask.height=Math.ceil(h/step);
+ const g=mask.getContext('2d'),old=c;
+ g.scale(1/step,1/step);g.lineCap=g.lineJoin='round';
+ const reserves={'出生点':[92,78],'石桥':[60,109],'山岩':[93,48],'洛邑':[260,300],'虎牢关':[170,250],'村落':[98,54],'烽台':[32,22]};
+ for(const o of doc.items){
+  const {k,x,y,r,s}=o;
+  g.save();g.translate(x,y);g.rotate(r*pi/180);g.scale(s,s);
+  if(k==='河流'||k==='道路'){
+   c=g;try{trail(o.points,'black',k==='河流'?95:78)}finally{c=old}
+  }else if(k==='湖泊'||k==='山丘'){
+   g.beginPath();g.ellipse(0,0,o.w||121,o.h||76,0,0,pi*2);g.fill()
+  }else{
+   const size=reserves[k]||((mines.includes(k)||k==='丰田')&&[70,46]);
+   if(size)g.fillRect(-size[0],-size[1],2*size[0],2*size[1])
+  }
+  g.restore()
+ }
+ const data=g.getImageData(0,0,mask.width,mask.height).data;
+ function clear(x,y){
+  if(x<0||y<0||x>=w||y>=h||data[4*(Math.floor(y/step)*mask.width+Math.floor(x/step))+3])return false;
+  return !['water','rock','bridge'].includes(terrain?.type?.(x,y))
+ }
+ const roots=new Set();
+ function reserve(x,y,r){
+  for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++)roots.add((Math.floor(y/10)+j)*1024+Math.floor(x/10)+i)
+ }
+ for(const o of doc.items)if(treesForSoil.includes(o.k))reserve(o.x,o.y,Math.ceil(1.2*o.s));
+ const autumn=doc.season==='秋景';
+ function bush(x,y,R){
+  if(!clear(x,y))return;
+  oval(x+2,y,12,3,'#36391855');
+  const palette=autumn?['#585328','#89742c','#c79c3d']:['#354b2d','#5f7835','#a1ac51'];
+  for(let i=0;i<14;i++){
+   const a=x+R()*18-9,b=y-R()*6;
+   oval(a,b,4,3,palette[0]);oval(a-1,b-2,3,2,palette[1]);oval(a-2,b-3,1.7,1,palette[2])
+  }
+  if(R()<.48)for(let j=0;j<3;j++){
+   const a=x+R()*14-7,b=y+R()*4;
+   line([[a,b],[a,b-4]],'#ffe2ad',1.6);oval(a,b-4,2.7,1.7,'#a44222');oval(a-1,b-5,1,.6,'#ffda92')
+  }
+ }
+ for(const o of doc.items){
+  const {k,x,y,s,r}=o,R=random(Math.round(x*101+y*37)),a=r*pi/180;
+  const pos=(u,v)=>[x+s*(u*Math.cos(a)-v*Math.sin(a)),y+s*(v*Math.cos(a)+u*Math.sin(a))];
+  if(k==='林地'||treesForSoil.includes(k)){
+   const region=k==='林地',n=region?Math.min(60,Math.ceil(o.w*o.h/900)):2;
+   for(let i=0;i<n;i++){
+    const b=R()*pi*2,d=.78+R()*.32;
+    const u=x+Math.cos(b)*(o.w||26)*s*d,v=y+Math.sin(b)*(o.h||11)*s*d;
+    if(!clear(u,v))continue;
+    if(R()<.43)bush(u,v,R);else tuft(u,v,R,7+R()*5)
+   }
+  }else if(k==='村落'){
+   for(const [u,v] of [[135,34],[-135,34],[102,75],[-102,75],[130,-42],[-130,-42]]){
+    const side=Math.sign(u);
+    if(![-30,0,30].every(i=>[-16,0,16].every(j=>((x,y)=>clear(x,y)&&!roots.has(Math.floor(y/10)*1024+Math.floor(x/10)))(...pos(u+i,v+j)))))continue;
+    reserve(...pos(u,v),Math.ceil(3*s));
+    c.save();c.translate(x,y);c.rotate(a);c.scale(s,s);
+    trail([[0,37],[side*30,65],[side*90,63],[u,v+12]],'#a6844e88',10);
+    trail([[0,37],[side*30,65],[side*90,63],[u,v+12]],'#dfc58c',7);
+    c.translate(u,v);c.fillStyle='#85653f';c.fillRect(-28,-15,56,30);
+    for(let j=-10;j<=10;j+=10){
+     line([[-26,j],[26,j]],'#b98e56',7);
+     for(let i=-22;i<=22;i+=7){
+      oval(i,j+R()*1.6,3.6,3,'#465827');oval(i-1,j-1,2,2,'#aabb52');oval(i+1,j-2,2,1,'#748a34')
+     }
+    }
+    c.restore();break
+   }
+  }else if(k==='湖泊'||k==='河流'){
+   const reed=(u,v)=>{
+    const [X,Y]=pos(u,v);
+    if(!clear(X,Y)||R()>.47)return;
+    for(let j=0;j<12;j++){
+     const f=X+R()*16-8,b=Y+R()*6,l=6+R()*14;
+     line([[f,b],[f-2,b-l*.6],[f-4,b-l]],j%2?'#5e753a':'#929840',1.4);
+     if(j%4===0)oval(f-4,b-l,1.3,3,'#8b532a',-.25)
+    }
+   };
+   if(k==='湖泊')for(let i=0;i<28;i++)reed(Math.cos(i*2.4)*132,Math.sin(i*2.4)*86);
+   else{
+    let [p,q]=o.points[0];
+    for(const [u,v] of o.points){
+     const dx=u-p,dy=v-q,l=Math.hypot(dx,dy);
+     for(let f=0;f<l;f+=46){
+      const d=R()<.5?59:-59;
+      reed(p+(dx*f-dy*d)/l,q+(dy*f+dx*d)/l)
+     }
+     p=u;q=v
+    }
+   }
+  }
+ }
+}
+const treesForSoil=['阔叶','红枫','松树'];
+
+
+return {draw,ecology,priority,weather:climate,trail,wind,ripples,biome,resetHabitat}
 }
 function mapLayer(t,w,h,scale,preview=false){
  const d=t.custom,canvas=paintValley(t,w,h,scale),c=canvas.getContext('2d');
  const brush=mapBrush(c,d,t),moving=[],lakes=d.items.filter(o=>o.k==='湖泊'),trees=['松树','阔叶','红枫'];
  c.save();c.setTransform(scale,0,0,scale,0,0);c.lineCap=c.lineJoin='round';
+ brush.ecology(w,h);
  for(const o of d.items.slice().sort((a,b)=>brush.priority(a)-brush.priority(b)||a.y-b.y)){
   if(o.k==='出生点'||!preview&&WarMaps.ores[o.k]||t.tiger&&o.k==='虎牢关'&&!preview)continue;
   if(!preview&&(trees.includes(o.k)||['鹿','野兔','鸟群','渔船','鱼群','花丛','野草','芦苇'].includes(o.k)))moving.push(o);

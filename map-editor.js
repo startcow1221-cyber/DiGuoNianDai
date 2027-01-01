@@ -36,17 +36,28 @@ function ground(keep=false){
    t[name].splice(0,t[name].length,...doc.items.filter(o=>o.k===kind).map(o=>[o.x,o.y,o.w*o.s,o.h*o.s]))
   }
  }
- t.editorScene=true;t.editorAutumn=doc.season==='秋景';regionKey=regions();terrain=t;
+ soil=null;t.editorScene=true;t.editorAutumn=doc.season==='秋景';regionKey=regions();terrain=t;
  if(t.seven)t.separateCapital=true;
  brush=mapBrush(c,doc,terrain);bg=paintValley(t,w,h,Math.min(1,3000/w));if(!keep)fit()
 }
 function fit(){const [w,h]=dims[doc.base];zoom=Math.min(cv.width/w,cv.height/h)*.97;X=(cv.width-w*zoom)/2;Y=(cv.height-h*zoom)/2;dirty=true}
 function zoomBy(f,x=cv.width/2,y=cv.height/2){let z=clamp(zoom*f,.025,5);X=x-(x-X)*z/zoom;Y=y-(y-Y)*z/zoom;zoom=z;dirty=true}
-let brush;
+let brush,soil;
+function soilLayer(w,h){
+ if(!soil){
+  soil=document.createElement('canvas');
+  const z=Math.min(1,2400/Math.max(w,h));
+  soil.width=Math.ceil(w*z);soil.height=Math.ceil(h*z);
+  const g=soil.getContext('2d');g.scale(soil.width/w,soil.height/h);
+  mapBrush(g,doc,terrain).ecology(w,h)
+ }
+ return soil
+}
 function draw(o,t){brush.draw(o,t)}
 const priority=o=>brush.priority(o);
 function paint(t,exporting=false){
  const [w,h]=dims[doc.base];c.clearRect(0,0,cv.width,cv.height);c.save();c.translate(X,Y);c.scale(zoom,zoom);c.beginPath();c.rect(0,0,w,h);c.clip();c.drawImage(bg,0,0,w,h);
+ c.drawImage(soilLayer(w,h),0,0,w,h);
  c.lineJoin=c.lineCap='round';
  for(let o of doc.items.slice().sort((a,b)=>priority(a)-priority(b)||a.y-b.y))draw(o,t);
  brush.wind(terrain.woods,t,{x:X,y:Y,zoom},cv.width,cv.height);
@@ -82,7 +93,7 @@ function refresh(){
  $('info').textContent=doc.items.length+' 个对象 · '+Math.round(zoom*100)+'%';
 }
 function record(old){
- brush.resetHabitat();
+ soil=null;brush.resetHabitat();
  if(regions()!==regionKey)ground(true);
  if(old!==snap()){back.push(old);if(back.length>40)back.shift();future=[]}
  try{localStorage.setItem(key,snap())}catch{say('本地草稿不可用，请保存地图文件')}

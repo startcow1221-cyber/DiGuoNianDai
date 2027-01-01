@@ -8,6 +8,15 @@ assert.deepEqual(await p.evaluate(()=>{
  const h=mapHabitat({items:[{k:'湖泊',x:150,y:150,r:0,s:1},{k:'河流',x:500,y:0,s:1,r:0,points:[[0,0],[0,600]]}]});
  return [h.wet(150,150),h.wet(500,40),h.wet(300,150),...h.travel({k:'野兔',x:283,y:150,s:1,r:0})]
 }),[true,true,false,0,30]);
+assert.deepEqual(await p.evaluate(()=>{
+ const canvas=document.createElement('canvas');canvas.width=500;canvas.height=320;
+ const g=canvas.getContext('2d'),doc={items:[{k:'村落',x:250,y:140,s:1,r:0}]};
+ const paint=()=>{g.clearRect(0,0,500,320);mapBrush(g,doc).ecology(500,320);return canvas.toDataURL()};
+ const a=paint(),b=paint();
+ doc.items.push({k:'阔叶',x:385,y:174,s:1,r:0});
+ paint();
+ return [a===b,g.getImageData(115,174,1,1).data[3]>0,doc.items.length]
+}),[true,true,2]);
 for(const k of ['飘雪','薄雾','雷雨','晴朗']){await p.selectOption('#weather',k);await p.waitForTimeout(100)}
 assert.deepEqual(errors,[]);
 for(let base of ['双桥河谷','虎牢关','九州逐鹿','七雄争霸','空白草原']){
