@@ -38,16 +38,18 @@ const NatureArt=(()=>{
   }
   const greens=frost?['#1f3432','#3c5550','#6d8378','#adc1b7','#e0ebe6','#fffdf3']:
    spring?['#203928','#38562b','#648833','#92ad41','#b9d459','#f1ee95']:
+   fall&&k!=='山岩'?['#302d19','#514421','#7b7128','#a39938','#d2b950','#ffe398']:
    ['#162c23','#294729','#48602c','#728732','#adc14d','#f3dc74'];
   const colors=frost?greens:k==='红枫'?(spring?
    ['#471f23','#852c2c','#b74c37','#dd7543','#f69d52','#ffe499']:
    ['#401c15','#742116','#ae3119','#dd4817','#fa812b','#ffca61']):
    fall&&k==='阔叶'?['#4e2811','#824019','#b96912','#e29b1d','#ffcb39','#fff39a']:greens;
   function clump(x,y,r,h,palette=colors,count=116){
-   oval(x+1,y+1,r*.9,h*.86,palette[0]);
+   const phase=R()*TAU;
+   oval(x+1,y+1,r*.66,h*.63,palette[0]);
    const maple=k==='红枫';
    for(let n=0;n<count;n++){
-    const a=R()*TAU,d=Math.sqrt(R()),u=d*Math.cos(a),b=d*Math.sin(a);
+    const a=R()*TAU,d=Math.sqrt(R())*(.93+.17*Math.cos(a*3+phase)+.11*Math.sin(a*7-phase)),u=d*Math.cos(a),b=d*Math.sin(a);
     const X=x+r*u,Y=y+h*b;
     const value=2.5-u*1.45-b*2.4+(1-d)*1.1+R()*1.5-1;
     const i=Math.max(0,Math.min(4,Math.floor(value)));
@@ -85,9 +87,27 @@ const NatureArt=(()=>{
     limb(x*.62+bend*.28,y*.78,x+r*.8,y-6,1.45)
    }
    for(const [x,y,r] of clusters){
-    clump(x,y,r,r*(v===3?.56:.8),colors,166);
-    clump(x-r*.32,y-r*.42,r*.68,r*.42,colors,80);
-    if(maple&&v===3)clump(x+5,y+12,r*.61,r*.63,colors,78)
+    const aspect=[.82,.68,.74,.49,.91][v],tilt=(R()-.5)*.62;
+    g.save();g.translate(x,y);g.rotate(tilt);
+    for(let j=-2;j<=2;j++){
+     const u=r*j*.43,b=-r*aspect*(.6+R()*.57);
+     limb(0,0,u,b,1.15);
+     path([[u*.65,b*.65],[u*.65+4,b-1],[u*.65+3,b-5]],'#503526',.65);
+     if(frost)path([[0,-1],[u*.42,b*.55-1],[u,b-1]],'#fffee4',1.3)
+    }
+    if(!frost){
+     clump(0,0,r*.82,r*aspect*.89,colors,128);
+     for(let j=0;j<6;j++){
+      const a=j*TAU/6+R()*.42,d=.47+R()*.42;
+      const u=Math.cos(a)*r*d,b=Math.sin(a)*r*d*aspect;
+      if(j===v&&v!==0)continue;
+      clump(u,b,r*(.27+R()*.41),r*aspect*(.25+R()*.34),colors,53);
+      if(spring&&j===3)for(let m=0;m<8;m++)oval(u+R()*9-5,b-R()*5,1.3,.86,'#fff1c4')
+     }
+    }else{
+     for(let j=0;j<4;j++)clump((R()-.5)*r*1.6,-R()*r*.72,r*.32,r*.15,greens,28)
+    }
+    g.restore();
    }
   }
   function pine(){
@@ -103,8 +123,9 @@ const NatureArt=(()=>{
       if(v===3&&((side===1&&j===1)||(side===-1&&j===3)))continue;
       const u=x+side*span,b=y+(v===3?-4-R()*12:span*.48);
       limb(x,y,u,b,1.7*s);
+      if(v===3)clump(u,b-5,9+s*3,5+s*2,needles,62);
       for(let n=0;n<85;n++){
-       const d=R(),a=x+(u-x)*d+(R()-.5)*8*s,Y=y+(b-y)*d-(1-d)*12*s+R()*5*s;
+       const d=R(),a=x+(u-x)*d+(R()-.5)*8*s,Y=y+(b-y)*d-(1-d)*12*s+R()*5*s-(v===3?Math.sin(d*8+j)*3.6:0);
        const w=side*(2+R()*5)*s,h=(3+R()*8)*s;
        const i=Math.min(4,Math.floor(R()*2.7+(side<0?1.6:0)+(d>.79?.7:0)));
        path([[a,Y],[a+w,Y+h],[a-side*1.7*s,Y+h*.6]],needles[i]);
@@ -117,20 +138,43 @@ const NatureArt=(()=>{
   function block(x,y,w,h){
    g.save();g.translate(x,y);g.scale(w,h);
    const p=R()*.55-.34,b=R()*.19;
-   const outline=[[-1,0],[-.85,-.38],[-.9,-.42],[-.56,-.84],[-.28,-1],[.4,-.95],[.67,-.63-b],[.71,-.34],[1,-.09],[.32,.06]];
-   path(outline,grad(-.5,-.9,.23,0,['#d1b98e','#978671','#514c41']));g.clip();
-   path([[p,-.78],[.4,-.95],[1,-1],[1,.2],[p-.22,.1],[p+.08,-.46]],'#484442');
-   path([[-.6,-.84],[-.28,-1],[.4,-.95],[.14,-.82],[p,-.78]],frost?'#edf1eb':'#e1c799');
-   path([[p,-.78],[.4,-.95],[.68,-.7],[p+.08,-.46]],'#746a60');
-   for(let i=0;i<110;i++){
-    const u=R()*2-1,z=-R();
-    path([[u,z],[u+.28*R(),z-.05],[u-.12,z+R()*.26]],i%2?'#fff5cf27':'#312b232c')
+   const rim=[];
+   const phase=R()*TAU,slope=.32*Math.sin(phase),lean=.23*Math.cos(phase);
+   for(let n=0;n<76;n++){
+    const a=n*TAU/76,t=Math.sin(a),u=Math.cos(a);
+    const erosion=.95+.047*Math.sin(5*a+phase)+.034*Math.sin(12*a)+R()*.058;
+    rim.push([Math.sign(u)*Math.abs(u)**.81*erosion*(1+t*.24)+t*lean,
+      -.46+Math.sign(t)*Math.abs(t)**.8*.53*erosion+u*slope*Math.max(0,-t)])
    }
-   for(let i=0;i<8;i++){
-    const u=R()*1.4-.75,z=-R();
-    path([[u,z],[u-.12,z+.14],[u-.1,z+.2],[u-.2,z+.25]],'#2c2b277a',.018)
+   path(rim,grad(-.61,-.96,.48,.03,[frost?'#fffef3':'#e4cc9f','#ae9778','#796d5d','#4a4842','#353936']));g.clip();
+   for(let n=0;n<(w>12?19:4);n++){
+    const u=-1.1+n*.12,z=-1+R()*.4;
+    path([[u,z],[u+.17,z-.15],[u+.26,-.49],[u+.13,-.36],[u+.29,.1],[u-.03,.08],[u+.07,-.37]],
+     grad(u,z,u+.17,0,[n%3?'#ffeec633':'#241f203b','#30292448','#272a2412']))
    }
-   path([[-.62,-.83],[-.28,-.99],[.43,-.94]],'#fff6c9',.032);g.restore()
+   for(let n=0;n<8;n++){
+    const z=-1+n*.128+R()*.07,ledge=[],start=R()*1.15-1.1;
+    for(let i=0;i<15;i++){
+     const u=i*.08+start;
+     ledge.push([u,z+.07*Math.sin(4*u+phase)+u*slope+R()*.043])
+    }
+    path(ledge,'#27251d42',.011);path(ledge.map(([u,y])=>[u,y-.015]),'#ffe2a636',.009)
+   }
+   for(let n=0;n<(w>12?6:2);n++){
+    let u=R()*1.75-.95,z=-1+R()*.59;
+    for(let i=0;i<7;i++){
+     const a=u+.14*R()-.053,b=z+R()*.13;
+     path([[u,z],[a,b],[a+.016,b]],'#2422219b');
+     path([[u-.01,z],[a-.01,b]],'#fff4cb6c',.009);u=a;z=b
+    }
+   }
+   for(let n=0;n<(w>12?340:25);n++){
+    const u=R()*2-1,z=R()*1.2-1.1;
+    const patina=z>-.22+Math.sin(u*7)*.1;
+    oval(u,z,.008+R()*.047,.003+R()*.017,patina?(n%2?'#7c852d99':'#283d20a6'):
+     frost&&z<-.77?'#f5fcf9dc':n%2?'#fff6c54a':'#201c1b42',-.26)
+   }
+   g.restore()
   }
   function stone(){
    const shapes=[
@@ -219,15 +263,28 @@ const NatureArt=(()=>{
     }
    }
   }
-  const shadow=tree(k)?36:k==='山岩'?62:26;
+  const shadow=tree(k)?22:k==='山岩'?54:20;
   dawnPaint(0).glow(g,shadow*.2,1,shadow*1.19,shadow*.26,'#182217bc');
   if(tree(k)){
    for(let i=0;i<42;i++){
     const u=Math.sin(i*351)*17,b=Math.cos(i*432)*3;
-    oval(u,b,1.7,.62,fall?['#9c4d16','#eaa727','#683911'][i%3]:greens[2+i%3],i)
+    oval(u,b,1.7,k==='松树'?.21:.62,fall&&k!=='松树'?['#9c4d16','#eaa727','#683911'][i%3]:greens[2+i%3],i)
    }
   }
   if(rock(k))stone();else if(k==='松树')pine();else if(tree(k))broad();else low();
+  // Root contact and litter stay local to this individual stamp.
+  const soil=dawnPaint(117+v*43+k.length).rand;
+  const radius=tree(k)?18:k==='山岩'?57:19;
+  for(let n=0;n<70;n++){
+   const x=(soil()+soil()-1)*radius*1.6,y=soil()*6-1;
+   oval(x,y,soil()*3+.3,.28+soil()*.75,n%2?'#35281862':'#5f561842',soil()*.45);
+   if(n%4===0&&!rock(k)){
+    const h=soil()*5;
+    path([[x,y],[x-1,y-h],[x+1,y]],greens[n%3+1])
+   }
+   if(fall&&tree(k)&&k!=='松树'&&n%2)oval(x*1.36,y*1.94,1.4+soil(),.72,k==='红枫'?'#cb4a16':'#edaa28',soil()*3);
+   if(frost&&n%3===0)oval(x,y,soil()*3,1,'#fbfffab0')
+  }
   // Project each silhouette once into its own cached ground shadow.
   const shade=document.createElement('canvas');
   shade.width=stamp.width;shade.height=stamp.height;
