@@ -267,42 +267,7 @@ const hamlet=layer(212,154);
 hamlet.translate(106,95);hamlet.scale(.84,.84);
 const villageItem=moving.find(o=>o.k==='村落');
 mapBrush(hamlet,doc).draw({...villageItem,x:0,y:0,s:1,smoke:false},0);
-for(const [x,y,k] of [[5,-23,.84],[-53,18,1],[51,14,.78]]){
- const g=hamlet;g.save();g.translate(x,y);g.scale(k,k);
- const plaster=g.createLinearGradient(-27,0,27,0);
- plaster.addColorStop(0,'#ffdaa631');plaster.addColorStop(1,'#30181499');
- g.fillStyle=plaster;g.fillRect(-29,-22,58,22);
- for(let i=0;i<44;i++)dot(g,rand()*55-27,rand()*16-19,.65,.34,i%2?'#42210d46':'#fce3af56');
- for(const u of [-28,-10,4,21,28]){
-  g.fillStyle='#513322';g.fillRect(u,-22,2,20);g.fillStyle='#c08a57';g.fillRect(u,-20,.6,17)
- }
- for(let u=-7;u<4;u+=3)stroke(g,[[u,-17],[u,-2]],'#bc90526e',.75);
- dot(g,1,-10,1,1,'#edbd72');
- for(let j=0;j<15;j++){
-  const u=-21+j*2.8,v=-35+j*4.8;
-  stroke(g,[[u,-45],[v,-25-Math.abs(j-7)*.5]],j%2?'#492514bb':'#fff2aa58',1.45)
- }
- stroke(g,[[-35,-25],[-28,-22],[29,-23],[36,-27]],'#3c2419',2.2);
- stroke(g,[[-24,-47],[20,-47]],'#ffdf92',1.2);
- const roof=g.createLinearGradient(-30,-40,32,-25);
- roof.addColorStop(0,'#ffe79e52');roof.addColorStop(.52,'#ac572339');roof.addColorStop(1,'#371a10b8');
- g.fillStyle=roof;g.beginPath();g.moveTo(-36,-25);g.lineTo(-21,-46);g.lineTo(18,-46);g.lineTo(36,-26);g.lineTo(26,-22);g.lineTo(-29,-22);g.fill();
- const eave=g.createLinearGradient(0,-22,0,-14);
- eave.addColorStop(0,'#24110ad9');eave.addColorStop(1,'#461f0b00');
- g.fillStyle=eave;g.fillRect(-29,-22,58,8);
- g.fillStyle='#33180688';g.fillRect(22,-22,7,22);
- for(const u of [-22,6]){
-  g.fillStyle='#322016';g.fillRect(u,-17,9,9);
-  stroke(g,[[u,-7],[u+9,-7]],'#ffdb91',1);
-  for(let j=1;j<9;j+=3)stroke(g,[[u+j,-17],[u+j,-9]],'#b0743c',.85)
- }
- for(let j=0;j<3;j++){
-  g.fillStyle=['#39271b','#967659','#c9a97b'][j];g.fillRect(-11-j,2-j*1.35,19+2*j,1.45)
- }
- stroke(g,[[-29,-20],[-29,0]],'#ffd275',1.1);
- glow(g,5,3,42,4,'#2916048c');
- g.restore()
-}
+dawnPaint(0).houses(hamlet,rand);
 for(const [x,y] of [[453,273],[520,202],[704,193]]){
  ground.save();ground.translate(x,y);ground.rotate(.43);
  glow(ground,0,0,62,13,'#ffcc6c55');glow(ground,-5,0,34,5,'#fff1b348');
@@ -311,26 +276,7 @@ for(const [x,y] of [[453,273],[520,202],[704,193]]){
 // Keep the existing pine stamp and add directional needle clusters along its tiers.
 const needles=new Map();
 for(const o of moving.filter(o=>o.k==='松树')){
- const g=layer(88,132);
- g.translate(44,127);
- stroke(g,[[-2,0],[0,-70]],'#483121',5);
- stroke(g,[[-3,-1],[-2,-52]],'#d59750',1);
- for(let i=0;i<9;i++){
-  const y=-17-i*9,w=29-i*2.65,lean=rand()*6-3;
-  for(const side of [-1,1]){
-   const u=side*w*(.85+.18*rand());
-   g.fillStyle=side<0?'#304329':'#122e26';
-   g.beginPath();g.moveTo(lean,y-24);g.lineTo(u,y+3);g.lineTo(lean-side*4,y-3);g.fill();
-   for(let j=0;j<54;j++){
-    const f=rand(),x=lean+u*f*.88-side*2,v=y-19+f*18+rand()*5;
-    const b=side*(2+rand()*5),h=3+rand()*7;
-    g.fillStyle=side<0?(j%3?'#607531':'#96a443'):(j%3?'#1e402e':'#425e32');
-    g.beginPath();g.moveTo(x,v);g.lineTo(x+b,v+h);g.lineTo(x-side*2,v+h*.55);g.fill();
-    stroke(g,[[x,v],[x+b*.8,v+h*.8]],side<0&&j%4===0?'#fff49e':'#b0b85166',.62)
-   }
-  }
- }
- needles.set(o,g.canvas)
+ needles.set(o,dawnPaint(0).pine(layer,rand))
 }
 // A small clipped lighting pass travels with the existing wildlife animation.
 function wildlifeLight(o,time){
@@ -395,101 +341,7 @@ for(const o of moving){
  glow(shafts,o.x,o.y-48*o.s,53*o.s,51*o.s,'#fffffffc')
 }
 // Draw the original animated skiff once; sample its current pose below the waterline.
-const boat=layer(112,98),skiffBrush=mapBrush(boat,doc);
-// Only the skiff is read back. Sample in premultiplied alpha so thin ropes
-// and mast edges fade into the lake rather than leaving a black fringe.
-const mirror=layer(47,30),reflection=mirror.createImageData(94,59);
-// Read the skiff texture once. Reproject it about its waterline each frame.
-let cachedHull;
-function reflectSkiff(x,water,line,time,wind){
- const width=reflection.width,height=reflection.height,stride=112*S;
- if(!cachedHull)cachedHull={wind,pixels:boat.getImageData(0,0,stride,98*S).data,line,roll:Math.sin(time*1.7)*.035};
- const src=cachedHull.pixels,dst=reflection.data,roll=Math.sin(time*1.7)*.035-cachedHull.roll;
- const phase=time*2.25;
- for(let y=0;y<height;y++){
-  const depth=y/height,spread=(.38+depth*1.9)*(.85+wind*.26);
-  for(let u=0;u<width;u++){
-   const a=Math.sin(y*.94+phase+u*.086+Math.sin(u*.182-y*.42));
-   const b=Math.sin(y*1.58-phase*.81-u*.124+a*.53);
-   const dx=spread*(a+.63*b),dy=spread*(.85*b-.46*a);
-   const tension=(wind-cachedHull.wind)*Math.min(1,y/16)*Math.max(0,(u-44)/21);
-   const px=(u+9+dx-roll*(y-4)-tension)*S,py=(cachedHull.line-dy-y*.99-roll*(u-47))*S;
-   const ix=Math.floor(px),iy=Math.floor(py),fx=px-ix,fy=py-iy;
-   const k=(iy*stride+ix)*4,m=k+stride*4,j=(y*width+u)*4;
-   const l=src[k+3]*(1-fx)*(1-fy),r=src[k+7]*fx*(1-fy);
-   const p=src[m+3]*(1-fx)*fy,q=src[m+7]*fx*fy,alpha=l+r+p+q;
-   dst[j+3]=alpha*(.79-.56*depth)*(.84+.15*b)*Math.min(1,(height-y)/8);
-   if(alpha<1)continue;
-   const shade=(.77+.08*a)/alpha;
-   for(let n=0;n<3;n++)dst[j+n]=(l*src[k+n]+r*src[k+n+4]+p*src[m+n]+q*src[m+n+4])*shade+6+n*6
-  }
- }
- mirror.putImageData(reflection,0,0);
- c.drawImage(mirror.canvas,x-47,water-.6,94,60)
-}
-function fishingBoat(o,time){
- const g=boat,bob=Math.sin(time)*2*o.s;
- g.clearRect(0,0,112,98);
- skiffBrush.draw({...o,x:56,y:68},time);
- const gust=breeze(o.x,time-3.6);
- g.save();g.translate(56,68+bob);g.scale(o.s,o.s);g.rotate(Math.sin(time*1.7)*.035);
- g.globalCompositeOperation='source-atop';
- // Battens stay attached to the mast. Tension and gusts bow the canvas between them.
- g.globalCompositeOperation='source-over';
- const belly=1.65+gust*2.8+.24*Math.sin(time*3);
- const tip=j=>10+Math.sqrt(j)*6;
- for(let j=4;j>=0;j--){
-  const y=-45+7*j,x=tip(j),end=tip(j+1);
-  g.save();g.beginPath();g.moveTo(-5,y);g.lineTo(x,y-2);
-  g.quadraticCurveTo(x+belly+1,y+1.5,end,y+5);
-  g.lineTo(-5,y+7);g.closePath();g.clip();
-  const weave=g.createLinearGradient(-5,0,end+1,0);
-  for(const [p,col] of [[0,'#916137'],[.18,'#dfb575'],[.38+gust*.13,'#fff0c1'],[.78,'#e9c383'],[1,'#b07c47']])weave.addColorStop(p,col);
-  g.fillStyle=weave;g.fillRect(-6,y-3,35,11);
-  const fold=g.createLinearGradient(0,y,0,y+6);
-  fold.addColorStop(0,'#71381761');fold.addColorStop(.45,'#fff6d05c');fold.addColorStop(1,'#a05a352b');
-  g.fillStyle=fold;g.fillRect(-6,y-2,35,10);
-  for(let k=0;k<7;k++)stroke(g,[[-5,y+k],[x+2,y+k-2]],k%2?'#fef7d733':'#71381924',.34);
-  g.restore();
-  stroke(g,[[-5,y],[x,y-2]],'#432413',1.12);
-  stroke(g,[[-5,y+.65],[x,y-1.35]],'#ffe3a5',.32);
-  dot(g,x,y-2,.76,.68,'#523522')
- }
- stroke(g,[[-5,-10],[tip(5),-12]],'#603d26',.94);
- stroke(g,[[-6,-47],[10,-47],[32,-9]],'#624124bc',.48);
- g.globalCompositeOperation='source-atop';
- for(let j=0;j<3;j++){
-  const y=-3+j*2.5;
-  stroke(g,[[-31+j*4,y-3],[-19,y],[15,y],[32-j*3,y-5]],'#33190dbc',1.1);
-  stroke(g,[[-31+j*4,y-3.6],[-19,y-.6],[15,y-.6],[32-j*3,y-5.6]],'#ffcb78db',.56)
- }
- stroke(g,[[9,-45],[17,-10]],'#b3864930',.7);
- stroke(g,[[-6.5,-49],[-6.5,-5]],'#ffd792',.7);
- for(let x=-16;x<=14;x+=5)dot(g,x,-.8,.55,.48,'#edb868');
- // Warm seams, shaded gunwale and split bamboo hoops on the basket.
- stroke(g,[[-34,-8],[-21,-4.6],[17,-4.6],[34,-10]],'#ffe3a3ab',.64);
- for(let j=0;j<3;j++){
-  const u=-22+3*j;
-  g.beginPath();g.ellipse(u,-8,4.2,5.1,-.4,-1.65,1.22);
-  g.lineWidth=.65;g.strokeStyle='#ffd18b';g.stroke()
- }
- // Tapered streaks follow the hull planks.
- for(let i=0;i<20;i++){
-  const x=-20+(i*17%32),y=-4+(i*2.71%7);
-  stroke(g,[[x,y],[x+4+(i%5),y-.17]],i%2?'#ffcb777d':'#29170dbb',.39)
- }
- g.restore();
- const water=o.y+bob+4*o.s;
- c.save();
- reflectSkiff(o.x,water,68+bob+4*o.s,time,gust);
- c.globalAlpha=1;glow(c,o.x,water,45,6,'#0a242bb9');
- for(let j=0;j<4;j++){
-  const p=(time*.34+j*.25)%1;
-  c.globalAlpha=.46*(1-p);c.strokeStyle='#ffefc7';c.lineWidth=.8;
-  c.beginPath();c.ellipse(o.x,water-1,34+p*21,3+p*11,0,.1,pi-.2);c.stroke()
- }
- c.restore();c.drawImage(g.canvas,o.x-56,o.y-68,112,98)
-}
+const fishingBoat=dawnPaint(0).fishing(c,doc,layer,breeze);
 // Stagger reeds around the actual bank. Leave the landing and drinking places open.
 const fringe=layer(404,255);
 fringe.translate(0,-105);

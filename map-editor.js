@@ -38,7 +38,7 @@ function ground(keep=false){
  }
  source=litBase=null;soil=null;t.editorScene=true;t.editorSeason=doc.season;t.editorAutumn=doc.season==='秋景';regionKey=regions();terrain=t;
  if(t.seven)t.separateCapital=true;
- brush=mapBrush(c,doc,terrain);bg=paintValley(t,w,h,Math.min(1,3000/w));if(!keep)fit()
+ brush=mapBrush(c,doc,terrain,dawnFX);bg=paintValley(t,w,h,Math.min(1,3000/w));if(!keep)fit()
 }
 function fit(){const [w,h]=dims[doc.base];zoom=Math.min(cv.width/w,cv.height/h)*.97;X=(cv.width-w*zoom)/2;Y=(cv.height-h*zoom)/2;dirty=true}
 function zoomBy(f,x=cv.width/2,y=cv.height/2){let z=clamp(zoom*f,.025,5);X=x-(x-X)*z/zoom;Y=y-(y-Y)*z/zoom;zoom=z;dirty=true}
@@ -70,13 +70,242 @@ function sunlit(w,h){
  litBase=document.createElement('canvas');litBase.width=bg.width;litBase.height=bg.height;
  const out=litBase.getContext('2d');out.drawImage(bg,0,0);
  out.globalAlpha=.62;out.drawImage(surface,0,0,bg.width,bg.height);
+ // Local grazing light and broken shadows on brush-defined hills and woods.
+ out.save();out.scale(bg.width/w,bg.height/h);
+ for(const [x,y,a,b] of [...terrain.woods,...terrain.ridges]){
+  dawn.glow(out,x+a*.38,y+b*.53,a*1.22,b*.95,'#12272e60');
+  dawn.glow(out,x-a*.47,y-b*.36,a,b*.77,'#ffe18a35')
+ }
+ // Keep the fine strokes at the resolution of the base layer. Paths, farms
+ // and buildings are drawn later, so moving them reveals unbroken grass.
+ if(doc.season!=='冬景'){
+  const R=dawnPaint(6139).rand;
+  const tufts=[];
+  for(let i=0;i<18;i++){
+   const g=treeLayer(42,25);
+   dawn.glow(g,25,20,17,3,'#27391a8a');
+   for(let j=0;j<16;j++){
+    const x=11+R()*16,y=17+R()*4,h=2+R()**2*13,d=(x-16)*.82+R()*4;
+    g.fillStyle=['#304125d6','#556125de','#829132cf','#a9b14bda'][j%4];
+    g.beginPath();g.moveTo(x-1,y);g.quadraticCurveTo(x,y-h,x+d,y-h*.87);
+    g.quadraticCurveTo(x+1,y-h*.65,x+.8,y);g.fill();
+    if(j%3===0){
+     g.strokeStyle='#fff8a89d';g.lineWidth=.6;
+     g.beginPath();g.moveTo(x-.8,y);g.quadraticCurveTo(x,y-h,x+d,y-h*.87);g.stroke()
+    }
+   }
+   tufts.push(g.canvas)
+  }
+  for(let i=0;i<Math.min(17500,w*h/520);i++){
+   const x=R()*w,y=R()*h;
+   if(terrain.type(x,y)!=='grass')continue;
+   const mass=Math.sin(.037*x+.014*y)+Math.cos(.094*y-.032*x)+Math.sin(.016*y+.018*x);
+   const size=.14+R()**3*(.51+.12*mass);
+   out.drawImage(tufts[i%18],x-size*21,y-size*20,42*size,25*size)
+  }
+ }
+ out.save();out.globalCompositeOperation='screen';
+ for(let i=0;i<32;i++){
+  const x=w*((i*.618)%1),y=h*((i*.359)%1);
+  out.save();out.translate(x,y);out.rotate(.39);
+  dawn.glow(out,0,0,327,26,'#ffd37735');
+  dawn.glow(out,-16,9,258,4,'#ffde8d24');out.restore()
+ }
+ out.restore();
+
+ // Small leaf groups keep their highlights at every zoom.
+ for(const [x,y,a,b] of terrain.woods){
+  const R=dawnPaint(Math.round(x*47+y)).rand;
+  const palette=doc.season==='秋景'?['#753016','#df7027','#ffca55']:doc.season==='冬景'?['#405454','#aabdc0','#fdfbef']:['#203827','#647934','#c2cb60'];
+  for(let i=0;i<Math.min(320,a*b/75);i++){
+   const d=Math.sqrt(R()),angle=R()*2*pi,u=x+a*d*Math.cos(angle),v=y+b*d*Math.sin(angle)-34;
+   for(let j=0;j<6;j++){
+    const X=u+R()*10,Y=v+R()*6;
+    out.fillStyle=palette[j%3]+'b9';out.beginPath();out.ellipse(X,Y-j%3,1+R()*2,.8+R(),R()-.6,0,pi*2);out.fill()
+   }
+  }
+ }
+ out.restore();
  source=bg;return litBase
 }
 function treeLayer(w,h){
  const el=document.createElement('canvas');el.width=w*2;el.height=h*2;
  const g=el.getContext('2d',{willReadFrequently:true});g.scale(2,2);g.lineCap=g.lineJoin='round';return g
 }
+// Object-local rendering: caches have bounded sizes even on large custom maps.
+const dawnFX=(()=>{
+ let fishing,stream;
+ const villages=new Map(),patterns=new WeakMap();
+ // The reflected sail can extend beyond a narrow channel. Sample the
+ // habitat in boat coordinates only when the boat or waterways change.
+ const masks=new WeakMap();
+ function waterMask(o){
+  const habitat=brush.biome(),key=[o.x,o.y,o.r,o.s].join(',');
+  const cached=masks.get(o);
+  if(cached?.habitat===habitat&&cached.key===key)return cached.path;
+  const path=new Path2D(),a=o.r*pi/180,u=Math.cos(a)*o.s/1.15,v=Math.sin(a)*o.s/1.15;
+  for(let x=-54;x<54;x+=6){
+   let y=-10;
+   while(y<70&&habitat.wet(o.x+(x+3)*u-y*v,o.y+(x+3)*v+y*u))y+=3;
+   if(y>-10)path.rect(x,-10,6,Math.max(0,y+6))
+  }
+  masks.set(o,{key,habitat,path});return path
+ }
+ function boat(t,o){
+  fishing??=dawn.fishing(c,{items:[],season:'秋景',weather:'晴朗',power:50},treeLayer,dawn.breeze);
+  fishing({x:0,y:0,k:'渔船',r:0,s:1.15},t,waterMask(o))
+ }
+ function village(g,t,smoke){
+  const season=doc.season||'原景';
+  if(!villages.has(season)){
+   const ctx=treeLayer(248,168),v={x:0,y:0,s:1,r:0,k:'村落',smoke:false};
+   ctx.translate(124,104);
+   mapBrush(ctx,{items:[v],season,weather:'晴朗',power:50}).draw(v,0);
+   const paint=dawnPaint(473);
+   paint.houses(ctx,paint.rand);
+   for(let j=0;j<13;j++){
+    const a=j*2*pi/13;
+    ctx.beginPath();ctx.moveTo(-4+9*Math.cos(a),24+4*Math.sin(a));
+    ctx.lineTo(-4+13*Math.cos(a),24+7*Math.sin(a));ctx.strokeStyle='#614c3a99';ctx.lineWidth=.7;ctx.stroke()
+   }
+   if(season==='冬景')for(const [x,y,s] of [[5,-23,.84],[-53,18,1],[51,14,.78]]){
+    ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.fillStyle='#f4faf0dc';
+    ctx.fill(new Path2D('M-33 -26L-21 -46L18 -46L34 -29L23 -31L14 -27L4 -30L-5 -25L-19 -29Z'));ctx.restore()
+   }
+   villages.set(season,ctx.canvas)
+  }
+  g.drawImage(villages.get(season),-124,-104,248,168);
+  if(smoke===false)return;
+  for(const [x,y] of [[-36,-28],[19,-66]])for(let i=0;i<24;i++){
+   const p=(i/24+t*.19)%1;
+   const u=x+p*p*(23+28*dawn.breeze(x,t))+Math.sin(14*p-t*1.7)*(1+p*8);
+   dawn.glow(g,u,y-p*65,3+p*17,4+p*10,'#fff7e8'+Math.round(102*(1-p)**2).toString(16).padStart(2,'0'))
+  }
+ }
+ function wavelets(g,w,h,n,R){
+  for(let i=0;i<n;i++){
+   const x=R()*w,y=R()*h,len=1+R()**2*14,a=Math.sin(.17*x+.24*y)*.66;
+   g.beginPath();g.moveTo(x,y);g.bezierCurveTo(x+len*.2,y+a,x+len*.75,y-a,x+len,y+a*.6);
+   g.strokeStyle=i%3?'#e3f4ff39':'#142f483b';g.lineWidth=.19+R()*.56;g.stroke()
+  }
+ }
+ function lake(g){
+  // The brush has already clipped to the irregular shoreline.
+  const R=dawnPaint(738).rand;
+  g.save();g.translate(-132,-88);
+  const depth=g.createLinearGradient(0,12,0,164);
+  for(const [a,col] of [[0,'#293e3a'],[.21,'#586e74'],[.42,'#92b3c5'],[.77,'#35799e'],[1,'#427870']])depth.addColorStop(a,col);
+  g.fillStyle=depth;g.fillRect(0,0,264,176);
+  for(let y=10;y<86;y+=.5){
+   for(let x=0;x<264;x+=6){
+    const u=x+Math.sin(y*2+x*.1)*3+R()*4;
+    g.globalAlpha=(1-y/86)*(.33+R()*.62);
+    g.fillStyle=Math.sin(u*.09+y*.04)>.31?'#273f37':'#bfaa77';
+    g.fillRect(u,y,7+R()*4,.85)
+   }
+  }
+  g.globalAlpha=1;wavelets(g,264,176,2150,R);
+  for(let i=0;i<215;i++){
+   const y=24+R()*70,x=78+(R()-R())*(y-8)*.51;
+   dawn.glow(g,x,y,2+R()*12,.45+R(),i%3?'#ffad498e':'#fffbdccc')
+  }
+  g.restore()
+ }
+ function sparkle(g,t){
+  for(let j=0;j<28;j++){
+   const x=-55+Math.sin(j*57)*18+Math.sin(t+j)*2,y=-38+Math.cos(j*21)*22;
+   g.globalAlpha=.39+.38*Math.sin(j+t*2);
+   dawn.glow(g,x,y,2+j%6,.72,'#fff7d7ef')
+  }
+ }
+ function river(g,points,trail){
+  if(!stream){
+   const tex=treeLayer(192,128),R=dawnPaint(455).rand;
+   tex.fillStyle='#386f90';tex.fillRect(0,0,192,128);
+   wavelets(tex,192,128,1030,R);stream=tex.canvas
+  }
+  if(!patterns.has(g)){
+   const p=g.createPattern(stream,'repeat');p.setTransform(new DOMMatrix().scale(.5));patterns.set(g,p)
+  }
+  g.save();
+  for(const [width,alpha] of [[80,.28],[71,.42],[56,.6]]){
+   g.globalAlpha=alpha;trail(points,patterns.get(g),width)
+  }
+  g.restore()
+ }
+ // Bake a directional relief pass once per material stamp. Never touch
+ // transparent texels or perform a screen readback during camera movement.
+ const reliefCache=new WeakMap();
+ function relief(src,kind){
+  if(reliefCache.has(src))return reliefCache.get(src);
+  const w=src.width,h=src.height,canvas=document.createElement('canvas');
+  canvas.width=w;canvas.height=h;
+  const ctx=canvas.getContext('2d'),g=src.getContext('2d');
+  const pixels=g.getImageData(0,0,w,h),a=pixels.data,light=new Uint8Array(w*h);
+  for(let i=0;i<light.length;i++)light[i]=(a[i*4]+2*a[i*4+1]+a[i*4+2])*.25;
+  const R=dawnPaint(858).rand;
+  const farm=kind==='麦田'||kind==='丰田',rock=kind==='山岩';
+  const str=farm?.21:rock?.38:.3;
+  for(let y=2;y<h-2;y++)for(let x=2;x<w-2;x++){
+   const i=y*w+x,k=i*4;
+   if(a[k+3]<48)continue;
+   const plane=(light[i]-122)*.145+(.86-x/w*.83-y/h)*21;
+   const ridge=(light[i+w+1]-light[i-w-1])*str+(light[i+2*w]-light[i-2*w])*.095;
+   const grain=(R()-.5)*(rock?23:farm?12:15);
+   const shade=plane+grain+Math.max(-39,Math.min(51,ridge));
+   a[k]+=shade+5;a[k+1]+=shade*.94;a[k+2]+=shade*.8-4
+  }
+  ctx.putImageData(pixels,0,0);reliefCache.set(src,canvas);return canvas
+ }
+ let earth;
+ function road(g,points,trail){
+  if(!earth){
+   const tile=treeLayer(219,151),R=dawnPaint(617).rand;
+   tile.fillStyle='#a47958';tile.fillRect(0,0,219,151);
+   for(let i=0;i<3200;i++){
+    const x=R()*219,y=R()*151;
+    tile.fillStyle=i%3?'#614c4536':'#edcf9938';tile.fillRect(x,y,.6+R()*3,.45+R())
+   }
+   for(let i=0;i<135;i++)dawn.glow(tile,R()*219,R()*151,R()*16+3,R()*5+1,i%2?'#6f42363d':'#ebbb845a');
+   earth=tile.canvas
+  }
+  if(!patterns.has(earth)){
+   const p=g.createPattern(earth,'repeat');p.setTransform(new DOMMatrix().scale(.5));patterns.set(earth,p)
+  }
+  g.save();g.globalAlpha=.85;trail(points,patterns.get(earth),52);
+  g.globalAlpha=.52;trail(points,'#e5b987',35);trail(points,'#906b4d',24);trail(points,'#d2a578',20);g.restore()
+ }
+ const animal=treeLayer(90,82);
+ function fauna(g,k,pose,scale,paint){
+  animal.clearRect(0,0,90,82);animal.save();animal.translate(44,65);paint(animal);
+  animal.restore();animal.save();animal.globalCompositeOperation='source-atop';
+  const tint=animal.createLinearGradient(28,32,50,66);
+  tint.addColorStop(0,'#ffe2926d');tint.addColorStop(.54,'#ffba5112');tint.addColorStop(1,'#421e19a4');
+  animal.fillStyle=tint;animal.fillRect(0,0,90,82);animal.restore();
+  g.save();g.translate(pose.x,pose.y);g.scale(scale,scale);
+  dawn.glow(g,3,1,k==='鹿'?23:13,4,'#392618b3');
+  g.save();g.transform(1,0,-.92,-.38,0,0);g.globalAlpha=.38;g.globalCompositeOperation='multiply';
+  g.drawImage(animal.canvas,-44,-65,90,82);g.restore();
+  g.drawImage(animal.canvas,-44,-65,90,82);g.restore()
+ }
+ return {boat,village,lake,sparkle,river,relief,road,fauna}
+})();
+
 function draw(o,t){
+ if(doc.lighting==='dawn'&&['村落','渔船','湖泊'].includes(o.k)){
+  const {x,y,s,r,k}=o;
+  if((x+180*s)*zoom+X<0||(x-180*s)*zoom+X>cv.width||(y+180*s)*zoom+Y<0||(y-180*s)*zoom+Y>cv.height)return;
+  if(k==='湖泊')brush.draw(o,t);
+  c.save();c.translate(x,y);c.rotate(r*pi/180);
+  if(k==='渔船'){
+   c.scale(s/1.15,s/1.15);dawnFX.boat(t+x*.007+y*.003,o)
+  }else{
+   c.scale(s,s);
+   if(k==='湖泊')dawnFX.sparkle(c,t+x);
+   else dawnFX.village(c,t+x*.015,o.smoke)
+  }
+  c.restore();return
+ }
  if(doc.lighting!=='dawn'||!['红枫','阔叶','松树'].includes(o.k)){brush.draw(o,t);return}
  const {x,y,s,k}=o;
  if((x+160*s)*zoom+X<0||(x-160*s)*zoom+X>cv.width||(y+60*s)*zoom+Y<0||(y-170*s)*zoom+Y>cv.height)return;
@@ -85,6 +314,13 @@ function draw(o,t){
  c.save();c.rotate(.39);dawn.glow(c,25*s,0,56*s,19*s,'#13242788');c.restore();
  c.transform(.89+(i%4)*.065,0,(i%5-2)*.042,.9+(i%3)*.085,0,0);
  c.translate(-x,-y);brush.draw(o,t);
+ if(k==='松树'&&doc.season!=='冬景'){
+  const key=k+i;
+  if(!sprites.has(key))sprites.set(key,dawn.pine(treeLayer,dawnPaint(658+i).rand));
+  c.translate(x,y);c.rotate(o.r*pi/180);c.scale(s,s);
+  c.transform(1,0,.025*Math.sin(t*1.7-x*.006),1,0,0);
+  c.drawImage(sprites.get(key),-44,-127,88,132)
+ }
  if(k!=='松树'&&(doc.season==='秋景'||k==='红枫'&&(!doc.season||doc.season==='原景'))){
   const key=k+i;
   if(!sprites.has(key)){
@@ -161,7 +397,7 @@ function record(old){
  try{localStorage.setItem(key,snap())}catch{say('本地草稿不可用，请保存地图文件')}
  refresh()
 }
-function reset(data){const prev=doc?.base;doc=data;brush=mapBrush(c,doc,terrain);sel=null;if(prev!==doc.base||!bg)ground();record(snap())}
+function reset(data){const prev=doc?.base;doc=data;brush=mapBrush(c,doc,terrain,dawnFX);sel=null;if(prev!==doc.base||!bg)ground();record(snap())}
 function history(a,b){if(a.length){b.push(snap());reset(JSON.parse(a.pop()))}}
 function tool(k){sel=null;mode=k;$('scale').value=100;for(let e of $('tools').querySelectorAll('button'))e.classList.toggle('on',e.textContent===k);say(k==='选择'?'点选并拖动对象，右键平移':k==='平移'?'拖动画布':k==='橡皮'?'点击删除对象':paths.includes(k)||scatter.includes(k)?'拖动绘制'+k:'点击放置'+k);refresh()}
 for(let [g,str] of Object.entries(groups)){let h=document.createElement('h2');h.textContent=g;$('tools').append(h);for(let k of str.split(' ')){let b=document.createElement('button');b.textContent=k;b.onclick=()=>tool(k);$('tools').append(b)}}
@@ -188,7 +424,7 @@ cv.onpointerdown=e=>{
 cv.onpointermove=e=>{
  const d=drag;if(!d||d.id!==e.pointerId)return;let [x,y]=pos(e),[w,h]=dims[doc.base];
  if(d.k==='平移'){X=d.X+e.clientX-d.a;Y=d.Y+e.clientY-d.b}
- else if(d.k==='选择'&&sel){if(brush.position(sel)!==sel)brush.resetHabitat();sel.x=clamp(x+d.dx,0,w);sel.y=clamp(y+d.dy,0,h)}
+ else if(d.k==='选择'&&sel){if(brush.position(sel)!==sel||['湖泊','河流'].includes(sel.k))brush.resetHabitat();sel.x=clamp(x+d.dx,0,w);sel.y=clamp(y+d.dy,0,h)}
  else if(Math.hypot(x-d.x,y-d.y)>(paths.includes(d.k)?8:32)*d.s){
  if(paths.includes(d.k)&&sel.points.length<2000)sel.points.push([(x-sel.x)/sel.s,(y-sel.y)/sel.s]);
  if(scatter.includes(d.k)&&doc.items.length<3000)sel=add(d.k,x,y,d.s);

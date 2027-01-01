@@ -166,7 +166,7 @@ function mapHabitat(doc,terrain){
  return {wet,travel}
 }
 
-function mapBrush(c,doc,terrain){
+function mapBrush(c,doc,terrain,dawnFX){
  let habitat,animals;
  function fauna(){return animals??=mapFauna(doc,terrain,biome())}
  function resetHabitat(){habitat=null;animals=null}
@@ -174,6 +174,8 @@ function mapBrush(c,doc,terrain){
 const pi=Math.PI,paths=['河流','道路'],scatter=['松树','阔叶','红枫','花丛','野草','芦苇'],mines=['金矿','银矿','铜矿','麦田'];
 function oval(x,y,w,h,col,a=0){c.fillStyle=col;c.beginPath();c.ellipse(x,y,w,h,a,0,pi*2);c.fill()}
 function line(points,col,width){c.beginPath();for(let p of points)c.lineTo(...p);c.strokeStyle=col;c.lineWidth=width;c.stroke()}
+const morning=()=>dawnFX&&doc.lighting==='dawn';
+const finish=(src,k)=>morning()?dawnFX.relief(src,k):src;
 function trail(points,color,width){
  c.beginPath();c.moveTo(...points[0]);
  for(let i=1;i<points.length-1;i++){
@@ -244,6 +246,16 @@ function margins(points,river){
      if(Math.sin(u*.02+v*.033)>.88)oval(u+dy/L*9,v-dx/L*9,7,.65,'#bde6d577',angle);
      continue
     }
+    if(morning()){
+     const U=x+left*dx/L,V=y+left*dy/L;
+     const v=Math.sin(U*1.781+V*.659),q=Math.cos(V*.089-U*.104);
+     if(v+q>1.18){
+      const u=U-9*v*dy/L,z=V+9*v*dx/L;
+      oval(u,z,5+v*6,1+q,'#68513f99',angle);oval(u-1,z-.5,4+v*6,.63+q,'#a4b8c4ce',angle);
+      oval(u-2,z-.8,2+q,.49,'#fff1ce',angle)
+     }
+     for(let j=0;j<4;j++)line([[m+j,h],[m+j-1,h-2-Math.sin(j+m)*2]],j%2?'#b9b363':'#647039',.7)
+    }
     if(Math.sin(m*.073+h*.024)>.6)for(let i of [-1,1]){
      const q=d-10*i;
      oval(m+q*dy/L,h-q*dx/L,6,.9,'#90683d52',angle)
@@ -267,7 +279,7 @@ function landmark(k){
  const old=c;c=g;try{estate(k)}finally{c=old}
  stamps.set(k,layer)
  }
- c.drawImage(stamps.get(k),-550,-450)
+ c.drawImage(finish(stamps.get(k),k),-550,-450)
 }
 // Map objects are reused while panning. Keep variation stable across frames.
 function resource(k,id){
@@ -296,7 +308,7 @@ function resource(k,id){
   }finally{c=old}
   stamps.set(key,layer)
  }
- c.drawImage(stamps.get(key),-80,-56,160,112)
+ c.drawImage(finish(stamps.get(key),k),-80,-56,160,112)
 }
 function tuft(x,y,R,size){
  for(let i=0;i<7;i++){
@@ -437,6 +449,7 @@ function farm(R,full){
 
 function water(points){
  for(const [col,w] of [['#75694199',104],['#b19d6e',99],['#d4bf8b',94],['#80aca1',90],['#6aa398',83],['#529693',75],['#488b91',66],['#42858a',57],['#3d7f86',47],['#397982',34],['#387783',21]])trail(points,col,w);
+ if(dawnFX&&doc.lighting==='dawn')dawnFX.river(c,points,trail);
  margins(points,true)
 }
 function shore(R,x,y,angle){
@@ -467,7 +480,7 @@ function shore(R,x,y,angle){
 
 // Four reproducible landscapes per brush. Bake detail once, independent of camera zoom.
 function landStamp(k,x,y,paint){
- const id=(Math.floor(x*.37)+Math.floor(y*.71))&3,key=k+id+(doc.season==='冬景'?'snow':'');
+ const id=(Math.floor(x*.37)+Math.floor(y*.71))&3,key=k+id+(dawnFX&&doc.lighting==='dawn'?'sun':'')+(doc.season==='冬景'?'snow':'');
  const [w,h,top]=k==='湖泊'?[276,204,102]:k==='渔船'?[84,72,54]:[224,144,114];
  if(!stamps.has(key)){
   const layer=document.createElement('canvas'),old=c;
@@ -478,7 +491,7 @@ function landStamp(k,x,y,paint){
   }finally{c=old}
   stamps.set(key,layer)
  }
- c.drawImage(stamps.get(key),-w/2,-top,w,h)
+ c.drawImage(finish(stamps.get(key),k),-w/2,-top,w,h)
 }
 function pebble(x,y,w,h){
  oval(x+w*.24,y,w*1.2,h*.55,'#272c254a');
@@ -511,6 +524,7 @@ function lake(R){
   const a=R()*6.28,d=R()*11;
   line(Array.from({length:9},(_,i)=>bank(a+i*.012,-d)),j%3?'#bee0b025':'#244b4325',1+R()*3)
  }
+ if(dawnFX&&doc.lighting==='dawn')dawnFX.lake(c);
  for(let j=0;j<46;j++){
   const x=R()*206-103,y=R()*121-60;
   for(let i=0;i<4;i++)oval(x+R()*10,y+R()*5,R()*4+.5,.22+R()*.32,'#f7f4c480')
@@ -583,6 +597,7 @@ function flock(t,pose){
   const z=.6+.35*Math.cos(i*11)**2;c.scale(z,z);
   const w=Math.sin((pose.alarm?10:4)*t+i*1.7)*7;
   for(let d of [-1,1])shape([[0,0],[d*5,-4-w*.58],[d*13,-w-2],[d*7,-w*.45],[0,2]],'#40392c');
+  if(morning())for(const d of [-1,1])line([[0,0],[d*5,-4-w*.58],[d*12,-w-2]],'#ffc97fbd',.76);
   oval(0,0,1.4,3.4,'#362f26');oval(-.5,-1, .55,1.2,'#e3cc95');c.restore()
  }
 }
@@ -614,6 +629,12 @@ function draw(o,t){
  const {k,x,y,s,r}=o;
  if(k==='鹿'||k==='野兔'||k==='鸟群'){
   const state=fauna().pose(o,t);
+  if(morning()&&k!=='鸟群'){
+   dawnFX.fauna(c,k,state,s,g=>{
+    const old=c;c=g;
+    try{wildlife(t+x*.021,k==='野兔',state)}finally{c=old}
+   });return
+  }
   c.save();c.translate(state.x,state.y);c.scale(s,s);
   if(k==='鸟群')flock(t,state);else wildlife(t+x*.021,k==='野兔',state);
   c.restore();return
@@ -633,13 +654,14 @@ function draw(o,t){
  if(k==='河流')water(o.points);
  else{
   for(let [col,w] of [['#99855488',61],['#ccaf78',53],['#d8c08a',39]])trail(o.points,col,w);
-  margins(o.points,false)
+  if(morning())dawnFX.road(c,o.points,trail);
+ margins(o.points,false)
  }
  }else if(k==='湖泊'){
   landStamp(k,x,y,lake);
   for(let i=0;i<12;i++)oval(Math.sin(i*73)*71+Math.sin(t+i)*3,Math.cos(i*31.7)*38,3+Math.sin(t*2+i)*2,.44,'#fff9cf75')
  }
- else if(k==='石桥'){const R=random(86);
+ else if(k==='石桥'){const bridge=()=>{const R=random(86);
  c.fillStyle='#22312666';c.fillRect(-39,-77,96,162);
  c.fillStyle='#625f50';c.fillRect(-44,-82,88,164);
  for(let j=-8;j<8;j++){
@@ -663,7 +685,7 @@ function draw(o,t){
    c.fillStyle='#c7b997';c.fillRect(d-2,j*39-7,11,11);
    oval(d+3,j*39-3,4,4,'#eee2c5')
   }
- }}
+ }};if(morning())vignette('bridge',144,202,97,bridge);else bridge()}
  else if(['松树','阔叶','红枫'].includes(k)){
   for(let i=0;i<5;i++)oval(11+i,-1+i,28-i*3,11-i,'#22352815',.23);
  oval(1,1,10,3,'#2b381e65');
@@ -678,6 +700,12 @@ function draw(o,t){
  else if(k==='渔船')skiff(t)
  else if(k==='烽台')vignette(k,104,128,108,beacon)
  else if(k==='出生点'){
+  if(morning()){
+   oval(1,3,31,31,'#34291699');oval(0,0,29,29,'#ffe2a1');
+   for(let j=0;j<8;j++){
+    c.rotate(pi/4);shape([[-3,-26],[0,-34],[3,-26]],j%2?'#996739':'#fff0b2')
+   }
+  }
   oval(2,3,26,25,'#16282266');oval(0,0,25,25,'#473822');oval(0,0,23,23,'#f4d58d');oval(0,0,20,20,'#1e423d');
   c.fillStyle='#ffe6ac';c.font='bold 23px serif';c.textAlign='center';c.fillText(String(doc.items.filter(a=>a.k===k).indexOf(o)+1),0,8)
  }
@@ -698,7 +726,7 @@ function vignette(key,w,h,top,paint){
   }finally{c=old}
   stamps.set(name,layer)
  }
- c.drawImage(stamps.get(name),-w/2,-top,w,h)
+ c.drawImage(finish(stamps.get(name),key),-w/2,-top,w,h)
 }
 function fringe(k,id){
  const R=random(731+id*837),pine=k==='松树',red=k==='红枫';
@@ -789,6 +817,10 @@ function shoal(t){
   c.save();c.translate(Math.sin(a)*32,Math.cos(b)*15);
   c.rotate(Math.atan2(-13.5*Math.sin(b),23*Math.cos(a)));
   const v=2*Math.sin(t*6+i);
+  if(morning()){
+   oval(1,4,7,2,'#16314964');
+   c.beginPath();c.ellipse(-3,0,9,4,0,-1.4,1.4);c.lineWidth=.63;c.strokeStyle='#fff5ccbb';c.stroke()
+  }
   oval(-1,2,6,2,'#143f4866');shape([[-3,0],[-8,v-2],[-7,v],[-8,v+2]],'#dfa357');
   oval(0,0,5,1.9,i%3?'#edc282':'#d68440');oval(0,-.7,3,.54,'#fff1c4');oval(3,0,.6,.6,'#603b2a');c.restore()
  }
