@@ -15,7 +15,7 @@ const NatureArt=(()=>{
  const has=k=>Object.hasOwn(variants,k);
  const tree=k=>['松树','阔叶','红枫'].includes(k);
  const rock=k=>k==='山岩'||k==='碎石';
- function bake(k,v,season){
+ function bake(k,v,season,period){
   const stamp=document.createElement('canvas'),big=tree(k)||k==='山岩';
   const W=big?176:94,H=big?174:84,bottom=big?26:19;
   const scale=big?2.5:3;
@@ -314,6 +314,20 @@ const NatureArt=(()=>{
    }
    g.restore()
   }
+  if(big||period){
+   const late=period==='sunset',night=period==='dusk',direction=late?-1:1;
+   g.save();g.globalCompositeOperation='source-atop';
+   g.fillStyle=grad(-direction*46,-102,direction*33,-12,night?['#a0c9f637','#19357766','#101a38ad']:late?['#ffcb4866','#cf52132c','#22153195']:['#fffad948','#ffb9320b','#10212446']);
+   g.fillRect(-W/2,bottom-H,W,H);g.restore()
+  }
+  if(tree(k)||k==='山岩'){
+   // Extract sunward silhouette by subtracting a shifted copy of the alpha mask.
+   const rim=document.createElement('canvas');rim.width=stamp.width;rim.height=stamp.height;
+   const a=rim.getContext('2d');a.drawImage(stamp,0,0);a.globalCompositeOperation='destination-out';
+   a.drawImage(stamp,period==='sunset'?-6:4,5);a.globalCompositeOperation='source-in';
+   a.fillStyle=period==='dusk'?'#bfe0ff':period==='sunset'?'#ffbc39':'#fff6a9';a.fillRect(0,0,rim.width,rim.height);
+   g.save();g.globalCompositeOperation='screen';g.globalAlpha=period==='dusk'?.34:.53;g.drawImage(rim,-W/2,bottom-H,W,H);g.restore()
+  }
   if(tree(k)){
    sc.globalCompositeOperation='destination-out';
    const R=dawnPaint(387+v).rand;
@@ -323,26 +337,26 @@ const NatureArt=(()=>{
   }
   return {stamp,W,H,bottom,shade:tree(k)?shade:null}
  }
- function cached(o,season){
-  const key=[o.k,o.form,season].join('/');
+ function cached(o,season,period){
+  const key=[o.k,o.form,season,period].join('/');
   if(!cache.has(key)){
    if(cache.size>=56)cache.delete(cache.keys().next().value);
-   cache.set(key,bake(o.k,o.form,season))
+   cache.set(key,bake(o.k,o.form,season,period))
   }
   return cache.get(key)
  }
- function project(c,o,t,season,sun){
-  const {shade,W,H,bottom}=cached(o,season);
+ function project(c,o,t,season,sun,light,period){
+  const {shade,W,H,bottom}=cached(o,season,period);
   const phase=t*1.58-o.x*.008;
   c.save();c.translate(o.x,o.y);c.scale(o.s,o.s);
-  c.transform(.91,.04,-.78+.045*Math.sin(phase),-.39,0,0);
-  c.rotate(o.r*pi/180);c.globalAlpha=.39*sun;
+  c.transform(.91,.04,-light.dx+.045*Math.sin(phase),-light.dy,0,0);
+  c.rotate(o.r*pi/180);c.globalAlpha=(period==='sunset'?.54:.4)*sun;
   c.drawImage(shade,-W/2,bottom-H,W,H);
   c.globalAlpha=.16*sun;c.drawImage(shade,-W/2+3,bottom-H+5,W,H);
   c.restore()
  }
- function draw(c,o,t,season){
-  const {stamp,W,H,bottom}=cached(o,season);
+ function draw(c,o,t,season,period){
+  const {stamp,W,H,bottom}=cached(o,season,period);
   c.save();c.translate(o.x,o.y);c.rotate(o.r*pi/180);c.scale(o.s,o.s);
   if(!rock(o.k)){
    const wind=Math.sin(t*1.6-o.x*.008)+.34*Math.sin(t*3.1+o.y*.02);
