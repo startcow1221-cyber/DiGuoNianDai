@@ -168,6 +168,13 @@ const NatureArt=(()=>{
      path([[u-.01,z],[a-.01,b]],'#fff4cb6c',.009);u=a;z=b
     }
    }
+   if(w>12){
+    for(let i=0;i<5;i++){
+     const a=i*.38-.93,z=-.81+R()*.35;
+     path([[a,z],[a+.23,z-.079],[a+.38,z-.12],[a+.31,z-.052],[a+.15,z+.13],[a+.055,z+.39]],grad(a,z,a+.21,z+.13,['#fff2be55','#5a4d3d0a','#1c20237a']));
+     path([[a,z],[a+.23,z-.079],[a+.38,z-.12]],'#fff1bf96',.014)
+    }
+   }
    for(let n=0;n<(w>12?340:25);n++){
     const u=R()*2-1,z=R()*1.2-1.1;
     const patina=z>-.22+Math.sin(u*7)*.1;
@@ -294,15 +301,48 @@ const NatureArt=(()=>{
   g.save();g.globalCompositeOperation='destination-over';g.globalAlpha=.32;
   g.transform(.84,0,-.25,-.145,0,0);
   g.drawImage(shade,-W/2,bottom-H,W,H);g.restore();
-  return {stamp,W,H,bottom}
+  if(big){
+   g.save();g.globalCompositeOperation='source-atop';
+   const haze=grad(0,-127,0,-4,['#ffdf8036','#ffb33e08','#162d3736']);
+   g.fillStyle=haze;g.fillRect(-W/2,bottom-H,W,H);
+   if(tree(k)&&!frost){
+    const light=dawnPaint(308+v),R=light.rand;
+    for(let n=0;n<105;n++){
+     const x=R()*104-65,y=-118+R()*72;
+     light.glow(g,x,y,2+R()*6,1+R()*4,'#ffeb797c')
+    }
+   }
+   g.restore()
+  }
+  if(tree(k)){
+   sc.globalCompositeOperation='destination-out';
+   const R=dawnPaint(387+v).rand;
+   for(let j=0;j<200;j++){
+    sc.beginPath();sc.ellipse((W/2+R()*106-53)*scale,(H-bottom-118+R()*75)*scale,(1+R()*5)*scale,(2+R()*4)*scale,R()*3,0,TAU);sc.fill()
+   }
+  }
+  return {stamp,W,H,bottom,shade:tree(k)?shade:null}
  }
- function draw(c,o,t,season){
+ function cached(o,season){
   const key=[o.k,o.form,season].join('/');
   if(!cache.has(key)){
    if(cache.size>=56)cache.delete(cache.keys().next().value);
    cache.set(key,bake(o.k,o.form,season))
   }
-  const {stamp,W,H,bottom}=cache.get(key);
+  return cache.get(key)
+ }
+ function project(c,o,t,season,sun){
+  const {shade,W,H,bottom}=cached(o,season);
+  const phase=t*1.58-o.x*.008;
+  c.save();c.translate(o.x,o.y);c.scale(o.s,o.s);
+  c.transform(.91,.04,-.78+.045*Math.sin(phase),-.39,0,0);
+  c.rotate(o.r*pi/180);c.globalAlpha=.39*sun;
+  c.drawImage(shade,-W/2,bottom-H,W,H);
+  c.globalAlpha=.16*sun;c.drawImage(shade,-W/2+3,bottom-H+5,W,H);
+  c.restore()
+ }
+ function draw(c,o,t,season){
+  const {stamp,W,H,bottom}=cached(o,season);
   c.save();c.translate(o.x,o.y);c.rotate(o.r*pi/180);c.scale(o.s,o.s);
   if(!rock(o.k)){
    const wind=Math.sin(t*1.6-o.x*.008)+.34*Math.sin(t*3.1+o.y*.02);
@@ -310,5 +350,5 @@ const NatureArt=(()=>{
   }
   c.drawImage(stamp,-W/2,bottom-H,W,H);c.restore()
  }
- return {variants,has,draw,tree}
+ return {variants,has,draw,tree,project}
 })();
