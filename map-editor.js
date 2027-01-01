@@ -15,8 +15,8 @@ function add(k,x,y,s=1){let o={k,x,y,s,r:0};
   o.w=145;o.h=85
  }if(paths.includes(k))o.points=[[0,0]];if(mines.includes(k))o.amount=[16000,12000,6000,7200,9600][mines.indexOf(k)];doc.items.push(o);return o}
 function create(base){
- doc={version:1,name:base,base,weather:'晴朗',power:50,items:[]};
- if(MapPresets[base]){doc=structuredClone(MapPresets[base]);return}
+ doc={version:1,name:base,base,lighting:'dawn',weather:'晴朗',power:50,items:[]};
+ if(MapPresets[base]){doc=structuredClone(MapPresets[base]);doc.lighting="dawn";return}
  if(base==='洛邑示例'){
  add('出生点',230,810);add('出生点',2170,810);
  let river=add('河流',0,465,1.55);river.points=[[0,0],[380,-30],[760,20],[1040,-120],[1470,-150],[1980,10],[2400,-60]];
@@ -36,7 +36,7 @@ function ground(keep=false){
    t[name].splice(0,t[name].length,...doc.items.filter(o=>o.k===kind).map(o=>[o.x,o.y,o.w*o.s,o.h*o.s]))
   }
  }
- soil=null;t.editorScene=true;t.editorSeason=doc.season;t.editorAutumn=doc.season==='秋景';regionKey=regions();terrain=t;
+ source=litBase=null;soil=null;t.editorScene=true;t.editorSeason=doc.season;t.editorAutumn=doc.season==='秋景';regionKey=regions();terrain=t;
  if(t.seven)t.separateCapital=true;
  brush=mapBrush(c,doc,terrain);bg=paintValley(t,w,h,Math.min(1,3000/w));if(!keep)fit()
 }
@@ -53,15 +53,76 @@ function soilLayer(w,h){
  }
  return soil
 }
-function draw(o,t){brush.draw(o,t)}
+// Cache terrain independently of movable objects. Keep the original terrain resolution.
+let litBase,source;
+const sprites=new Map(),dawn=dawnPaint(91221);
+function sunlit(w,h){
+ if(source===bg)return litBase;
+ const z=Math.min(1,1440/w);
+ const surface=document.createElement('canvas');
+ surface.width=Math.round(w*z);surface.height=Math.round(h*z);
+ const g=surface.getContext('2d',{willReadFrequently:true});
+ g.drawImage(bg,0,0,surface.width,surface.height);
+ if(doc.season!=='冬景'){
+  const soil=g.getImageData(0,0,surface.width,surface.height).data;
+  dawnPaint(91221).meadow(g,surface.width,surface.height,1,soil,true)
+ }
+ litBase=document.createElement('canvas');litBase.width=bg.width;litBase.height=bg.height;
+ const out=litBase.getContext('2d');out.drawImage(bg,0,0);
+ out.globalAlpha=.62;out.drawImage(surface,0,0,bg.width,bg.height);
+ source=bg;return litBase
+}
+function treeLayer(w,h){
+ const el=document.createElement('canvas');el.width=w*2;el.height=h*2;
+ const g=el.getContext('2d',{willReadFrequently:true});g.scale(2,2);g.lineCap=g.lineJoin='round';return g
+}
+function draw(o,t){
+ if(doc.lighting!=='dawn'||!['红枫','阔叶','松树'].includes(o.k)){brush.draw(o,t);return}
+ const {x,y,s,k}=o;
+ if((x+160*s)*zoom+X<0||(x-160*s)*zoom+X>cv.width||(y+60*s)*zoom+Y<0||(y-170*s)*zoom+Y>cv.height)return;
+ const i=Math.abs(Math.round(x*7+y*13))%12;
+ c.save();c.translate(x,y);
+ c.save();c.rotate(.39);dawn.glow(c,25*s,0,56*s,19*s,'#13242788');c.restore();
+ c.transform(.89+(i%4)*.065,0,(i%5-2)*.042,.9+(i%3)*.085,0,0);
+ c.translate(-x,-y);brush.draw(o,t);
+ if(k!=='松树'&&(doc.season==='秋景'||k==='红枫'&&(!doc.season||doc.season==='原景'))){
+  const key=k+i;
+  if(!sprites.has(key)){
+   const a={k,x:96+i*7,y:96,s:1,r:0};
+   sprites.set(key,dawnPaint(91221+i).crown(a,{items:[a],weather:'晴朗',power:50,season:'秋景'},treeLayer,2))
+  }
+  c.translate(x,y);c.rotate(o.r*Math.PI/180);c.scale(s,s);
+  c.transform(1,0,.033*Math.sin(t*1.7-x*.006-y*.0017),1,0,0);
+  c.drawImage(sprites.get(key),-72,-145,144,150)
+ }
+ c.restore()
+}
+function morningLight(t,w,h){
+ const strength=doc.weather==='晴朗'?1:1-doc.power*.008;
+ c.save();c.globalCompositeOperation='screen';
+ c.globalAlpha=strength*.78;
+ dawn.glow(c,0,0,w*.67,h*.73,'#ffad4c5a');
+ const size=Math.min(w,h);
+ c.rotate(.39);
+ for(let j=-4;j<14;j++){
+  const x=w*(.11+.064*j+.09*Math.sin(19*j)),y=size*(j*.105+.035*Math.sin(j*47)+.003*Math.sin(t*.5+j));
+  const len=size*(.24+.12*Math.cos(j*27));
+  dawn.glow(c,x,y,len*1.4,size*.038,'#ffbb4a23');
+  dawn.glow(c,x,y,len,size*.009,'#ffd77b3d');
+  dawn.glow(c,x,y+size*.014,len*.76,size*.003,'#fff1b029')
+ }
+ c.restore()
+}
+
 const priority=o=>brush.priority(o);
 function paint(t,exporting=false){
- const [w,h]=dims[doc.base];c.clearRect(0,0,cv.width,cv.height);c.save();c.translate(X,Y);c.scale(zoom,zoom);c.beginPath();c.rect(0,0,w,h);c.clip();c.drawImage(bg,0,0,w,h);
+ const [w,h]=dims[doc.base];c.clearRect(0,0,cv.width,cv.height);c.save();c.translate(X,Y);c.scale(zoom,zoom);c.beginPath();c.rect(0,0,w,h);c.clip();c.drawImage(doc.lighting==="dawn"?sunlit(w,h):bg,0,0,w,h);
  c.drawImage(soilLayer(w,h),0,0,w,h);
  brush.groundLife(sites,t,{x:X,y:Y,zoom},cv.width,cv.height);
  c.lineJoin=c.lineCap='round';
  for(let o of doc.items.slice().sort((a,b)=>priority(a)-priority(b)||a.y-b.y))draw(o,t);
  brush.wind(terrain.woods,t,{x:X,y:Y,zoom},cv.width,cv.height);
+ if(doc.lighting==="dawn")morningLight(t,w,h);
  if(sel&&!exporting&&!preview){
  c.strokeStyle='#fff2a7';c.lineWidth=2/zoom;c.beginPath();if(sel.w)c.ellipse(sel.x,sel.y,sel.w*sel.s,sel.h*sel.s,0,0,pi*2);else c.arc(brush.position(sel).x,brush.position(sel).y,Math.max(13/zoom,22*sel.s),0,pi*2);c.stroke();
  if(sel.points)brush.trail(sel.points.map(([a,b])=>[a*sel.s+sel.x,b*sel.s+sel.y]),'#fff2a7',2/zoom)
@@ -78,7 +139,7 @@ function habitat(o){
  return wet===need?'':need?' · 建议置于水面':' · 建议移到岸上'
 }
 function refresh(){
- dirty=true;$('name').value=doc.name;$('season').value=doc.season||'原景';$('weather').value=doc.weather;$('power').value=doc.power;
+ dirty=true;$('lighting').value=doc.lighting||'original';$('name').value=doc.name;$('season').value=doc.season||'原景';$('weather').value=doc.weather;$('power').value=doc.power;
  $('title').textContent=doc.base+' · '+dims[doc.base].join('×');
  $('desc').textContent=Object.keys(dims).indexOf(doc.base)<2?'可编辑场景 · 本地草稿':'原版山川 · 选中林地和山丘可调整';
  $('selected').textContent=sel?sel.k+habitat(sel):'笔刷 · '+mode;$('copy').disabled=$('remove').disabled=!sel;
@@ -142,7 +203,7 @@ $('list').onchange=e=>{let i=+e.target.value;tool('选择');sel=doc.items[i];X=c
 $('remove').onclick=()=>{if(!sel)return;let s=snap();doc.items.splice(doc.items.indexOf(sel),1);sel=null;record(s)};
 $('copy').onclick=()=>{if(!sel||doc.items.length>=3000)return;let s=snap();sel=JSON.parse(JSON.stringify(sel));sel.x=clamp(sel.x+45,0,dims[doc.base][0]);doc.items.push(sel);record(s)};
 $('undo').onclick=()=>history(back,future);$('redo').onclick=()=>history(future,back);
-for(let id of ['name','weather','season','power','scale'])$(id).onchange=e=>{let old=snap(),v=e.target.value;if(id==='scale'){if(sel)sel.s=Number(v)/100}else doc[id]=id==='power'?Number(v):v.trim()||doc.base;record(old)};
+for(let id of ['lighting','name','weather','season','power','scale'])$(id).onchange=e=>{let old=snap(),v=e.target.value;if(id==='scale'){if(sel)sel.s=Number(v)/100}else doc[id]=id==='power'?Number(v):v.trim()||doc.base;record(old)};
 $('base').onchange=e=>{let k=e.target.value;if(!k)return;e.target.value='';let old=snap();create(k);ground();tool('选择');record(old)};
 function download(blob,ext){let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=doc.name+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 $('play').onclick=()=>{
@@ -156,7 +217,7 @@ $('play').onclick=()=>{
 $('save').onclick=()=>download(new Blob([snap()],{type:'application/json'}),'.json');
 $('png').onclick=()=>{let prev=[cv.width,cv.height,X,Y,zoom];const [w,h]=dims[doc.base];X=Y=0;zoom=Math.min(1,3200/w);cv.width=w*zoom;cv.height=h*zoom;paint(clock/1000,true);cv.toBlob(b=>download(b,'.png'));[cv.width,cv.height,X,Y,zoom]=prev;dirty=true};
 function valid(d){
- if(!d||d.season!==undefined&&!['原景','春景','夏景','秋景','冬景'].includes(d.season)||d.version!==1||!Object.hasOwn(dims,d.base)||typeof d.name!=='string'||d.name.length>30||!Array.from($('weather').options).some(o=>o.value===d.weather)||!Number.isFinite(d.power)||d.power<0||d.power>100||!Array.isArray(d.items)||d.items.length>3000)return false;
+ if(!d||d.lighting!==undefined&&!["original","dawn"].includes(d.lighting)||d.season!==undefined&&!['原景','春景','夏景','秋景','冬景'].includes(d.season)||d.version!==1||!Object.hasOwn(dims,d.base)||typeof d.name!=='string'||d.name.length>30||!Array.from($('weather').options).some(o=>o.value===d.weather)||!Number.isFinite(d.power)||d.power<0||d.power>100||!Array.isArray(d.items)||d.items.length>3000)return false;
  let n=0;
  return d.items.filter(o=>o?.k==='林地'||o?.k==='山丘').reduce((v,o)=>v+o.w*o.h*o.s**2,0)<=3500000&&d.items.every(o=>o&&(!['林地','山丘'].includes(o.k)||d.relief===true&&[o.w,o.h].every(n=>Number.isFinite(n)&&n>0&&n<=600))&&kinds.includes(o.k)&&[o.x,o.y,o.r,o.s].every(Number.isFinite)&&o.x>=0&&o.y>=0&&o.x<=dims[d.base][0]&&o.y<=dims[d.base][1]&&Math.abs(o.r)<=360&&o.s>=.25&&o.s<=3&&(!mines.includes(o.k)||Number.isInteger(o.amount)&&o.amount>0&&o.amount<=999999)&&(paths.includes(o.k)?Array.isArray(o.points)&&o.points.length>=2&&o.points.length<=2000&&(n+=o.points.length)<=100000&&o.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(v=>Number.isFinite(v)&&Math.abs(v)<=30000)):o.points===undefined))
 }
