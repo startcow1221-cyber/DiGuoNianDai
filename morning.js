@@ -2,9 +2,9 @@
 'use strict';
 const $=q=>document.querySelector(q),view=$('canvas'),c=view.getContext('2d',{alpha:false});
 const W=844,H=390,S=2,pi=Math.PI;
-function layer(w=W,h=H){
+function layer(w=W,h=H,read=false){
  const cv=document.createElement('canvas');cv.width=w*S;cv.height=h*S;
- const g=cv.getContext('2d');g.scale(S,S);g.lineJoin=g.lineCap='round';return g
+ const g=cv.getContext('2d',{willReadFrequently:read});g.scale(S,S);g.lineJoin=g.lineCap='round';return g
 }
 const land=paintValley({empty:true,roads:[],woods:[],ridges:[],fields:[],type:()=> 'grass'},W,H,S);
 const doc={items:[],weather:'晴朗',power:60,season:'秋景'};
@@ -202,6 +202,26 @@ for(const o of moving){
   dot(g,-w*.28,-h*.54,w*.62,h*.34,l>1?'#fff5bddf':l>.74?'#ffce698d':'#ec912d78');
   g.restore()
  }
+ // Place leaf sprays where the painted silhouette meets the sky.
+ const savedSeed=seed;
+ seed=7813+o.x*73+o.y;
+ for(let n=0;n<1300;n++){
+  const x=72+(rand()-.5)*89*o.s,y=145-(26+rand()*61)*o.s;
+  const k=4*(Math.floor(y*S)*288+Math.floor(x*S));
+  if(px[k+3]<185||px[k]<109||px[k+1]<44)continue;
+  const a=rand()*pi*2,dx=Math.cos(a),dy=Math.sin(a);
+  if(px[k+4*(Math.round(dx*9)+Math.round(dy*9)*288)+3]>95)continue;
+  const red=px[k+1]<px[k]*.57,sun=dx+dy<-.34;
+  for(let j=0;j<5;j++){
+   const u=x+dx*j*1.1+rand()*4-2,v=y+dy*j*.94+rand()*4-2;
+   g.save();g.translate(u,v);g.rotate(rand()*2.4-1.2);g.scale(o.s,o.s);
+   g.fillStyle=red?(sun?'#ef762e':'#8a371c'):(sun?'#edaf39':'#995421');
+   g.beginPath();g.moveTo(-2,0);g.quadraticCurveTo(0,-2.6,2.6,0);g.quadraticCurveTo(.2,2.5,-2,0);g.fill();
+   stroke(g,[[-1.55,-.28],[.45,-.94]],sun?'#ffed96bf':'#e19a4588',.5);
+   g.restore()
+  }
+ }
+ seed=savedSeed;
  crowns.set(o,g.canvas)
 }
 // Scatter small lit blades only on grassy terrain, leaving the road and lake clear.
@@ -405,6 +425,37 @@ for(const o of moving){
 }
 // Draw the original animated skiff once; sample its current pose below the waterline.
 const boat=layer(112,98),skiffBrush=mapBrush(boat,doc);
+// Only the skiff is read back. Sample in premultiplied alpha so thin ropes
+// and mast edges fade into the lake rather than leaving a black fringe.
+const mirror=layer(47,30),reflection=mirror.createImageData(94,59);
+// Read the skiff texture once. Reproject it about its waterline each frame.
+let cachedHull;
+function reflectSkiff(x,water,line,time,wind){
+ const width=reflection.width,height=reflection.height,stride=112*S;
+ if(!cachedHull)cachedHull={wind,pixels:boat.getImageData(0,0,stride,98*S).data,line,roll:Math.sin(time*1.7)*.035};
+ const src=cachedHull.pixels,dst=reflection.data,roll=Math.sin(time*1.7)*.035-cachedHull.roll;
+ const phase=time*2.25;
+ for(let y=0;y<height;y++){
+  const depth=y/height,spread=(.38+depth*1.9)*(.85+wind*.26);
+  for(let u=0;u<width;u++){
+   const a=Math.sin(y*.94+phase+u*.086+Math.sin(u*.182-y*.42));
+   const b=Math.sin(y*1.58-phase*.81-u*.124+a*.53);
+   const dx=spread*(a+.63*b),dy=spread*(.85*b-.46*a);
+   const tension=(wind-cachedHull.wind)*Math.min(1,y/16)*Math.max(0,(u-44)/21);
+   const px=(u+9+dx-roll*(y-4)-tension)*S,py=(cachedHull.line-dy-y*.99-roll*(u-47))*S;
+   const ix=Math.floor(px),iy=Math.floor(py),fx=px-ix,fy=py-iy;
+   const k=(iy*stride+ix)*4,m=k+stride*4,j=(y*width+u)*4;
+   const l=src[k+3]*(1-fx)*(1-fy),r=src[k+7]*fx*(1-fy);
+   const p=src[m+3]*(1-fx)*fy,q=src[m+7]*fx*fy,alpha=l+r+p+q;
+   dst[j+3]=alpha*(.79-.56*depth)*(.84+.15*b)*Math.min(1,(height-y)/8);
+   if(alpha<1)continue;
+   const shade=(.77+.08*a)/alpha;
+   for(let n=0;n<3;n++)dst[j+n]=(l*src[k+n]+r*src[k+n+4]+p*src[m+n]+q*src[m+n+4])*shade+6+n*6
+  }
+ }
+ mirror.putImageData(reflection,0,0);
+ c.drawImage(mirror.canvas,x-47,water-.6,94,60)
+}
 function fishingBoat(o,time){
  const g=boat,bob=Math.sin(time)*2*o.s;
  g.clearRect(0,0,112,98);
@@ -459,17 +510,7 @@ function fishingBoat(o,time){
  g.restore();
  const water=o.y+bob+4*o.s;
  c.save();
- // Sample adjacent rows without overlapping translucent edges. The reflected
- // canvas is flipped once, then refracted at distinct depths below the hull.
- c.save();c.translate(o.x,water);c.scale(1,-1);
- const line=68+bob+4*o.s;
- for(let i=0;i<54;i+=2){
-  const swell=Math.sin(i*.47+time*1.7)+.65*Math.cos(i*.8-time*1.4);
-  const dx=(.72+i*.072)*swell;
-  c.globalAlpha=(.62-i*.006)*(.92+.08*Math.cos(i*.67-time*2));
-  c.drawImage(g.canvas,0,(line-2-i+swell*1.15)*S,112*S,2*S,-56+dx,-i-2,112,2.04)
- }
- c.restore();
+ reflectSkiff(o.x,water,68+bob+4*o.s,time,gust);
  c.globalAlpha=1;glow(c,o.x,water,45,6,'#0a242bb9');
  for(let j=0;j<4;j++){
   const p=(time*.34+j*.25)%1;
@@ -563,11 +604,11 @@ for(const i of [4,7,19,24,32,43,49,55,73,84,129,138,164,183,202,213,225,233]){
 }
 for(const [x,y] of [[70,210],[345,217],[319,276],[240,324],[198,151]]){
  for(let i=0;i<7;i++){
-  const u=x+rand()*33-16,v=y+rand()*17-8,r=3+rand()*4;
+  const u=x+rand()*37-18,v=y+rand()*23-11,r=2.5+rand()*4.7;
   dot(fringe,u+.7,v+1,r+1,r*.5,'#15372bb0');
   const leaf=fringe.createLinearGradient(u-r,v-3,u+r,v+2);
-  leaf.addColorStop(0,'#e2d467');leaf.addColorStop(.64,'#94a638');leaf.addColorStop(1,'#465f21');
-  fringe.beginPath();fringe.moveTo(u,v);fringe.ellipse(u,v,r,r*.48,0,.3,6.22);
+  leaf.addColorStop(0,'#dcca73');leaf.addColorStop(.64,'#94a638');leaf.addColorStop(1,'#465f21');
+  fringe.beginPath();fringe.moveTo(u,v);fringe.ellipse(u,v,r,r*.48,.14*Math.sin(i+x),i*1.8,i*1.8+5.94);
   fringe.fillStyle=leaf;fringe.fill();dot(fringe,u-r*.48,v-.8,.87,.4,'#fffbce')
  }
 }
@@ -665,6 +706,51 @@ pool.restore();
 // Cache highlights into the reflection layer. Floating leaves stay above the ripples.
 pool.save();pool.clip(lakePath);pool.globalAlpha=.25;pool.drawImage(surface.canvas,0,0,W,H);pool.restore();
 surface.canvas.width=1;
+// Build a coherent field of wet hollows and sunlit ridges. The mask is
+// derived from the unlit soil so roads, buildings and water keep their materials.
+function meadow(){
+ const g=ground,frame=g.getImageData(0,0,W*S,H*S),px=frame.data;
+ const values=Float32Array.from({length:65536},()=>rand()-.5);
+ function noise(x,y){
+  const a=Math.floor(x),b=Math.floor(y),i=(b&255)*256,j=((b+1)&255)*256;
+  const u=a&255,v=(a+1)&255;
+  x-=a;y-=b;x=x*x*(3-2*x);y=y*y*(3-2*y);
+  return (values[i+u]*(1-x)+values[i+v]*x)*(1-y)+(values[j+u]*(1-x)+values[j+v]*x)*y
+ }
+ const mask=new Uint8Array(W*H);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const k=(y*W*S+x)*S*4;
+  const jitter=noise(x/11,y/9)*12;
+  const edge=Math.min(Math.max(x-178,y-84),Math.hypot(x-574,(y-100)*1.84)-79,
+   Math.hypot(x-208,(y-238)*1.62)-162)+jitter;
+  if(soil[k]>=soil[k+1]||soil[k+2]+21>=soil[k+1]||edge<0)continue;
+  const fade=Math.min(1,edge/24),wet=noise(x/46,y/29),clump=noise(x/14,y/8);
+  mask[y*W+x]=Math.max(1,fade*(121+wet*155+clump*130));
+  for(let v=0;v<S;v++)for(let u=0;u<S;u++){
+   const n=k+4*(v*W*S+u),a=x+u/S,b=y+v/S;
+   const tuft=noise(a/3.6,b/2.1)*17+noise(a/1.8,b)*12;
+   const l=fade*(wet*29+clump*26+tuft+rand()*7-7);
+   px[n]+=l;px[n+1]+=l*.86;px[n+2]+=l*.45-4*fade
+  }
+ }
+ g.putImageData(frame,0,0);
+ for(let i=0;i<1900;i++){
+  const x=rand()*W,y=rand()*H,density=mask[Math.floor(y)*W+Math.floor(x)];
+  if(!density||density<rand()*183)continue;
+  const size=(.32+rand()**3*1.24)*(.79+y/H*.34);
+  glow(g,x+3,y,10*size,2.6*size,'#21341f95');
+  const tilt=rand()*4-2;
+  for(let j=0;j<13;j++){
+   const u=x+(rand()-.5)*10*size,v=y+rand()*2;
+   const h=size*(1+rand()*6),b=(u-x)*.97+tilt+rand()*2-1;
+   g.fillStyle=['#263f21ad','#4d6828de','#839437d9','#aeaf4cca'][j%4];
+   g.beginPath();g.moveTo(u-.72*size,v);g.quadraticCurveTo(u-.4,v-h,u+b,v-h*.82);
+   g.quadraticCurveTo(u+.84*size,v-h*.69,u+.6*size,v);g.fill();
+   if(j%4===0)stroke(g,[[u+b*.55,v-h*.76],[u+b,v-h*.82]],'#ffef93c2',.49)
+  }
+ }
+}
+meadow();
 const wavelets=Array.from({length:490},()=>[46+rand()*331,141+rand()*204,2+rand()*11,rand()*pi*2]);
 // Follow the shoal brush's paths so each wake originates at its fish.
 function wakes(o,time){
@@ -792,7 +878,7 @@ function render(){
  for(const o of moving){
   if(lit&&o.k==='鱼群')wakes(o,t+3.6);
   if(lit&&o.k==='芦苇'){
-   c.save();c.translate(o.x,o.y);c.transform(.76,0,-.13*breeze(o.x,t),.89,0,0);
+   c.save();c.translate(o.x,o.y);c.transform(o.x>120 ? .88 : -.59,0,-.14*breeze(o.x,t),o.x>120?1.06:.71,0,0);
    c.drawImage(sedge.canvas,-52,-55,105,62);c.restore();continue
   }
   if(lit&&o.k==='渔船'){fishingBoat(o,t+3.6);continue}
