@@ -71,9 +71,9 @@ const sun=sky.createLinearGradient(0,130,0,334);
 ['#719193','#efc7a2','#74a7c8','#397c98','#225b72'].forEach((col,i)=>sun.addColorStop(i*.25,col));
 sky.fillStyle=sun;sky.fillRect(0,0,W,H);
 for(let j=0;j<56;j++)glow(sky,rand()*385,139+rand()*87,10+rand()*55,4+rand()*15,'#fff0c494');
-const boat=layer(),forest=layer(),fb=mapBrush(forest,doc);
+const forest=layer(),fb=mapBrush(forest,doc);
 for(const o of moving){
- if(o.k==='渔船')mapBrush(boat,doc).draw(o,0);
+
  if(!['松树','红枫','阔叶','村落'].includes(o.k))continue;
  forest.clearRect(0,0,W,H);fb.draw(o,0);
  shadows.save();shadows.translate(o.x,o.y);shadows.transform(1,0,-1.14,-.52,0,0);
@@ -84,7 +84,7 @@ for(const o of moving){
  }
 }
 shadows.globalCompositeOperation='source-in';shadows.fillStyle='#14252ee6';shadows.fillRect(0,0,W,H);
-sky.save();sky.translate(0,498);sky.scale(1,-1);sky.globalAlpha=.7;sky.drawImage(boat.canvas,0,0,W,H);sky.restore();
+
 glow(sky,126,165,68,112,'#ffbf777a');
 const lakePath=new Path2D(),bank=[];
 // Match the source brush's seeded shoreline, staying inside the reeds.
@@ -383,6 +383,81 @@ for(const o of moving){
  if(!['松树','红枫','阔叶'].includes(o.k))continue;
  glow(shafts,o.x,o.y-48*o.s,53*o.s,51*o.s,'#fffffffc')
 }
+// Draw the original animated skiff once; sample its current pose below the waterline.
+const boat=layer(112,98),skiffBrush=mapBrush(boat,doc);
+function fishingBoat(o,time){
+ const g=boat,bob=Math.sin(time)*2*o.s;
+ g.clearRect(0,0,112,98);
+ skiffBrush.draw({...o,x:56,y:68},time);
+ g.save();g.translate(56,68+bob);g.scale(o.s,o.s);g.rotate(Math.sin(time*1.7)*.035);
+ g.globalCompositeOperation='source-atop';
+ for(let j=0;j<5;j++){
+  const y=-45+j*7,x=9+Math.sqrt(j)*6;
+  const cloth=g.createLinearGradient(0,y-1,0,y+6);
+  cloth.addColorStop(0,'#71351c89');cloth.addColorStop(.52,'#fff7cf4f');cloth.addColorStop(1,'#b06b303d');
+  g.fillStyle=cloth;g.fillRect(-5,y-1,x+8,6.8);
+  stroke(g,[[-5,y+.4],[x,y-1.6]],'#522810bd',.8);
+  stroke(g,[[x,y-2],[x+1.5,y+4]],'#855631aa',.9)
+ }
+ for(let j=0;j<3;j++){
+  const y=-3+j*2.5;
+  stroke(g,[[-31+j*4,y-3],[-19,y],[15,y],[32-j*3,y-5]],'#33190dbc',1.1);
+  stroke(g,[[-31+j*4,y-3.6],[-19,y-.6],[15,y-.6],[32-j*3,y-5.6]],'#ffcb78db',.56)
+ }
+ stroke(g,[[-6.5,-49],[-6.5,-5]],'#ffd792',.7);
+ for(let x=-16;x<=14;x+=5)dot(g,x,-.8,.55,.48,'#edb868');
+ g.restore();
+ const water=o.y+bob+4*o.s;
+ c.save();c.clip(lakePath);
+ for(let i=0;i<59;i++){
+  const dx=(.62+i*.052)*(Math.sin(i*.82+time*3)+.6*Math.sin(i*.51-time*2));
+  c.globalAlpha=(.77-i*.008)*(.91+.09*Math.cos(i*1.6-time*3));
+  c.drawImage(g.canvas,0,(68+bob+4*o.s-i-1)*S,112*S,S,o.x-56+dx,water+i*.86,112,1.12)
+ }
+ c.globalAlpha=1;glow(c,o.x,water,45,6,'#0a242bb9');
+ for(let j=0;j<4;j++){
+  const p=(time*.34+j*.25)%1;
+  c.globalAlpha=.64*(1-p);c.strokeStyle='#ffefc7';c.lineWidth=.8;
+  c.beginPath();c.ellipse(o.x,water-1,34+p*21,3+p*11,0,.1,pi-.2);c.stroke()
+ }
+ c.restore();c.drawImage(g.canvas,o.x-56,o.y-68,112,98)
+}
+// Stagger reeds around the actual bank. Leave the landing and drinking places open.
+const fringe=layer(404,255);
+fringe.translate(0,-105);
+for(let i=0;i<bank.length;i++){
+ const [x,y]=bank[i],a=i*pi/120;
+ if((x>350&&y>179&&y<279)||Math.sin(a*13)+.62*Math.sin(23*a)<.37)continue;
+ glow(fringe,x,y,12,3,'#29321ca6');
+ for(let j=0;j<11;j++){
+  const u=x+rand()*9-4,v=y+rand()*4-1,h=4+rand()**2*18,b=rand()*13-6;
+  const col=['#354725','#738330','#9ba643','#536626'][j%4];
+  fringe.fillStyle=col;fringe.beginPath();fringe.moveTo(u-1,v);
+  fringe.quadraticCurveTo(u+b*.28,v-h,u+b,v-h);fringe.lineTo(u+1,v);fringe.fill();
+  if(j%3===0)stroke(fringe,[[u-.5,v-2],[u+b*.48,v-h*.75],[u+b,v-h]],'#ffe486ac',.52);
+  if(j===4&&h>12){
+   stroke(fringe,[[u,v],[u+b,v-h-5]],'#5b6333',1);
+   stroke(fringe,[[u+b,v-h-4],[u+b*1.25,v-h-10]],'#83441b',2.6);
+   dot(fringe,u+b*1.25-.45,v-h-10,.8,.7,'#ffde87')
+  }
+ }
+}
+// Damp soil, leaf litter and sparse dew near tree roots.
+for(const o of moving.filter(o=>needles.has(o)||crowns.has(o))){
+ for(let i=0;i<76;i++){
+  const x=o.x+(rand()-rand())*56*o.s,y=o.y+(rand()-rand())*20;
+  if(ground.isPointInPath(lakePath,x*S,y*S)||x<0||y<0||x>=W||y>=H)continue;
+  const k=(Math.floor(y*S)*W*S+Math.floor(x*S))*4;
+  if(soil[k]>soil[k+1]+6)continue;
+  ground.save();ground.translate(x,y);ground.rotate(rand()*1.4-.7);
+  const w=.4+rand()**2*2.2;
+  dot(ground,.5,.6,w,.72,'#34231965');
+  dot(ground,0,0,w,.55,i%4?'#b7712dce':'#ffd363e3');
+  if(i%9===0)dot(ground,-.3,-.5,.55,.55,'#fff9cb');
+  ground.restore()
+ }
+}
+const wavelets=Array.from({length:490},()=>[46+rand()*331,141+rand()*204,2+rand()*11,rand()*pi*2]);
 function morningGround(t){
 
  c.save();c.clip(lakePath);
@@ -391,7 +466,18 @@ function morningGround(t){
   const y=i*.5,dx=Math.sin(i*.39+t*2.3)*2.1+Math.sin(i*.14-t*1.7)*1.5;
   c.drawImage(sky.canvas,0,i,800,2,dx,y,400,1.03)
  }
- c.globalAlpha=1;c.drawImage(surface.canvas,0,0,W,H);
+ c.globalAlpha=.76;c.drawImage(surface.canvas,0,0,W,H);
+ c.lineWidth=.64;
+ for(let j=0;j<10;j++){
+  c.beginPath();c.globalAlpha=.22+.16*Math.sin(j*4+t*1.75);
+  c.strokeStyle=j%3?'#fff4d9':'#183f58';
+  for(let k=j;k<wavelets.length;k+=10){
+   const [x,y,w,p]=wavelets[k],phase=p+t*1.75,u=x+Math.sin(phase)*2.8,v=y+Math.cos(phase)*.74;
+   c.moveTo(u,v);c.quadraticCurveTo(u+w*.45,v-1,u+w,v+.3)
+  }
+  c.stroke()
+ }
+ c.globalAlpha=1;
  c.globalCompositeOperation='screen';
  glow(c,119,182,31,68,'#ffa13cba');
  for(let i=0;i<125;i++){
@@ -449,7 +535,9 @@ function render(){
  c.drawImage(lit?ground.canvas:terrain.canvas,0,0,W,H);
  if(lit)morningGround(t);
  c.save();c.beginPath();c.ellipse(209,238,159,93,0,0,pi*2);c.clip();ripples(t);c.restore();
+ if(lit)c.drawImage(fringe.canvas,0,105,404,255);
  for(const o of moving){
+  if(lit&&o.k==='渔船'){fishingBoat(o,t+3.6);continue}
   if(o.k==='鹿'||o.k==='野兔'){if(lit){brush.fauna().pose(o,t+3.6);wildlifeLight(o,t+3.6)}else{animalBrush.fauna().pose(o,t+3.6);brush.draw(o,t+3.6)}continue}
   if(lit&&o.k==='村落')hearth(t);else brush.draw(o,t+3.6);
   if(lit&&needles.has(o)){
