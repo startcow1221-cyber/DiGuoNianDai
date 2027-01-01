@@ -314,7 +314,7 @@ function ruralSites(m){
  sites.reaches=[80,...bridges.map(v=>v+135)].map((lo,i)=>[lo,i<bridges.length?bridges[i]-135:m.L*.90]).filter(([lo,hi])=>hi-lo>130);
  ruralCache.set(m,sites);return sites
 }
-function village(c,i,t,light){
+function village(c,i,t,light,smoke=true){
  const {line,oval,poly,box}=brush(c);
  oval(0,0,103,50,'#b3975755');oval(-12,9,91,32,'#e3bd7766');
  for(let j=0;j<12;j++){
@@ -330,7 +330,7 @@ function village(c,i,t,light){
   poly([[-37,-24],[-21,-46],[18,-46],[37,-28],[30,-22],[-30,-20]],i===2?'#535759':'#724124');
   for(let j=0;j<15;j++)line([[-21+j*2.8,-45],[-35+j*4.8,-25-Math.abs(j-7)*.5]],i===2?(j%2?'#e7edec':'#bccbc9'):(j%2?'#c38a43':'#edbd69'),3);
   line([[-24,-46],[20,-46]],'#6e4a2d',4);
-  if(x<0||!light&&x===5)for(let j=0;j<8;j++){
+  if(smoke&&(x<0||!light&&x===5))for(let j=0;j<8;j++){
    const p=(t*.21+j/8+1)%1;
    c.globalAlpha=.45*(1-p);oval(17+p*29+5*Math.sin(6*p-t),-53-p*77,4+p*12,5+p*6,'#fff4df')
   }
