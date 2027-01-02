@@ -1,5 +1,8 @@
 'use strict';
 // 规则取自各国资料。房间以 0.1 秒为一步，伤害、库存、经验只在服务器结算。
+const morale=require('./morale.js');
+const tactics=require('./formation.js');
+const Cavalry=require('./cavalry.js');
 const {UT,profiles}=require('./realm-rules.json');
 const profile=p=>profiles[p.nation];
 const foot=k=>!!UT[k]&&k!=='worker'&&!UT[k].horse&&!UT[k].ranged&&!UT[k].support;
@@ -51,14 +54,18 @@ function earn(u,xp){
 function prepare(r,friendly){
  for(const u of r.objects.values()){
   u.hit=u.rate=u.speed=u.guard=1;u.helpers=null;u.line=false;u.marked=false;
-  u.still=!u.order&&u.action!=='move';
+  u.still=!u.routing&&!u.order&&u.action!=='move';
   if(u.building)continue;
+  if(u.k!=='worker'){
+   tactics.drill(u,u.p.nation,UT,visit=>r.near(u,104,v=>{if(!v.building&&u.p===v.p)visit(v)}),r.clock);
+   u.guard*=u.drill.guard;u.hit*=u.drill.hit*morale.attack(u);u.speed*=u.drill.speed;u.rate*=u.drill.rate;
+  }
   const n=profile(u.p);
   u.forest=!!n.woods&&(foot(u.k)||u.d.ambush)&&(r.land?r.land.type(u.x,u.y)==='forest':r.opts.tiles[Math.floor(u.y*5/r.opts.size)*5+Math.floor(u.x*5/r.opts.size)]===1);
   if(u.forest){u.hit*=n.woods.hit;u.guard*=n.woods.guard}
   if(u.d.steady&&u.still)u.guard*=u.d.steady;
   if(n.formation&&foot(u.k)){
-   r.near(u,74,v=>{if(v!==u&&v.p===u.p&&foot(v.k))u.line=true});
+   r.near(u,74,v=>{if(v!==u&&!v.routing&&v.p===u.p&&foot(v.k))u.line=true});
    if(u.line)u.guard*=n.formation;
   }
   if(u.d.swarm){
@@ -69,7 +76,7 @@ function prepare(r,friendly){
  }
  // 同兵种光环只取最高级。同盟共享辅助，不共享本国科技。
  for(const u of r.objects.values()){
-  if(u.site)continue;
+  if(u.site||u.routing)continue;
   const {d,p}=u;
   if(d.aura)r.near(u,d.range,v=>{
    if(!friendly(p,v.p))return;
@@ -136,19 +143,22 @@ function attack(r,u,t,friendly){
    hit*=d.siege?2.3*(perk(p,'siegeHit')||1):.48;
    if(d.burns)hit*=t.d.timber?3:1.6;
   }else{
-   if(d.vsHorse&&t.d.horse)hit*=d.vsHorse;
+   if(d.vsHorse&&t.d.horse)hit*=d.vsHorse*(u.tier===3?1.25:1);
    if(d.antiArmor&&t.d.heavy)hit*=d.antiArmor;
    if(d.strike&&!(u.strikeAt>r.clock)){hit*=d.strike.x;u.strikeAt=r.clock+d.strike.every;u.action=d.strike.clip[0]}
    if(u.lurk!=null&&r.clock-u.lurk>=1.5)hit*=1.6;
    if(d.charge){
     if(t.d.ranged)hit*=1.25;
-    if(u.run>=88&&u.lastRun>r.clock-.35&&!(u.chargeAt>r.clock)){
-     u.run=0;u.chargeAt=r.clock+5;
-     if(t.d.stopsCharge){
+    const impact=Cavalry.strike(u,t,UT,r.clock,(radius,visit)=>{
+     r.near(t,radius,v=>{if(!v.building&&!friendly(v.p,p))visit(v)});
+    },v=>v.d.brace&&v.still);
+    if(impact){
+     u.rush=impact.shield?-1:1;
+     if(impact.shield){
       hit*=.6;u.slow=r.clock+1.3;
-      if(t.d.brace&&t.still)harm(t,u,34*2**(t.tier-1));
+      if(impact.braced)harm(impact.shield,u,34*2**(impact.shield.tier-1));
       if(u.hp<=0)return;
-     }else hit*=d.charge;
+     }else hit*=d.charge*(u.tier===3?1.2:1);
     }
    }
   }
@@ -164,6 +174,7 @@ function attack(r,u,t,friendly){
  };
  const pierce=d.pierce||d.piercing;
  const block=t.d.shield&&(d.ranged||u.building)&&!d.siege&&!pierce&&!d.splash&&!d.breaksShield;
+ u.blocked=!!block;
  impact(t,hit*(d.shots||1)*(block?(t.line?.5:t.d.block||.65):1));
  if(d.splash||d.sweep||pierce){
   const dx=t.x-u.x,dy=t.y-u.y;let rear;

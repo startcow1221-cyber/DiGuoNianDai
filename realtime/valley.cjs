@@ -19,18 +19,48 @@ function riverValley(){
   }
   return {type,buildable,river,ridges,woods,bridges};
 }
+function separateTroops(units,footprint,canStep,strength=.52){
+ const bins=new Map(),cell=54;
+ for(const u of units){
+  if(u.hp<=0)continue;
+  const gx=Math.floor(u.x/cell),gy=Math.floor(u.y/cell);
+  const radius=footprint(u);
+  for(let y=gy-1;y<=gy+1;y++)for(let x=gx-1;x<=gx+1;x++){
+   const list=bins.get(x+256*y);
+   if(!list)continue;
+   for(const [v,other] of list){
+    const dx=u.x-v.x,dy=u.y-v.y,min=radius+other;
+    const square=dx*dx+dy*dy;
+    if(square>=min*min)continue;
+    const d=Math.sqrt(square),push=Math.min(6,(min-d)*strength);
+    const ax=d>1e-6?dx/d:Math.cos(u.id),ay=d>1e-6?dy/d:Math.sin(u.id);
+    const ux=u.x+ax*push,uy=u.y+ay*push,vx=v.x-ax*push,vy=v.y-ay*push;
+    if(canStep(u,ux,uy)){u.x=ux;u.y=uy}
+    if(canStep(v,vx,vy)){v.x=vx;v.y=vy}
+   }
+  }
+  const key=Math.floor(u.x/cell)+256*Math.floor(u.y/cell);
+  if(!bins.has(key))bins.set(key,[]);
+  bins.get(key).push([u,radius]);
+ }
+}
+function troopRadius(kind,spec,narrow){
+ const radius=spec?.horse?21:spec?.siege?23:kind==='worker'?10:14;
+ return narrow?radius*.72:radius;
+}
 function battlefieldNav(width,height,terrain=riverValley()) {
-  const size=16, cols=width/size, rows=height/size, count=cols*rows;
+  const size=16, cols=Math.ceil(width/size), rows=Math.ceil(height/size), count=cols*rows;
   const cell=(x,y)=>Math.floor(y/size)*cols+Math.floor(x/size);
   const center=i=>({x:(i%cols+.5)*size,y:(Math.floor(i/cols)+.5)*size});
   const costs=new Float32Array(count), parent=new Int32Array(count);
-  const blocked=new Uint8Array(count),weight=new Float32Array(count);
+  const blocked=new Uint8Array(count),weight=new Float32Array(count),narrow=new Uint8Array(count);
   // 只存第一象限的格距，保留 Math.hypot 的双精度结果和等距时的选路顺序。
   const distances=new Float64Array(count), visited=new Uint16Array(count);
   let search=0;
   for(let i=0;i<count;i++){
     const {x,y}=center(i),kind=terrain.type(x,y);
     blocked[i]=kind==='water'||kind==='rock';
+    narrow[i]=kind==='bridge'||kind==='ford'||kind==='forest';
     weight[i]=kind==='forest'?1.4:1;
     distances[i]=Math.hypot(i%cols,Math.floor(i/cols));
   }
@@ -91,11 +121,18 @@ function battlefieldNav(width,height,terrain=riverValley()) {
     let stop=0;
     if(grid[goal]){
       stop=Infinity;
-      for(let dy=-6;dy<=6;dy++)for(let dx=-6;dx<=6;dx++){
-        const j=goal+dy*cols+dx;
-        if(gx+dx>=0&&gx+dx<cols&&grid[j]===0)stop=Math.min(stop,distance(dx,dy));
+      // 深山或宽河中间的落点可能离岸远超六格。向外逐圈找最近可走格，
+      // 后续方环不可能更近时立即停止，避免每个士兵都搜索整张地图。
+      for(let ring=1;ring<stop&&ring<Math.max(cols,rows);ring++){
+        for(let dy=-ring;dy<=ring;dy++){
+          if(gy+dy<0||gy+dy>=rows)continue;
+          const stride=Math.abs(dy)===ring?1:2*ring;
+          for(let dx=-ring;dx<=ring;dx+=stride){
+            if(gx+dx<0||gx+dx>=cols||grid[goal+dy*cols+dx])continue;
+            stop=Math.min(stop,distance(dx,dy));
+          }
+        }
       }
-      if(!Number.isFinite(stop))stop=0;
     }
     pending=0;
     push(start,min);
@@ -126,6 +163,26 @@ function battlefieldNav(width,height,terrain=riverValley()) {
       const by=crossing&&terrain.bridges.find(v=>Math.abs(v-crossing.y)<64);
       if(by){
         const bx=terrain.river(by),laneY=by+(u.lane-1.5)*26;
+        // Keep the A* bridge choice. A wide formation narrows into four
+        // parallel lanes, then fans out only after clearing the opposite bank.
+        const squad=u.order?.squad||u.squad;
+        if(best===goal&&squad?.g.column&&!terrain.tiger&&!terrain.seven){
+          const dir=Math.sign(x-u.x);
+          const track=by+dir*(laneY-by);
+          const entry={x:bx-dir*172,y:track},exit={x:bx+dir*172,y:track};
+          const clear=(a,b)=>{
+            const n=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/5);
+            for(let j=1;j<=n;j++){
+              const t=j/n,px=a.x+(b.x-a.x)*t,py=a.y+(b.y-a.y)*t;
+              if(!free(u.side,px,py)||!free(u.side,px,a.y+(b.y-a.y)*(j-1)/n)||
+                 !free(u.side,a.x+(b.x-a.x)*(j-1)/n,py))return false;
+            }
+            return true;
+          };
+          if((entry.x-u.x)*dir>0&&(x-exit.x)*dir>0&&
+             clear(u,entry)&&clear(entry,exit)&&clear(exit,{x,y}))
+            return {path:[{x,y},exit,entry],goal,version,x,y};
+        }
         const adjusted=[];
         let valid=true;
         for(let i=0;i<path.length;i++){
@@ -149,12 +206,57 @@ function battlefieldNav(width,height,terrain=riverValley()) {
     }
     return {path,goal,version,x,y};
   }
+  // 大地图长途军令按同队、通行权限及纵列共用中段。只缓存只读坐标，行军时各自消耗路径。
+  // 两端仍独立寻路，无法接上中段（隔山、水或城门）时走各自原路线。
+  const columns=new WeakMap();
+  // 开阔地提前排阵。沿两段检查通行格和斜角，过桥、穿林及绕障仍走原寻路。
+  function openLeg(side,a,b){
+    const steps=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/8);
+    const clear=(x,y)=>free(side,x,y)&&!narrow[cell(x,y)];
+    let x=a.x,y=a.y;
+    for(let i=1;i<=steps;i++){
+      const nx=a.x+(b.x-a.x)*i/steps,ny=a.y+(b.y-a.y)*i/steps;
+      if(!clear(nx,ny)||!clear(nx,y)||!clear(x,ny))return false;
+      x=nx;y=ny;
+    }
+    return true;
+  }
+  function marchRoute(u,x,y){
+    const slot=u.order?.squad||u.squad;
+    const join=slot?.join;
+    if(join&&x===(u.order?.x??u.tx)&&y===(u.order?.y??u.ty)){
+      slot.join=null;
+      if(openLeg(u.side,u,join)&&openLeg(u.side,join,{x,y}))
+        return {path:[{x,y},join],goal:cell(x,y),version,x,y};
+    }
+    if(!slot||slot.g.fighters.length<10||(!terrain.tiger&&!terrain.seven)||
+       Math.hypot(u.x-x,u.y-y)<1200||!free(u.side,x,y))return route(u,x,y);
+    let lanes=columns.get(slot.g);
+    if(!lanes){lanes=new Map();columns.set(slot.g,lanes)}
+    const key=u.side+':'+Math.max(0,Math.min(3,Math.floor(2+slot.side/65)));
+    const base=lanes.get(key);
+    if(base&&base.version===version&&Math.hypot(base.x-x,base.y-y)<420&&Math.hypot(base.sx-u.x,base.sy-u.y)<420){
+      const road=base.path,a=road.length-26,b=25;
+      const enter=route(u,road[a].x,road[a].y);
+      const exit=route({...road[b],side:u.side},x,y);
+      // route 以目标为数组起点，路径尾在脚下。两段起终点都必须与原路径吻合。
+      if(enter.path[0]?.x===road[a].x&&enter.path[0].y===road[a].y&&exit.path[0]?.x===x&&exit.path[0].y===y){
+        const path=exit.path.concat(road.slice(b,a),enter.path);
+        return {path,goal:cell(x,y),version,x,y};
+      }
+    }
+    const own=route(u,x,y);
+    if(own.path.length>65&&own.path[0]?.x===x&&own.path[0].y===y){
+      lanes.set(key,{version,x,y,sx:u.x,sy:u.y,path:own.path.slice()});
+    }
+    return own;
+  }
   function move(u,x,y,step){
     x=Math.max(8,Math.min(width-8,x));y=Math.max(8,Math.min(height-8,y));
     step/=weight[cell(u.x,u.y)];
     let r=u.route;
     if(!r||r.version!==version||r.goal!==cell(x,y)||Math.hypot(x-r.x,y-r.y)>6)
-      r=u.route=route(u,x,y);
+      r=u.route=marchRoute(u,x,y);
     while(r.path.length){
       const p=r.path.at(-1), dx=p.x-u.x,dy=p.y-u.y,d=Math.hypot(dx,dy);
       if(d<2 || (d<14 && r.path.length>1 && free(u.side,u.x,r.path.at(-2).y) && free(u.side,r.path.at(-2).x,u.y))){r.path.pop();continue}
@@ -166,11 +268,7 @@ function battlefieldNav(width,height,terrain=riverValley()) {
     }
     u.vx=u.vy=0;return true;
   }
-  function separate(units){
-    const bins=new Map();
-    function shift(u,dx,dy){
-      if(free(u.side,u.x+dx,u.y+dy)){u.x+=dx;u.y+=dy}
-    }
+  function separate(units,types){
     for(const u of units){
       if(!free(u.side,u.x,u.y)){
         // 新建筑完工或出生点落在建筑内，移到最近空地。
@@ -182,24 +280,13 @@ function battlefieldNav(width,height,terrain=riverValley()) {
           if(free(u.side,u.x,u.y))break;
         }
       }
-      const key=Math.floor(u.x/24)+256*Math.floor(u.y/24);
-      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
-        const near=bins.get(key+i+256*j);
-        if(!near)continue;
-        for(const v of near){
-          const dx=u.x-v.x,dy=u.y-v.y,d=Math.hypot(dx,dy);
-          if(d>=20)continue;
-          const f=(20-d)*.17, a=d?dx/d:Math.cos(u.id),b=d?dy/d:Math.sin(u.id);
-          shift(u,a*f,b*f);shift(v,-a*f,-b*f);
-        }
-      }
-      if(!bins.has(key))bins.set(key,[]);
-      bins.get(key).push(u);
     }
+    separateTroops(units,u=>troopRadius(u.k,types[u.k],['bridge','ford'].includes(terrain.type(u.x,u.y))),
+      (u,x,y)=>free(u.side,x,y),.27);
   }
   return {sync,move,separate,free};
 }
 
 
 
-module.exports={riverValley,battlefieldNav,layout:{"WORLD_W":3328,"WORLD_H":1536,"PLAYER_BASE":[["hq",3,10],["house",1,9],["house",1,12],["goldvault",2,13],["grainvault",2,8],["barracks",6,9],["rangeCamp",3,8],["stable",6,11],["academy",4,7],["wall",7,7],["wall",7,8],["gate",7,9],["wall",7,10],["wall",7,11],["wall",7,12],["tower",8,8],["tower",8,11],["ballista",8,10],["beacon",6,7]],"ENEMY_BASE":[["hq",22,5],["house",24,5],["house",24,3],["goldvault",23,2],["grainvault",23,7],["barracks",19,5],["rangeCamp",20,6],["stable",21,4],["academy",21,8],["wall",18,3],["wall",18,4],["gate",18,5],["wall",18,6],["wall",18,7],["tower",17,4],["tower",17,7],["ballista",17,5]],"RESOURCE_NODES":[{"ore":"copper","gx":5,"gy":11,"kind":"gold"},{"ore":"copper","gx":20,"gy":4,"kind":"gold"},{"ore":"grain","gx":4,"gy":9,"kind":"food"},{"ore":"grain","gx":21,"gy":6,"kind":"food"},{"ore":"silver","gx":8,"gy":4,"kind":"gold"},{"ore":"silver","gx":17,"gy":11,"kind":"gold"},{"ore":"harvest","gx":8,"gy":13,"kind":"food"},{"ore":"harvest","gx":17,"gy":2,"kind":"food"},{"ore":"gold","gx":11,"gy":9,"kind":"gold"},{"ore":"gold","gx":14,"gy":6,"kind":"gold"},{"ore":"harvest","gx":10,"gy":4,"kind":"food"},{"ore":"harvest","gx":15,"gy":11,"kind":"food"}],"TW":128,"TH":96,"posts":[{"kind":"mine","name":"金脉","art":"goldmine","bonus":"共 1200 金 · 每秒 +2","landmark":"山麓","x":1050,"y":205,"duration":6,"owner":null,"claim":null,"progress":0},{"kind":"mine","name":"金脉","art":"goldmine","bonus":"共 1200 金 · 每秒 +2","landmark":"山麓","x":2278,"y":1331,"duration":6,"owner":null,"claim":null,"progress":0},{"kind":"food","name":"粮仓","art":"grainvault","bonus":"共 1200 粮 · 每秒 +2","landmark":"河湾","x":1360,"y":1416,"duration":6,"owner":null,"claim":null,"progress":0},{"kind":"food","name":"粮仓","art":"grainvault","bonus":"共 1200 粮 · 每秒 +2","landmark":"河湾","x":1968,"y":120,"duration":6,"owner":null,"claim":null,"progress":0},{"kind":"watch","name":"望楼","art":"beacon","bonus":"照亮渡口周边","landmark":"桥畔","x":1460,"y":550,"duration":6,"owner":null,"claim":null,"progress":0},{"kind":"watch","name":"望楼","art":"beacon","bonus":"照亮渡口周边","landmark":"桥畔","x":1868,"y":986,"duration":6,"owner":null,"claim":null,"progress":0},{"kind":"relic","name":"遗迹","art":"academy","bonus":"一次 +120 金、60 粮","landmark":"古道","x":1500,"y":112,"duration":3,"owner":null,"claim":null,"progress":0},{"kind":"relic","name":"遗迹","art":"academy","bonus":"一次 +120 金、60 粮","landmark":"古道","x":1828,"y":1424,"duration":3,"owner":null,"claim":null,"progress":0},{"kind":"camp","name":"流民营","art":"house","bonus":"救援 1 名农夫","landmark":"林外","x":1010,"y":1435,"duration":3,"owner":null,"claim":null,"progress":0},{"kind":"camp","name":"流民营","art":"house","bonus":"救援 1 名农夫","landmark":"林外","x":2318,"y":101,"duration":3,"owner":null,"claim":null,"progress":0}]}};
+module.exports={riverValley,battlefieldNav,separateTroops,troopRadius,layout:{"WORLD_W":3328,"WORLD_H":1536,"PLAYER_BASE":[["hq",3,10],["house",1,9],["house",1,12],["goldvault",2,13],["grainvault",2,8],["barracks",6,9],["rangeCamp",3,8],["stable",6,11],["academy",4,7],["wall",7,7],["wall",7,8],["gate",7,9],["wall",7,10],["wall",7,11],["wall",7,12],["tower",8,8],["tower",8,11],["ballista",8,10],["beacon",6,7]],"ENEMY_BASE":[["hq",22,5],["house",24,5],["house",24,3],["goldvault",23,2],["grainvault",23,7],["barracks",19,5],["rangeCamp",20,6],["stable",21,4],["academy",21,8],["wall",18,3],["wall",18,4],["gate",18,5],["wall",18,6],["wall",18,7],["tower",17,4],["tower",17,7],["ballista",17,5]],"RESOURCE_NODES":[{"ore":"copper","gx":5,"gy":11,"kind":"gold"},{"ore":"copper","gx":20,"gy":4,"kind":"gold"},{"ore":"grain","gx":4,"gy":9,"kind":"food"},{"ore":"grain","gx":21,"gy":6,"kind":"food"},{"ore":"silver","gx":8,"gy":4,"kind":"gold"},{"ore":"silver","gx":17,"gy":11,"kind":"gold"},{"ore":"harvest","gx":8,"gy":13,"kind":"food"},{"ore":"harvest","gx":17,"gy":2,"kind":"food"},{"ore":"gold","gx":11,"gy":9,"kind":"gold"},{"ore":"gold","gx":14,"gy":6,"kind":"gold"},{"ore":"harvest","gx":10,"gy":4,"kind":"food"},{"ore":"harvest","gx":15,"gy":11,"kind":"food"}],"TW":128,"TH":96,"posts":[{"kind":"mine","name":"金脉","art":"goldmine","bonus":"共 1200 金 · 每秒 +2","landmark":"山麓","x":1050,"y":205,"duration":6,"owner":null,"claim":null,"progress":0},{"kind":"mine","name":"金脉","art":"goldmine","bonus":"共 1200 金 · 每秒 +2","landmark":"山麓","x":2278,"y":1331,"duration":6,"owner":null,"claim":null,"progress":0},{"kind":"food","name":"粮仓","art":"grainvault","bonus":"共 1200 粮 · 每秒 +2","landmark":"河湾","x":1360,"y":1416,"duration":6,"owner":null,"claim":null,"progress":0},{"kind":"food","name":"粮仓","art":"grainvault","bonus":"共 1200 粮 · 每秒 +2","landmark":"河湾","x":1968,"y":120,"duration":6,"owner":null,"claim":null,"progress":0},{"kind":"watch","name":"望楼","art":"beacon","bonus":"照亮渡口周边","landmark":"桥畔","x":1460,"y":550,"duration":6,"owner":null,"claim":null,"progress":0},{"kind":"watch","name":"望楼","art":"beacon","bonus":"照亮渡口周边","landmark":"桥畔","x":1868,"y":986,"duration":6,"owner":null,"claim":null,"progress":0},{"kind":"relic","name":"遗迹","art":"academy","bonus":"一次 +120 金、60 粮","landmark":"古道","x":1500,"y":112,"duration":3,"owner":null,"claim":null,"progress":0},{"kind":"relic","name":"遗迹","art":"academy","bonus":"一次 +120 金、60 粮","landmark":"古道","x":1828,"y":1424,"duration":3,"owner":null,"claim":null,"progress":0},{"kind":"camp","name":"流民营","art":"house","bonus":"救援 1 名农夫","landmark":"林外","x":1010,"y":1435,"duration":3,"owner":null,"claim":null,"progress":0},{"kind":"camp","name":"流民营","art":"house","bonus":"救援 1 名农夫","landmark":"林外","x":2318,"y":101,"duration":3,"owner":null,"claim":null,"progress":0}]}};

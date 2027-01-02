@@ -1,5 +1,6 @@
 /* Build a self-contained static release. Originals remain available for editing. */
 const fs=require('node:fs'),crypto=require('node:crypto'),sharp=require('sharp');
+require('./build-solo.cjs');
 const dir='mobile';
 fs.mkdirSync(dir+'/static',{recursive:true});
 function emit(name,ext,bytes){
@@ -27,15 +28,16 @@ function emit(name,ext,bytes){
    const data=Buffer.concat([Buffer.from(JSON.stringify(sizes)+'\n'),...parts]);packed+=data.length;
    art[id]=emit('art-'+id,'bin',data);
  }
+ const scoreFiles=Object.fromEntries(['valley','melee'].map(k=>[k,emit(k,'mp3',fs.readFileSync('assets/audio/'+k+'.mp3'))]));
  let html=fs.readFileSync('index.html','utf8');
  const scripts=[],styles=[];
- html=html.replace(/<script src="((?:nations\/)?[\w-]+\.js)(?:\?[^"]*)?"><\/script>/g,(_,file)=>{scripts.push(file);return ''})
+ html=html.replace(/<script src="((?:(?:nations|realtime)\/)?[\w-]+\.js)(?:\?[^"]*)?"><\/script>/g,(_,file)=>{scripts.push(file);return ''})
  .replace(/<link rel="stylesheet" href="([\w-]+\.css)">/g,(_,file)=>{styles.push(file);return ''});
-if(scripts.filter(f=>!f.startsWith('nations/')).length!==6||styles.length!==2)throw Error('check page dependencies');
+if(scripts.filter(f=>!f.startsWith('nations/')).length!==19||styles.length!==2)throw Error('check page dependencies');
  const script=emit('game','js',scripts.map(f=>fs.readFileSync(f,'utf8')).join('\n;\n'));
  const css=emit('style','css',styles.map(f=>fs.readFileSync(f,'utf8')).join('\n'));
  html=html.replace('</head>',`<link rel="stylesheet" href="${css}"><script defer src="${script}" onerror="document.addEventListener('DOMContentLoaded',()=>{document.getElementById('artProgress').textContent='下载失败，请刷新重试'})"></script>
-<script>window.artPacks=${JSON.stringify(art)}</script></head>`);
+<script>window.scoreFiles=${JSON.stringify(scoreFiles)};window.artPacks=${JSON.stringify(art)}</script></head>`);
  fs.writeFileSync(dir+'/index.html',html);
  console.log({total,packed,script,css,art});
 })().catch(e=>{console.error(e);process.exitCode=1});

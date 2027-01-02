@@ -1,12 +1,12 @@
-troop("xizi","溪子弩手","射程最远 · 破重甲",[112,50,318,56,6,2,222,88,1.75],{antiArmor:1.45,breaksShield:true,flat:true,post:true,relic:"arrows"});
-troop("juezhang","蹶张士","单发最重 · 穿透两人",[140,122,276,42,8,2,285,118,2.8],{antiArmor:1.45,pierce:true,breaksShield:true,flat:true,relic:"arrows"});
+troop("xizi","溪子弩手","射程最远 · 破重甲",[112,76,350,56,6,2,222,88,1.65],{antiArmor:1.45,breaksShield:true,flat:true,post:true,relic:"arrows"});
+troop("juezhang","蹶张士","重矢穿透两人",[140,148,276,42,8,2,285,118,2.8],{antiArmor:1.45,pierce:true,breaksShield:true,flat:true,relic:"arrows"});
 troop("smith","冶匠","周围步兵和弩兵攻击 +10%",[115,0,135,72,0,1,108,44,1.4],{act:["forge",1.4],aura:{who:["foot","bolt"],hit:[1.1,1.2,1.4]}});
 
 nation("hanguo",{
  name:"韩国",crest:"韩",era:"战国",leader:"xizi",
  colors:{color:"#5b6b2f",light:"#ffe3a0",cloth:"#6a7c3a",dark:"#28351a",hud:"#56682e"},
  points:["溪子远射","蹶张穿甲","冶匠砺兵","阳翟通商"],
- help:"韩弩兵增伤 8%。溪子弩手射得最远，蹶张士一箭能穿透两人，冶匠让周围步兵和弩兵增伤 10%。",
+ help:"韩弩兵增伤 8%。溪子弩手射程 350，在弓弩中最远，蹶张士一箭能穿透两人，冶匠让周围步兵和弩兵增伤 10%。",
  foe:"qin",online:true,
  bonus:{hit:{who:"bolt",x:1.08}},
  bolts:true,

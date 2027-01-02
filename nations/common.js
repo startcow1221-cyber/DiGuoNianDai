@@ -34,7 +34,7 @@ function structure(id,cat,hp,cost,desc,rules={}){
  Structures[id]={hp,cat,scale:({hq:1.35,barracks:1.1,wall:.76,house:.85,trap:.55,barricade:.58})[id]||.94,cost,desc,...rules};
 }
 structure("hq",null,2600,{gold:0},"训练农夫 · 保护王宫",{range:235,dmg:21,rate:1.05});
-structure("house","eco",280,{gold:150},"人口上限 +5",{pop:5,timber:true});
+structure("house","eco",280,{gold:150},"人口容量 +10",{pop:10,timber:true});
 structure("grainvault","eco",420,{gold:160},"每秒 +0.4 粮 · 有限",{income:{food:.4}});
 structure("goldvault","eco",430,{gold:180},"每秒 +0.4 金 · 有限",{income:{gold:.4}});
 structure("vault","eco",360,{gold:195},"本国特色生产");

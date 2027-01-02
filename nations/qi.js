@@ -1,12 +1,12 @@
-troop("jiji","技击士","每 6 秒一次重击",[248,43,41,94,17,1,170,70,.8],{strike:{every:6,x:1.8,clip:["bash",.7],text:"技击"},relic:"blade",post:true});
-troop("shore","海防射手","长弓远射 · 迟滞骑兵",[96,31,252,76,3,1,155,60,1.3],{hobble:{time:.9,who:"horse"},relic:"bow",field:true,post:true});
+troop("jiji","技击士","每 6 秒一次重击",[248,53,41,94,17,1,170,70,.8],{strike:{every:6,x:2.25,clip:["bash",.7],text:"技击"},relic:"blade",post:true});
+troop("shore","海防射手","长弓远射 · 迟滞骑兵",[96,37,252,76,3,1,155,60,1.3],{hobble:{time:1.15,who:"horse"},relic:"bow",field:true,post:true});
 troop("porter","盐运役","周围射手与投石车攻速 +15%",[110,0,130,74,0,1,95,40,1.3],{act:["weigh",1.4],aura:{who:"ranged",rate:[1.15,1.22,1.3]}});
 
 nation("qi",{
  name:"齐国",crest:"齐",era:"战国",leader:"jiji",
  colors:{color:"#176b6b",light:"#ffdf9a",cloth:"#1f7470",dark:"#0b3036",hud:"#1d5a80"},
  points:["技击重击","海防远射","鱼盐富国","斩敌得金"],
- help:"齐技击士每 6 秒一次重击，增伤 80%。海防射手射中骑兵可使其减速，盐运役让周围射手与投石车攻速加快 15%。",
+ help:"齐技击士每 6 秒一次重击，造成 2.25 倍伤害。海防射手射中骑兵可使其减速，盐运役让周围射手与投石车攻速加快 15%。",
  foe:"qin",online:true,
  bonus:{gather:1.1},
  troops:["jiji","shore","porter"],

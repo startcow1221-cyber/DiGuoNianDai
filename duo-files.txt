@@ -1,3 +1,5 @@
+assets/audio/melee.mp3
+assets/audio/valley.mp3
 assets/buildings/academy.png
 assets/buildings/ballista.png
 assets/buildings/barracks.png
@@ -305,6 +307,17 @@ nations/yan.js
 nations/yuan.js
 nations/zhao.js
 navigation.js
+realtime/cavalry.js
+realtime/formation.js
+realtime/march-controller.js
+tiger-art.js
+seven-art.js
+realtime/pass.js
+realtime/seven.js
 realm.js
+realtime/maps.js
+map-presets.js
+map-brush.js
+solo-engine.js
 valley.js
 war-ui.js

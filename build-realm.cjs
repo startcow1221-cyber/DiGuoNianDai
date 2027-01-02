@@ -32,4 +32,4 @@ const nav=fs.readFileSync('navigation.js','utf8');
 const layout=Function(section('const TW =','let terrain=')+section('const PLAYER_BASE','// ==================== DOM')+
  'return {WORLD_W,WORLD_H,PLAYER_BASE,ENEMY_BASE,RESOURCE_NODES,TW,TH}')();
 layout.posts=Function('WORLD_W','WORLD_H',section('const fieldKinds=','const supplied=')+'return frontier();')(layout.WORLD_W,layout.WORLD_H);
-fs.writeFileSync('realtime/valley.cjs',nav+'\nmodule.exports={riverValley,battlefieldNav,layout:'+JSON.stringify(layout)+'};\n');
+fs.writeFileSync('realtime/valley.cjs',nav+'\nmodule.exports={riverValley,battlefieldNav,separateTroops,troopRadius,layout:'+JSON.stringify(layout)+'};\n');

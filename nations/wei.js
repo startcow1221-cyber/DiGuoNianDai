@@ -1,12 +1,12 @@
-troop("wuzu","魏武卒","重甲前锋 · 不受迟滞",[392,48,44,66,38,2,226,92,1.1],{heavy:true,steadfast:true,rush:true,post:true,relic:"spear"});
+troop("wuzu","魏武卒","重甲前锋 · 不受迟滞",[515,54,44,62,51,2,241,98,1.1],{heavy:true,steadfast:true,rush:true,post:true,relic:"spear"});
 troop("cangtou","苍头","便宜 · 同伴越多打得越狠",[106,14,32,94,2,1,46,18,.8],{swarm:[70,.06,3],rush:true,relic:"blade"});
-troop("fenji","奋击","每 7 秒一次冲阵重击",[210,50,42,98,11,2,186,76,.9],{strike:{every:7,x:1.9,clip:["onslaught",.82],text:"奋击"},relic:"blade"});
+troop("fenji","奋击","每 7 秒一次冲阵重击",[210,58,42,98,11,2,186,76,.9],{strike:{every:7,x:2.2,clip:["onslaught",.82],text:"奋击"},relic:"blade"});
 
 nation("wei",{
  name:"魏国",crest:"魏",era:"战国",leader:"wuzu",
  colors:{color:"#7c4a22",light:"#ffe6b4",cloth:"#92602f",dark:"#2b180c",hud:"#7c4a22"},
  points:["武卒重装","苍头成群","奋击破阵","平籴足食"],
- help:"魏盾兵、重甲兵和武卒生命多 8%。武卒不受迟滞，苍头便宜，身边同伴越多打得越狠，奋击每 7 秒一次冲阵，伤害 1.9 倍。",
+ help:"魏盾兵、重甲兵和武卒生命多 8%。武卒不受迟滞，苍头便宜，身边同伴越多打得越狠，奋击每 7 秒一次冲阵，伤害 2.2 倍。",
  foe:"qin",online:true,
  bonus:{hp:{who:["infantry","guard","wuzu"],x:1.08}},
  troops:["wuzu","cangtou","fenji"],

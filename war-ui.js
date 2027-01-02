@@ -109,3 +109,87 @@
  scroll.getContext("2d").drawImage(scene,0,0,960,480);
  document.querySelector(".campaignBody").prepend(scroll);
 })();
+
+// 农夫派工列表使用原生滚动。滑块独立于列表，矿量刷新时不重建，也不参与逐帧绘制。
+(()=>{
+ const body=document.getElementById("panelBody");
+ const rail=document.createElement("div"),thumb=document.createElement("span");
+ rail.className="laborRail";
+ rail.hidden=true;
+ rail.tabIndex=0;
+ rail.setAttribute("role","scrollbar");
+ rail.setAttribute("aria-label","派工列表滚动");
+ rail.setAttribute("aria-controls",body.id);
+ rail.append(thumb);
+ body.after(rail);
+
+ let list=null,frame=0,range=0,travel=0,drag=null;
+ function position(){
+   if(rail.hidden)return;
+   const ratio=Math.max(0,Math.min(1,body.scrollTop/range));
+   thumb.style.transform="translate(-50%,"+ratio*travel+"px)";
+   rail.setAttribute("aria-valuenow",Math.round(ratio*100));
+ }
+ function measure(){
+   frame=0;
+   const h=body.clientHeight;
+   range=body.scrollHeight-h;
+   rail.hidden=!list||!h||range<=0;
+   body.classList.toggle("laborOverflow",!rail.hidden);
+   if(rail.hidden){drag=null;return}
+   const track=h-12;
+   const size=Math.min(track*0.8,Math.max(32,track*h/body.scrollHeight));
+   travel=track-size;
+   rail.style.top=body.offsetTop+6+"px";
+   rail.style.left=body.offsetLeft+body.clientWidth-rail.offsetWidth+"px";
+   rail.style.height=track+"px";
+   thumb.style.height=size+"px";
+   position();
+ }
+ function schedule(){
+   if(!frame)frame=requestAnimationFrame(measure);
+ }
+ const resize=new ResizeObserver(schedule);
+ function watch(){
+   const next=body.querySelector(".laborList");
+   if(next===list)return;
+   list=next;
+   resize.disconnect();
+   if(list){
+     resize.observe(body);
+     resize.observe(list);
+     schedule();
+   }else{
+     rail.hidden=true;
+     drag=null;
+     body.classList.remove("laborOverflow");
+   }
+ }
+ new MutationObserver(watch).observe(body,{childList:true});
+ watch();
+ body.addEventListener("scroll",position,{passive:true});
+
+ function move(e){
+   if(!drag||drag.id!==e.pointerId)return;
+   body.scrollTop=(e.clientY-drag.origin)*range/travel;
+   position();
+ }
+ rail.addEventListener("pointerdown",e=>{
+   if(e.button!==0||drag)return;
+   e.preventDefault();
+   const box=thumb.getBoundingClientRect();
+   const grab=e.clientY>=box.top&&e.clientY<=box.bottom?e.clientY-box.top:box.height/2;
+   drag={id:e.pointerId,origin:rail.getBoundingClientRect().top+grab};
+   rail.setPointerCapture(e.pointerId);
+   move(e);
+ });
+ rail.addEventListener("pointermove",move);
+ rail.addEventListener("lostpointercapture",()=>{drag=null});
+ rail.addEventListener("keydown",e=>{
+   const delta={ArrowDown:48,ArrowUp:-48,PageDown:body.clientHeight,PageUp:-body.clientHeight,Home:-range,End:range}[e.key];
+   if(delta==null)return;
+   e.preventDefault();
+   e.stopPropagation();
+   body.scrollTop+=delta;
+ });
+})();

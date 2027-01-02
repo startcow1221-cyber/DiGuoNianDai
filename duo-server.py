@@ -57,7 +57,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
     def do_GET(self):
         name=urlsplit(self.path).path[1:] or 'index.html'
-        if opt.mobile and (name=='index.html' or re.fullmatch(r'static/(game|style|art-[a-z]+)\.[a-f0-9]{16}\.(js|css|bin)',name)):
+        if opt.mobile and (name=='index.html' or re.fullmatch(r'static/(game|style|art-[a-z]+|valley|melee)\.[a-f0-9]{16}\.(js|css|bin|mp3)',name)):
             path=root/'mobile'/name
             if not path.is_file():
                 return self.send_error(404)

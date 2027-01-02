@@ -3,7 +3,17 @@ const frames=new Map();
 // Same pixel budget as the original 150 full canvases. Remove transparent
 // margins, keeping the world anchor and extra space for long weapons and falls.
 const pixelBudget=150*192*184;
-let framePixels=0;
+let framePixels=0,paintBudget=Infinity,paintFrame=0;
+function beginFrame(crowded){
+ paintFrame++;
+ paintBudget=crowded?4:Infinity;
+}
+function touch(key,c){
+ if(c.usedFrame!==paintFrame){
+  c.usedFrame=paintFrame;frames.delete(key);frames.set(key,c);
+ }
+ return c;
+}
 // 其他国家每个动作的画面范围由 放进游戏.cjs 量好，写在 人物边界.json。没量过的用整张画布。
 function bounds(v,motion){
  const box=boxes[v.side+"_"+v.role]?.[motion];
@@ -31,11 +41,24 @@ function sprite(side,role,tier,motion,elapsed,r=1,team=-1){
  const n=loop?Math.floor(progress*count)%count:Math.min(count-1,Math.floor(progress*count));
  // A single closed-eye frame every third breath; share all the other poses.
  const blink=motion==="idle"&&n===count-1&&Math.floor(progress)%3===2;
- const base=id+":"+team+":"+motion+(blink?"blink":n);
+ const prefix=id+":"+team+":"+motion,base=prefix+(blink?"blink":n);
  // On a resolution drop, keep using larger poses until their normal eviction.
  // Never magnify a lower resolution pose when zooming back in.
  const key=base+(r===1?"":r===.75||frames.has(base+"s")?"s":"xs");
- if(frames.has(key)){const hit=frames.get(key);frames.delete(key);frames.set(key,hit);return hit}
+ const hit=frames.get(key);
+ if(hit)return touch(key,hit);
+ // 同帧大量新动作首次出现时，优先复用同兵种、同队色、同动作的相邻姿势。
+ // 首次出现的兵种仍立即绘制。只影响画面，不影响移动、射击或伤害结算。
+ if(paintBudget<=0){
+  const suffix=key.slice(base.length);
+  for(let step=1;step<=3;step++){
+   for(const offset of [-step,step]){
+    const next=prefix+(loop?(n+offset+count)%count:n+offset)+suffix;
+    const pose=frames.get(next);if(pose)return touch(next,pose);
+   }
+  }
+ }
+ const start=paintBudget===Infinity?0:performance.now();
  const [left,top,w,h]=bounds(v,motion);
  const c=document.createElement("canvas");c.width=w*r;c.height=h*r;
  c.leftPx=left;c.topPx=top;c.worldWidth=w;c.worldHeight=h;
@@ -46,7 +69,8 @@ function sprite(side,role,tier,motion,elapsed,r=1,team=-1){
    const oldest=frames.keys().next().value,old=frames.get(oldest);
    framePixels-=old.width*old.height;frames.delete(oldest);
  }
- frames.set(key,c);return c;
+ if(paintBudget!==Infinity)paintBudget-=performance.now()-start;
+ return touch(key,c);
 }
 function icon(canvas,side,role,tier,team=-1){
  const model=models.get(side.toUpperCase()+"_"+role+"_L"+tier);if(!model)return;
@@ -55,4 +79,4 @@ function icon(canvas,side,role,tier,team=-1){
  g.translate(canvas.width*(role==="banner"?.36:.48),canvas.height*.94);g.scale(s,s);paint(g,uniformColors[team]?{...model.v,uniform:uniformColors[team]}:model.v,"idle",.1);
 }
 const has=(side,role,motion)=>!!models.get(side.toUpperCase()+"_"+role+"_L1")&&Object.hasOwn(models.get(side.toUpperCase()+"_"+role+"_L1").actions,motion);
-return {sprite,icon,has,uniformColors};
+return {sprite,icon,has,uniformColors,beginFrame};

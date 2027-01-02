@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>帝国战争 · 古代 RTS</title>
+<title>征战沙场 · 古代 RTS</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 100%; height: 100%; overflow: hidden; font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
     background: #1b1916; color: #f3ead8; user-select: none; }
-  #game { display: block; width: 100%; height: 100%; cursor: default; }
+  #game { position:relative; display: block; width: 100%; height: 100%; cursor: default; }
   #game.grabbing { cursor: grabbing; }
   #game.building { cursor: crosshair; }
 
@@ -99,26 +99,47 @@
 <span id="artProgress">整备战场</span>
 <div id="loading">正在整备战场…<small id="loadPct" role="status"></small><button id="retryArt" hidden>重新加载</button><button id="cancelLoad">返回菜单</button></div>
 
-<div id="start">
-  <h1>帝国战争</h1>
-  <div class="sub">双桥河谷　·　选择阵营</div>
-  <div id="picker">
-    <div id="duel">
-      <button class="banner" data-slot="me"><small>我方</small><strong></strong><canvas class="leader" width="240" height="180"></canvas><ul></ul></button>
-      <button class="banner" data-slot="foe"><small>对手</small><strong></strong><canvas class="leader" width="240" height="180"></canvas><ul></ul></button>
+<div id="start" class="homeMenu">
+  <h1>征战沙场</h1>
+  <button id="homeScreen" type="button" aria-pressed="false">横屏全屏</button>
+  <p id="homeScreenNotice" role="status" hidden></p>
+  <nav id="mainModes" aria-label="游戏模式"><button id="soloSetup">古代战场</button><button id="ally">联机大厅</button><button id="story">战役征程</button></nav>
+  <section id="soloRoom" aria-label="古代战场备战">
+    <div class="rHall">
+      <header><strong>古代战场</strong><span>单机对战</span><button id="prepBack">返回首页</button></header>
+      <div class="rSetup">
+        <section id="picker" class="rRoster">
+          <div class="rHead"><b>将士名册</b><span>席位</span><span>国家</span><span>队伍</span><span>出生点</span><span>状态</span></div>
+          <div class="rList">
+            <div class="rSeat" style="--who:#52caff">
+              <div class="rCaptain"><em>1</em><canvas id="soloMeArt" width="108" height="108"></canvas><span>我方</span></div>
+              <span>玩家</span><select id="soloMe" aria-label="我方国家"></select><span>独立</span><span>1 号</span><small class="ok">就绪</small>
+            </div>
+            <div class="rSeat" style="--who:#ff645e">
+              <div class="rCaptain"><em>2</em><canvas id="soloFoeArt" width="108" height="108"></canvas><span>电脑</span></div>
+              <select id="soloLevel" aria-label="电脑难度"><option value="easy">简单</option><option value="normal">普通</option><option value="hard">困难</option><option value="hell">地狱</option></select>
+              <select id="soloFoe" aria-label="电脑国家"></select><span>独立</span><span>2 号</span><small class="ok">就绪</small>
+            </div>
+          </div>
+          <div class="rBrief"><b>玩家 1　电脑 1</b><span>全员就绪</span></div>
+        </section>
+        <aside id="soloRules">
+          <b><select id="soloField" aria-label="单机地图"><option value="">双桥河谷</option><option>虎牢关</option><option>七雄争霸</option><option>九州逐鹿</option><option value="import">导入地图…</option></select> <button id="soloExpand" data-act="expandMap" type="button" aria-expanded="false">放大</button></b>
+          <div class="rGrid soloMapFrame"><canvas id="soloMap" width="420" height="194" aria-label="双桥河谷地图预览"></canvas></div>
+          <div class="rRules">
+            <label>资源<select id="soloRich"><option value="1">标准 ×1</option><option value="1.5">丰饶 ×1.5</option><option value="2">富庶 ×2</option></select></label>
+            <small id="levelHint" aria-live="polite"></small>
+          </div>
+        </aside>
+      </div>
+      <footer><small>主城失守即判负</small><button id="btnStart" class="rGold">开战</button></footer>
     </div>
-    <div id="realms" role="group" aria-label="选择国家"></div>
-  </div>
-  <div id="levels" role="group" aria-label="选择难度">
-    <button data-level="easy">初战</button><button data-level="normal" aria-pressed="true">标准</button><button data-level="hard">百战</button>
-  </div>
-  <div id="levelHint"></div>
-  <div id="modeRow"><button id="btnStart">遭遇战</button><button id="ally">联机对战</button><button id="story">战役征程</button></div>
+  </section>
   <div class="start-note">双桥河谷 · 点对岸自动寻桥 · 林中减速减视野 · 摧毁敌方王宫获胜</div>
 </div>
 
 <dialog id="campaign" aria-label="双桥河谷战役">
- <header><div><strong id="storyTitle"></strong><small id="rankDetail"></small></div><button id="backStart">返回选国</button></header>
+ <header><div><strong id="storyTitle"></strong><small id="rankDetail"></small></div><button id="backStart">返回</button></header>
  <div class="campaignBody"><nav id="chapters"></nav><section id="brief"></section></div>
  <footer><select id="supplyChoice" aria-label="出征准备"></select><button id="launch">开始战役</button></footer>
 </dialog>
@@ -133,7 +154,7 @@
   <button id="cameraMode" class="fieldControl">全景</button>
   <button id="screenMode" class="fieldControl" title="全屏" aria-label="全屏"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 8V2H8M12 2H18V8M18 12V18H12M8 18H2V12"/></svg></button>
   <button class="hud-btn" id="fold" aria-controls="panel" aria-expanded="true" title="收起军令栏">收起军令栏</button>
-  <button class="hud-btn" id="btnSound" title="开关音效">音效:开</button>
+  <button class="hud-btn" id="btnSound" title="开关音乐和音效">音效:开</button>
   <button class="hud-btn" id="btnAgainTop" title="重开">重开</button>
   <button class="hud-btn" id="btnPause" title="暂停">暂停</button>
 </div>
@@ -179,7 +200,8 @@
   <h2 id="breakTitle">战局暂停</h2>
   <p id="missionHelp">双桥河谷　·　摧毁敌方王宫获胜</p>
   <div class="ordersHelp">选战斗兵，点移动再点小地图问号。驻留 3 秒搜遗迹、救流民，6 秒占金脉、粮仓或望楼。敌我同场停产，失守可夺回。<br>驻桥 8 秒夺补给，交战时停发。先拆关门和外围楼台，削弱王宫。投石车停稳 1.6 秒后开火。<br>盾兵自动挡箭。<span id="nationHelp"></span>长矛兵用警戒拒骑，骑兵直冲射手，弩兵破重甲。<br>单指拖动看战场，双指缩放。双击士兵选中同类，再点「推进」和目标位置，部队会沿途攻击。<br>点小地图切换视角，拖动可巡视。连点军营可轮换步、射、骑和攻城营地。选农夫点受损建筑，每修复 10 生命花 1 金。选建筑后切到建造栏可拆除。</div>
-  <label>音效音量<input type="range" id="volume" min="0" max="100" value="70"></label>
+  <label>总音量<input type="range" id="volume" min="0" max="100" value="70"></label>
+  <label>背景音乐<input type="range" id="musicVolume" min="0" max="100" value="45"></label>
   <label>画面模式<select id="quality"><option value="auto">均衡</option><option value="low">省电</option><option value="high">清晰</option></select></label>
   <button id="leaveStory" hidden>退出本关，返回战役</button><button id="resume">继续战斗</button>
 </dialog>
@@ -223,7 +245,16 @@
 <button id="closeRoom">返回</button>
 </dialog>
 
-<script src="navigation.js?v=crowd1"></script>
+<script src="navigation.js?v=crowd2"></script>
+<script src="realtime/cavalry.js"></script>
+<script src="realtime/morale.js"></script>
+<script src="realtime/formation.js"></script>
+<script src="realtime/march-controller.js"></script>
+<script src="realtime/pass.js"></script>
+<script src="realtime/seven.js"></script>
+<script src="tiger-art.js"></script>
+<script src="seven-art.js"></script>
+<script src="ground-renderer.js"></script>
 <script src="valley.js"></script>
 <script src="nations/common.js"></script>
 <script src="nations/qin.js"></script>
@@ -241,6 +272,10 @@
 <script src="nations/qing.js"></script>
 <script src="battle-art.js?v=nations1"></script>
 <script src="war-ui.js"></script>
+<script src="realtime/maps.js"></script>
+<script src="map-presets.js"></script>
+<script src="map-brush.js"></script>
+<script src="solo-engine.js"></script>
 <script src="realm.js"></script>
 <script src="game.js?v=nations1"></script>
 </body>

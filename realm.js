@@ -24,7 +24,7 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
  const root=document.createElement('dialog');root.id='realm';
  root.innerHTML=`<section id="rView"></section><div id="rNotice" role="status" hidden></div>`;
  document.body.append(root);
- const view=$('rView'),col=i=>colors[i],marker=i=>'<i style="background:'+col(i)+'"></i>';
+ const view=$('rView'),palette=i=>room?.people[i]?.color??i,col=i=>colors[palette(i)],marker=i=>'<i style="background:'+col(i)+'"></i>';
  const types={human:'真人',easy:'初战',normal:'标准',hard:'百战'};
  const nations=Object.fromEntries(Object.values(roster).map(f=>[f.id,f.name])),teamName=t=>t==='N'?'独立':t==='A'||t==='B'?t+'队':t;
  const safeName=n=>/^[a-zA-Z]{1,16}$/.test(n||'')?n:'';
@@ -42,12 +42,54 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
  function opts(values,current){
   return Object.entries(values).map(([v,label])=>'<option value="'+v+'" '+(String(current)===v?'selected':'')+'>'+label+'</option>').join('');
  }
+ const colorNames=['天青','朱红','金黄','松绿','藤紫','橙金','桃红','月白'];
+ function colorControl(p){
+  const others=new Set(room.people.filter(q=>q.i!==p.i&&q.colorChoice>=0).map(q=>q.colorChoice));
+  const options=colorNames.map((name,i)=>'<option value="'+i+'" '+(p.colorChoice===i?'selected ':'')+(others.has(i)?'disabled':'')+'>'+name+(others.has(i)?'（已选）':'')+'</option>');
+  return '<select data-op="color" data-i="'+p.i+'" aria-label="席位 '+(p.i+1)+' 颜色"><option value="-1">推荐色</option>'+options.join('')+'</select>';
+ }
  const select=(op,values,v,i='',disabled=false)=>'<select aria-label="'+op+i+'" data-op="'+op+'" data-i="'+i+'" '+(disabled?'disabled':'')+'>'+opts(values,v)+'</select>';
- const isRiver=()=>room.opts.field==='valley',mapW=()=>isRiver()?valley.width:room.opts.size,mapH=()=>isRiver()?valley.height:room.opts.size;
+ const scene=()=>room?.opts?.scene;
+ const seven=()=>room.opts.field==='seven',tiger=()=>room.opts.field==='tiger',isRiver=()=>room.opts.field==='valley',mapW=()=>scene()?WarMaps.sizes[scene().base][0]:tiger()?6400:isRiver()?valley.width:room.opts.size,mapH=()=>scene()?WarMaps.sizes[scene().base][1]:tiger()?4800:isRiver()?valley.height:room.opts.size;
  function spawn(n){
-  if(isRiver())return valley.starts[n-1];
+  if(scene()){let p=WarMaps.starts(scene())[n-1];return [p.x/mapW(),p.y/mapH()]}
+  if(seven())return radial(n-1,.398);
+  if(tiger()){const [x,y]=tigerPass().starts[n-1];return [x/6400,y/4800]}if(isRiver())return valley.starts[n-1];
   const a=Math.PI*(1+(n-1)/4);
   return [.5+.398*Math.cos(a),.5+.398*Math.sin(a)];
+ }
+ const fields={plain:'自制地图',seven:'七雄争霸',tiger:'虎牢关',realm:'九州逐鹿',valley:'双桥河谷'};
+ const socketUrl=()=> (location.protocol==='https:'?'wss://':'ws://')+location.host+'/duo/live';
+ function directory(){
+  if(!root.open)root.showModal();
+  view.innerHTML='<div class="rDirectory"><header><h2>联机大厅</h2><button data-act="back">返回</button></header>'+
+   '<form id="rSearch"><input aria-label="房间口令" placeholder="输入好友房间口令" maxlength="11" required><button>加入</button></form>'+
+   '<div class="rDirectoryActions"><button data-act="refresh">刷新</button><button class="rGold" data-act="create">创建房间</button></div>'+
+   '<div id="rRooms" aria-live="polite">正在查找公开房间…</div></div>';
+  $('rSearch').onsubmit=e=>{
+   e.preventDefault();
+   const code=e.currentTarget.querySelector('input').value.trim();
+   if(!/^K[0-9a-f]{10}$/.test(code))return note('请填写 K 开头的完整口令');
+   enter(code);
+  };
+  const target=$('rRooms'),ws=new WebSocket(socketUrl(),'kingdoms-v1');
+  const timer=setTimeout(()=>{if(target.isConnected)target.textContent='大厅连接超时，请刷新';ws.close()},5000);
+  ws.onopen=()=>ws.send(JSON.stringify({op:'directory'}));
+  ws.onerror=()=>{clearTimeout(timer);if(target.isConnected)target.textContent='大厅暂不可用，请刷新'};
+  ws.onmessage=e=>{
+   const list=JSON.parse(e.data).directory;
+   clearTimeout(timer);ws.close();
+   if(!target.isConnected)return;
+   target.textContent=list?.length?'':'暂无公开房间';
+   for(const r of list||[]){
+    const row=document.createElement('div');row.className='rPublicRoom';
+    const title=document.createElement('strong');title.textContent=(safeName(r.host)||'玩家')+'的房间'+(r.locked?' · 密码房':'');
+    const map=document.createElement('span');map.textContent=(fields[r.field]||fields.realm)+' · '+r.filled+'/'+r.total;
+    const join=document.createElement('button');join.textContent=r.filled<r.total?'加入':'已满';
+    join.disabled=r.filled>=r.total;join.onclick=()=>enter(r.code);
+    row.append(title,map,join);target.append(row);
+   }
+  };
  }
  function hall(){
   mapOpen=false;token=key();
@@ -60,14 +102,19 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
    <form id="rForm"><label>主将昵称<input id="rName" required autocomplete="off" maxlength="16" pattern="[a-zA-Z]{1,16}" placeholder="英文或拼音，如 XiaoLong" value="${safeName(read('realmName',true))}"></label>
    <label>出战国家${select('choose',nations,faction())}</label>
    <label>房间口令<input id="rCode" maxlength="11" placeholder="留空创建，或填入口令" value="${code}"></label>
+   <label id="rPasswordRow" ${code?'':'hidden'}>房间密码<input id="rPassword" type="password" maxlength="16" autocomplete="off" placeholder="密码房填写"></label>
    <div class="rLine"><button type="button" data-act="back">返回</button><button class="rGold" id="rEnter">${code?'加入房间':'创建房间'}</button></div></form>
    <small>仅限 1–16 位英文字母，房内昵称不能重复</small></div>`;
-  $('rCode').oninput=()=>$('rEnter').textContent=$('rCode').value?'加入房间':'创建房间';
+  $('rCode').oninput=()=>{
+   const joining=!!$('rCode').value.trim();
+   $('rEnter').textContent=joining?'加入房间':'创建房间';
+   $('rPasswordRow').hidden=!joining;
+  };
   $('rForm').onsubmit=e=>{
    e.preventDefault();const name=$('rName').value,code=$('rCode').value.trim();
    if(!safeName(name))return note('请使用英文字母或无声调拼音');
    if(code&&!/^K[0-9a-f]{10}$/.test(code))return note('请使用 K 开头的完整口令');
-   write('realmName',name,true);token=key();connect(code,name,view.querySelector('select').value);
+   write('realmName',name,true);token=key();connect(code,name,view.querySelector('select').value,code?$('rPassword').value:'');
   };
   if(reason)note(reason);
  }
@@ -88,27 +135,84 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
   if(sock?.readyState===1)send({op:'leave'});clear();
  }
  root.oncancel=e=>{e.preventDefault();leave()};
- function connect(code,name,nation){
+ function chooseMap(ok,fail){
+  const file=document.createElement('input');file.type='file';file.accept='.json';
+  file.onchange=async()=>{
+   const f=file.files[0];if(!f)return;
+   try{if(f.size>8000000)throw Error('地图文件过大');ok(WarMaps.prepare(JSON.parse(await f.text())).custom)}
+   catch(e){fail('地图无法使用 · '+e.message)}
+  };file.click()
+ }
+ const choice=$('soloField');
+ let ownMap=null;
+ function remember(d){
+  ownMap=d;let option=choice.querySelector('[value=own]');
+  if(!option){option=new Option('','own');choice.add(option)}
+  option.textContent=d.name+' · 自制';
+ }
+ try{const last=read('battle-map-v1',true);if(last)remember(WarMaps.prepare(JSON.parse(last)).custom)}catch{}
+ const soloMap=()=>choice.value==='own'?ownMap:MapPresets[choice.value];
+ function previewSolo(){
+  const d=soloMap(),cv=$('soloMap');
+  cv.parentElement.style.aspectRatio=d?WarMaps.sizes[d.base].slice(0,2).join(' / '):'420 / 194';
+  if(!d){cv.width=420;cv.height=194;delete cv.dataset.painted;$('soloSetup').click();return}
+  const [w,h]=WarMaps.sizes[d.base],ctx=cv.getContext('2d');
+  cv.height=Math.round(420*h/w);ctx.drawImage(mapLayer(WarMaps.land(d),w,h,540/w,true),0,0,420,cv.height);
+  WarMaps.starts(d).slice(0,2).forEach(({x,y},i)=>{
+   ctx.fillStyle=colors[i];ctx.beginPath();ctx.arc(x*420/w,y*cv.height/h,14,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='#102820';ctx.font='bold 18px serif';ctx.textAlign='center';ctx.fillText(i+1,x*420/w,y*cv.height/h+6)
+  });cv.dataset.painted='true'
+ }
+ choice.onchange=()=>{
+  if(choice.value==='import'){
+   choice.value=choice.dataset.last||'';
+   return chooseMap(d=>{remember(d);choice.value=choice.dataset.last='own';previewSolo()},alert)
+  }
+  choice.dataset.last=choice.value;previewSolo()
+ };
+ function localSocket(){
+  const url=URL.createObjectURL(new Blob(['('+soloEngine.toString()+')()'],{type:'text/javascript'}));
+  const worker=new Worker(url);URL.revokeObjectURL(url);
+  const ws={local:true,readyState:1,send:data=>worker.postMessage(data),close(){worker.terminate();ws.readyState=3}};
+  worker.onmessage=e=>ws.onmessage?.(e);
+  worker.onerror=()=>{if(sock===ws){clear();alert('本地地图运行失败，请检查地图文件')}};
+  queueMicrotask(()=>ws.onopen());return ws
+ }
+ $('btnStart').addEventListener('click',e=>{
+  const d=soloMap();if(!d)return;
+  e.stopImmediatePropagation();token=key();connect('','Player',$('soloMe').value,'',d)
+ },true);
+ function connect(code,name,nation,password,local=null){
   quitting=false;
   if(!root.open)root.showModal();
   if(!room)view.innerHTML='<div class="rEntry"><h2>正在入营…</h2><button data-act="back">取消</button></div>';
-  const ws=sock=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/duo/live','kingdoms-v1');
+  const ws=sock=local?localSocket():new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/duo/live','kingdoms-v1');
   loading=false;
   const decode=realmDecoder();
-  ws.onopen=()=>ws.send(JSON.stringify({op:'enter',code,token,name,nation,stream:1}));
+  ws.onopen=()=>{
+   send({op:'enter',code,token,name,nation,password,stream:1});
+   if(local){
+    const level=$('soloLevel').value;
+    send({op:'scene',v:local});send({op:'kind',i:1,v:level==='hell'?'hard':level});
+    send({op:'difficulty',v:level});send({op:'nation',i:1,v:$('soloFoe').value});
+    send({op:'spot',i:0,v:1});send({op:'spot',i:1,v:2});send({op:'rich',v:+$('soloRich').value});send({op:'start'})
+   }
+  };
   ws.onmessage=e=>{
    if(sock!==ws)return;
    const m=JSON.parse(e.data);
-   if(m.fatal){clear();enter(code,m.fatal);return}
+   if(m.fatal){clear();if(local)alert(m.fatal);else enter(code,m.fatal);return}
+   if(m.text&&local&&!room?.started){clear();alert(m.text);return}
    if(m.text)note(m.text);
    if(m.seat!=null){
-    seat=m.seat;retries=0;write('realm-'+m.code,token);
+    seat=m.seat;retries=0;if(local)return;write('realm-'+m.code,token);
     history.replaceState({},'','#realm='+m.code);
    }
    if(m.lobby){
-    room=m.lobby;
+    if(m.lobby.opts.sameScene)m.lobby.opts.scene=room?.opts.scene;
+    room=m.lobby;if(local&&!room.started)return;
 
-    if(room.people[seat]?.name)write('realmName',room.people[seat].name,true);
+    if(!local&&room.people[seat]?.name)write('realmName',room.people[seat].name,true);
     if(!room.started){
      lobby();
      clearTimeout(preload);
@@ -136,17 +240,17 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
   const r=room,host=!seat,me=r.people[seat],human=r.people.filter(p=>p.kind==='human').length;
   const old=view.querySelector('.rList')?.scrollTop||0,aside=view.querySelector('aside')?.scrollTop||0;
   const waiting=r.people.filter(p=>p.kind==='human'&&(!p.online||p.i&&!p.ready)).length;
-  const count=r.opts.field==='valley'?2:8;
+  const count=scene()?WarMaps.starts(scene()).length:seven()?7:isRiver()?2:8,historic=seven()&&r.opts.mode==='historic';
   const line=p=>{
    const bot=p.kind!=='human',vacant=!bot&&!p.name;
    const status=!p.i?'房主':bot?'就绪':!p.online?p.name?'离线':'空席':p.ready?'已准备':'未准备';
    return `<div class="rSeat ${vacant?'vacant':''}" style="--who:${col(p.i)}">
-    <div class="rCaptain"><em>${p.i+1}</em>${vacant?'':`<canvas width="108" height="108" data-portrait="${p.nation}"></canvas>`}
+    <div class="rCaptain"><em>${p.i+1}${p.i===seat||host&&bot?colorControl(p):''}</em>${vacant?'':`<canvas width="108" height="108" data-portrait="${p.nation}"></canvas>`}
      <span>${vacant?'等待加入':bot?'电脑 '+String.fromCharCode(65+p.i):title(p)}</span></div>
     ${select('kind',types,p.kind,p.i,!host||!p.i||!!p.name)}
-    ${select('nation',nations,p.nation,p.i,p.i!==seat&&!(host&&bot))}
+    ${historic?select('origin',Object.fromEntries(kingdoms.map((v,i)=>[i+1,v+'国'])),p.spot,p.i,!host):select('nation',nations,p.nation,p.i,p.i!==seat&&!(host&&bot))}
     ${select('team',{N:'独立',A:'A队',B:'B队'},p.team,p.i,!host)}
-    <select data-op="spot" data-i="${p.i}" aria-label="席位${p.i+1}出生点" ${p.i===seat||host&&bot?'':'disabled'}>
+    <select data-op="spot" data-i="${p.i}" aria-label="席位${p.i+1}出生点" ${!historic&&(p.i===seat||host&&bot)?'':'disabled'}>
     <option value="0">随机</option>${Array.from({length:count},(_,i)=>'<option value="'+(i+1)+'" '+(p.spot===i+1?'selected':r.people.some(t=>t.spot===i+1)?'disabled':'')+'>'+(i+1)+'号</option>').join('')}</select>
     <small class="${bot||p.online&&(!p.i||p.ready)?'ok':''}">${status}</small></div>`;
   };
@@ -159,41 +263,53 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
      <div class="rList">${r.people.map(line).join('')}</div>
      <div class="rBrief"><b>真人 ${human}　电脑 ${r.people.length-human}</b><span>${waiting?'等待 '+waiting+' 人加入或准备':'全员就绪'}</span></div>
     </section>
-    <aside class="${mapOpen?'mapOpen':''}"><b>${select('field',{realm:'九州逐鹿',valley:'双桥河谷'},r.opts.field||'realm','',!host)} <button data-act="expandMap" aria-expanded="${mapOpen}">${mapOpen?'收起':'放大'}</button></b>
+    <aside class="${mapOpen?'mapOpen':''}"><b>${select('field',{...(scene()?{chosen:'自制地图'}:{}),seven:'七雄争霸',tiger:'虎牢关',realm:'九州逐鹿',valley:'双桥河谷',...(host?{...(ownMap?{own:'本机自制图'}:{}),import:'导入地图…'}:{})},scene()?'chosen':r.opts.field||'realm','',!host)} <button data-act="expandMap" aria-expanded="${mapOpen}">${mapOpen?'收起':'放大'}</button></b>
      <div class="rGrid ${isRiver()?"riverGrid":""}"><canvas width="420" height="420" aria-label="战场出生点预览"></canvas>
-      ${(isRiver()?[]:r.opts.tiles).map((v,i)=>'<button aria-label="地块'+(i+1)+' '+['平地','林地','丘陵'][v]+'" data-tile="'+i+'" '+(host?'':'disabled')+'></button>').join('')}</div>
-     <small>${isRiver()?'北石桥 · 南木桥':(host?'点格切换':'地形')+' · 平地 / 林 / 丘'}</small>
+      ${(scene()||isRiver()||tiger()||seven()?[]:r.opts.tiles).map((v,i)=>'<button aria-label="地块'+(i+1)+' '+['平地','林地','丘陵'][v]+'" data-tile="'+i+'" '+(host?'':'disabled')+'></button>').join('')}</div>
+     <small>${scene()?'<span id="sceneTitle"></span>':seven()?select('mode',{free:'自由 · 13 国',historic:'历史 · 战国七雄'},r.opts.mode||'free','',!host):tiger()?'北栈道 · 中攻关 · 南浅滩':isRiver()?'北石桥 · 南木桥':(host?'点格切换':'地形')+' · 平地 / 林 / 丘'}</small>
      <div class="rRules">
-      <label>人数${select('size',Object.fromEntries(Array.from({length:count-1},(_,i)=>[i+2,i+2+' 人'])),r.people.length,'',!host)}</label>
-      <label>尺寸${isRiver()?'<span>3328 × 1536</span>':select('map',{4200:'紧凑 4200',5400:'辽阔 5400',6600:'超大 6600'},r.opts.size,'',!host)}</label>
+      <label>人数${select('size',Object.fromEntries(Array.from({length:count-1},(_,i)=>[i+2,i+2+' 人'])),r.people.length,'',!host||historic)}</label>
+      <label>尺寸${scene()?mapW()+" × "+mapH():tiger()?'<span>6400 × 4800</span>':isRiver()?'<span>3328 × 1536</span>':select('map',{4200:'紧凑 4200',5400:'辽阔 5400',6600:'超大 6600'},r.opts.size,'',!host)}</label>
+      <label>停战${select('truce',{0:'立即开战',300:'5 分钟',600:'10 分钟'},r.opts.truce??0,'',!host)}</label>
+      <label>胜负${select('victory',{hq:'摧毁主城',buildings:'摧毁全部建筑'},r.opts.victory??'hq','',!host)}</label>
       <label>资源${select('rich',{'1':'标准 ×1','1.5':'丰饶 ×1.5','2':'富庶 ×2'},r.opts.rich,'',!host)}</label>
      </div>
     </aside>
    </div>
-   <footer><small>${host?'切换席位可增减电脑，改配置后需重新准备':'可自选国家，队伍由房主安排'}<br>独立可协商结盟 · 每方上限 120 人口</small>
+   <footer>${host?'<button data-act="setPassword">'+(r.opts.locked?'密码房 · 修改':'设置密码')+'</button>':''}<small>${host?'切换席位可增减电脑，改配置后需重新准备':'可自选国家，队伍由房主安排'}<br>独立可协商结盟 · 民房 +10 人口</small>
     <button data-act="copy">复制邀请</button><button class="rGold" data-act="${host?'start':'ready'}">${host?'开战':me.ready?'取消准备':'准备'}</button></footer></div>`;
   view.querySelectorAll('[data-portrait]').forEach(canvas=>{
    const f=canvas.dataset.portrait;
-   BattleArt.icon(canvas,f,roster[f].leader,3,+canvas.closest('.rSeat').querySelector('[data-op=spot]').dataset.i);
+   BattleArt.icon(canvas,f,roster[f].leader,3,palette(+canvas.closest('.rSeat').querySelector('[data-op=spot]').dataset.i));
   });
   const art=view.querySelector('.rGrid canvas'),g=art.getContext('2d');
-  const sig=mapW()+":"+count+":"+r.opts.tiles.join('');
-  if(previewKey!==sig){previewKey=sig;previewMap=isRiver()?valley.paint():paintValley(realmLandscape(r.opts),mapW(),mapH(),540/mapW())}
-  if(isRiver())art.height=194;
-  g.drawImage(previewMap,0,0,420,art.height);
+  if(scene())$('sceneTitle').textContent=scene().name+' · '+scene().weather;
+  const sig=JSON.stringify(scene())+r.opts.field+":"+mapW()+":"+count+":"+r.opts.tiles.join('');
+  if(previewKey!==sig){previewKey=sig;previewMap=scene()?mapLayer(WarMaps.land(scene()),mapW(),mapH(),540/mapW(),true):isRiver()?valley.paint():paintValley(seven()?sevenLand(room.opts):tiger()?tigerPass():realmLandscape(r.opts),mapW(),mapH(),540/mapW())}
+  art.height=scene()?Math.round(420*mapH()/mapW()):tiger()?315:isRiver()?194:420;if(scene())art.parentElement.style.aspectRatio=mapW()+' / '+mapH();
+  if(tiger())art.style.setProperty("aspect-ratio","4 / 3");
+  g.drawImage(previewMap,0,0,420,art.height);if(tiger()){g.fillStyle="#fff3b6";g.font="bold 27px serif";g.textAlign="center";g.fillText("關",210,165)}
+  if(seven()){g.textAlign='center';g.fillStyle='#442715';g.font='bold 25px serif';g.fillText('洛邑',210,218)}
   g.fillStyle='#213c2b35';g.fillRect(0,0,420,420);
   g.textAlign='center';g.textBaseline='middle';g.font='bold 29px sans-serif';
   Array.from({length:count},(_,i)=>i+1).forEach(n=>{
    const p=r.people.find(t=>t.spot===n);
    const [u,v]=spawn(n),x=u*420,y=v*art.height;
    g.beginPath();g.arc(x,y,21,0,Math.PI*2);g.fillStyle=p?col(p.i):"#fff2d1";g.fill();
-   g.lineWidth=5;g.strokeStyle='#17312f';g.stroke();g.fillStyle='#172925';g.fillText(n,x,y+2);
+   g.lineWidth=5;g.strokeStyle='#17312f';g.stroke();g.fillStyle='#172925';g.fillText(historic?kingdoms[n-1]:n,x,y+2);
   });
   view.querySelector('.rList').scrollTop=old;view.querySelector('aside').scrollTop=aside;
  }
  root.onchange=e=>{
   const {op,i}=e.target.dataset;if(!room||!op)return;
-  send({op,i:Number(i),v:['map','rich','size','spot'].includes(op)?Number(e.target.value):e.target.value});
+  if(op==='field'&&e.target.value==='own'&&ownMap){
+   e.target.value=scene()?'chosen':room.opts.field;return send({op:'scene',v:ownMap})
+  }
+  if(op==='field'&&e.target.value==='import'){
+   e.target.value=scene()?'chosen':room.opts.field;
+   return chooseMap(v=>{remember(v);send({op:'scene',v})},note)
+  }
+  send({op,i:Number(i),v:['map','rich','size','spot','origin','color','truce'].includes(op)?Number(e.target.value):e.target.value});
  };
  const mine=()=>room.people[seat],ally=p=>p.i===seat||p.team!=='N'&&p.team===mine().team;
  const button=(a,t,id='')=>'<button data-act="'+a+'" data-id="'+id+'">'+t+'</button>';
@@ -217,7 +333,7 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
  function begin(){
   root.close();root.classList.add('playing');root.show();
   view.innerHTML='<div id="rBattle"><div id="rPanel" hidden></div></div>';
-  const terrain=isRiver()?valley.terrain:realmLandscape(room.opts);
+  const terrain=scene()?WarMaps.land(scene()):isRiver()?valley.terrain:seven()?sevenLand(room.opts):tiger()?tigerPass():realmLandscape(room.opts);
   controls.begin({seat,send,leave,col,terrain,width:mapW(),height:mapH(),nation:mine().nation,nations:[...new Set(room.people.map(p=>p.nation))],
    dip(){confirmExit=false;panel=panel==='dip'?'':'dip';menu(true)}});
  }
@@ -230,7 +346,9 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
   const me=mine();let html='';
   const dip=frame.offers.length?'邀'+frame.offers.length:'外交';
   if($('btnPause').textContent!==dip)$('btnPause').textContent=dip;
-  if(!isRiver()){const supply=title(me)+' · '+teamName(me.team);if($('supply').textContent!==supply)$('supply').textContent=supply}
+  const remaining=Math.max(0,(room.opts.truce||0)-Math.floor(frame.t/10));
+  const clock=remaining?'停战 '+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0'):'';
+  if(clock||!isRiver()){const supply=clock||title(me)+' · '+teamName(me.team);if($('supply').textContent!==supply)$('supply').textContent=supply}
   if(room.result||me.dead){
    const win=room.result?.includes(seat);
    html='<h3>'+(win?'大获全胜':'王宫失守')+'</h3><p>击破 '+frame.kills+' 个目标</p>'+
@@ -254,6 +372,14 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
   if(b.dataset.tile!=null){send({op:'tile',i:+b.dataset.tile});return}
   const act=b.dataset.act,id=b.dataset.id;
   if(!act)return;
+  if(act==='create'){whenReady(hall,[faction()]);return}
+  if(act==='refresh'){directory();return}
+  if(act==='setPassword'){
+   const value=prompt(room.opts.locked?'输入新密码，留空取消密码':'设置 4–16 位字母或数字密码');
+   if(value===null)return;
+   if(value&&!/^[A-Za-z0-9]{4,16}$/.test(value))return note('密码须为 4–16 位英文字母或数字');
+   send({op:'password',v:value});return;
+  }
   if(act==='retry'){loading=false;enterBattle();return}
   if(act==='join'){
    const code=prompt('输入好友房间口令')?.trim().toLowerCase();
@@ -285,7 +411,7 @@ function mountRealm({controls,valley,whenReady,prepareArt,artFor,imgs,deposits,n
   if(act==='yes'||act==='no')send({op:'reply',i:+id,yes:act==='yes'});
   menu(true);
  };
- $('ally').onclick=()=>whenReady(hall,[faction()]);
+ $('ally').onclick=directory;
  $('realmOpen').onclick=()=>{$('pact').close();whenReady(()=>enter())};
  const oldJoin=$('joinRoom').onclick;
  $('joinRoom').onclick=()=>{const code=$('joinCode').value.trim();if(/^K[0-9a-f]{10}$/.test(code)){$('pact').close();whenReady(()=>enter(code))}else oldJoin()};

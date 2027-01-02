@@ -1,12 +1,12 @@
-troop("bayala","巴牙喇","精锐重甲 · 每 7 秒一次进击",[284,40,58,68,21,2,204,84,1.1],{heavy:true,strike:{every:7,x:1.8,clip:["press",1.2],text:"进击"},rush:true,relic:"spear"});
-troop("niaoqiang","鸟枪手","远射 · 破重甲",[116,69,292,55,6,2,232,88,1.9],{gun:true,antiArmor:1.35,breaksShield:true,post:true,relic:"spear"});
+troop("bayala","巴牙喇","精锐重甲 · 每 7 秒一次进击",[364,52,58,68,30,2,204,84,1.1],{heavy:true,strike:{every:7,x:2.3,clip:["press",1.2],text:"进击"},rush:true,relic:"spear"});
+troop("niaoqiang","鸟枪手","超远射 · 慢装填",[116,121,338,55,6,2,256,98,2.05],{gun:true,antiArmor:1.6,breaksShield:true,post:true,relic:"spear"});
 troop("suolun","索伦骑射","骑射更远 · 射完后撤",[176,38,224,134,6,2,206,90,1.35],{horse:true,bow:true,kite:true,relic:"bow"});
 
 nation("qing",{
  name:"清朝",crest:"清",era:"王朝",leader:"bayala",
  colors:{color:"#c4860f",light:"#fff4cf",cloth:"#c78c18",dark:"#14203a",hud:"#a8720c"},
  points:["护军进击","鸟枪破甲","索伦远射","红衣巨炮"],
- help:"清弓手和骑射手伤害多 12%。巴牙喇披重甲，每隔几秒打出一次重击，鸟枪手射得远，专破重甲，索伦骑射比一般骑射手射得更远，射完就退。攻城用火炮，弹道平直。",
+ help:"清弓手和骑射手伤害多 12%。巴牙喇披重甲，每 7 秒打出 2.3 倍重击。鸟枪手射程 338，专破重甲，装填需 2.05 秒，索伦骑射比一般骑射手射得更远，射完就退。攻城用火炮，弹道平直。",
  foe:"qin",online:true,cannon:true,
  bonus:{hit:{who:["archer","rider","suolun"],x:1.12}},
  without:["crossbow"],troops:["lancer","bayala","niaoqiang","suolun"],
@@ -17,7 +17,7 @@ nation("qing",{
   logistics:["通州漕埠",{desc:"粮饷充足 · 全军训练加快 10%",drill:{x:1.1}}],
   barracks:["旗营帐阵",{desc:"训练步兵、医士、鼓手及巴牙喇"}],rangeCamp:["鸟枪操场",{desc:"训练步射手和鸟枪手"}],
   stable:["上驷院马厩",{desc:"训练轻骑、枪骑、弓骑及索伦骑射"}],
-  workshop:["铸炮作坊",{desc:"制造红衣炮 · 攻城伤害 +15%",siegeHit:1.15}],
+  workshop:["铸炮作坊",{desc:"制造红衣炮 · 攻城伤害 +40%",siegeHit:1.4}],
   guild:["八旗议事亭",{desc:"每击败一人得 5 金",bounty:5}],
   academy:["射殿",{desc:"研究科技 · 士兵获得经验 +20%",veteran:1.2}],
   wall:["京师砖城"],gate:["正阳门"],tower:["城垣箭楼"],
