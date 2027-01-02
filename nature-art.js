@@ -60,6 +60,7 @@ const NatureArt=(()=>{
     path(maple?[[-1,0],[-.45,-.19],[-.65,-.69],[-.1,-.4],[.24,-1],[.44,-.45],[1,-.64],[.56,.23],[.04,.62]]:
      [[-1,0],[-.55,-.54],[.21,-.72],[1,-.18],[.5,.44],[-.24,.6]],palette[i]);
     path([[-1,0],[-.57,-.48],[.21,-.69],[.86,-.2],[0,-.24]],palette[i+1]);
+    if(n%5===0)path([[0,.05],[.08,-.22],[.38,-.39]],maple?'#4f271d80':'#fff7c966',.075);
     if(i>=3&&n%4===0)path([[-.93,-.12],[-.57,-.49],[.22,-.7]],'#fff9d3bf',.14);
     g.restore()
    }
@@ -257,13 +258,15 @@ const NatureArt=(()=>{
      if(frost){oval(x,y,2.5,1.3,'#fff8ec');continue}
      const r=[2,3,1.56,3.6,1.16][v]*(spring?1.15:fall?.85:1);
      const col=['#fff6cd','#ffb335','#b99de5','#fb7140','#ffe9de'][v];
-     for(let n=0;n<9;n++){
-      const a=n*TAU/9;
+     const petals=[12,15,7,6,5][v];
+     for(let n=0;n<petals;n++){
+      const a=n*TAU/petals;
       if(v===2)oval(x+Math.sin(n*2)*1.4,y+n,1.7,1.3,n%2?col:'#8161a2');
       else{
        const u=x+Math.cos(a)*r,b=y+.7*Math.sin(a)*r;
        oval(u,b+.55,r*1.14,r*.54,'#4c28174d',a);
-       oval(u,b,r*(.82+R()*.36),r*.52,grad(u-r,b-r,u+r,b+r,['#fff5b6',col,v===3?'#ae2712':'#df934a']),a);
+       if(v===3)path([[x,y],[u-r*.32,b-r*.18],[u,b-r*.85],[u+r*.34,b-r*.1],[x,y]],grad(u-r,b-r,u+r,b+r,['#fff5b6',col,'#ae2712']));
+       else oval(u,b,r*(v===4?.68:.82+R()*.36),r*(v===0?.39:.52),grad(u-r,b-r,u+r,b+r,['#fff5b6',col,v===3?'#ae2712':'#df934a']),a);
        path([[x,y],[u,b]],'#a44a224d',.26)
       }
      }
@@ -373,8 +376,9 @@ const NatureArt=(()=>{
  function project(c,o,t,season,sun,light,period,weather='晴朗'){
   const {shade,W,H,bottom}=cached(o,season,period,weather);
   const phase=t*1.58-o.x*.008;
-  c.save();c.translate(o.x,o.y);c.scale(o.s,o.s);
+  c.save();c.translate(o.x,o.y);
   c.transform(.91,.04,-light.dx+.045*Math.sin(phase),-light.dy,0,0);
+  c.rotate(o.r*pi/180);c.scale(o.s,o.s);
   c.rotate(o.r*pi/180);c.globalAlpha=(period==='sunset'?.54:.4)*sun;
   c.drawImage(shade,-W/2,bottom-H,W,H);
   c.globalAlpha=.16*sun;c.drawImage(shade,-W/2+3,bottom-H+5,W,H);
