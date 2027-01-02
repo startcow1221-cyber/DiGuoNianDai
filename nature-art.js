@@ -321,9 +321,9 @@ const NatureArt=(()=>{
    g.fillStyle=grad(-direction*46,-102,direction*33,-12,night?['#a0c9f637','#19357766','#101a38ad']:late?['#ffcb4866','#cf52132c','#22153195']:['#fffad948','#ffb9320b','#10212446']);
    g.fillRect(-W/2,bottom-H,W,H);g.restore()
   }
-  // Every independent asset gets a restrained, material-aware lit edge.
-  // Keep the same local mask for all five variants so the rim follows edits.
-  {
+  // Every independent asset gets a restrained, material-aware lit edge only
+  // while cinematic lighting is active; the original palette remains intact.
+  if(period){
    // Extract sunward silhouette by subtracting a shifted copy of the alpha mask.
    const rim=document.createElement('canvas');rim.width=stamp.width;rim.height=stamp.height;
    const a=rim.getContext('2d');a.drawImage(stamp,0,0);a.globalCompositeOperation='destination-out';

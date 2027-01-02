@@ -314,6 +314,7 @@ const skies={
  dusk:{dx:.95,dy:.57,angle:.48,beam:'#8eaafa',haze:'#899bdb',glint:'#ffd493',spot:64}
 };
 const sky=()=>skies[doc.period||'dawn'];
+const artPeriod=()=>doc.lighting==='dawn'?(doc.period||'dawn'):doc.period;
 const clarity=()=>doc.weather==='晴朗'?1:Math.max(.14,1-doc.power*.009);
 function lightBase(g,w,h){
  if(doc.period){
@@ -346,7 +347,7 @@ function lamplight(g,t){
 }
 function reflectedShore(g,o,t){
  const L=sky();g.save();g.beginPath();g.ellipse(0,0,105,62,0,0,2*pi);g.clip();
- const layer=dawnFX.reflection(o,shoreTrees,doc.season||'原景',doc.period,doc.weather);
+ const layer=dawnFX.reflection(o,shoreTrees,doc.season||'原景',artPeriod(),doc.weather);
  if(layer){
   const chop=doc.weather==='雷雨'?2.7:doc.weather==='阵雨'?1.95:doc.weather==='小雨'?1.3:doc.weather==='薄雾'?.48:.82;
   for(let y=-88;y<88;y+=3.5){
@@ -777,7 +778,7 @@ function maskTree(o,t){
  const g=lightTile;g.clearRect(0,0,240,240);g.save();
  g.translate(120,160);g.translate(-o.x/o.s,-o.y/o.s);
  g.scale(1/o.s,1/o.s);
- NatureArt.draw(g,o,t,doc.season||'原景',doc.period,doc.weather);g.restore();return g
+ NatureArt.draw(g,o,t,doc.season||'原景',artPeriod(),doc.weather);g.restore();return g
 }
 function leafLight(o,t){
  const g=maskTree(o,t),L=sky(),night=doc.period==='dusk';
@@ -810,7 +811,7 @@ function canopyLight(items,t){
   g.globalCompositeOperation='destination-out';
   g.translate(120-x/s,160-y/s);g.scale(1/s,1/s);
   for(const other of canopyOccluders.get(o)||[o])if(Math.abs(other.x-x)<120*(s+other.s)&&Math.abs(other.y-y)<150*(s+other.s))
-   NatureArt.draw(g,other,t,doc.season||'原景',doc.period,doc.weather);
+   NatureArt.draw(g,other,t,doc.season||'原景',artPeriod(),doc.weather);
   g.restore();c.drawImage(g.canvas,x-120*s,y-160*s,240*s,240*s);c.restore()
  }
 }
@@ -826,9 +827,9 @@ function draw(o,t){
    }
    if(doc.lighting==='dawn'){
     const sunLevel=doc.weather==='晴朗'?1:Math.max(.15,1-doc.power*.009);
-    NatureArt.project(c,o,t,doc.season||'原景',sunLevel,sky(),doc.period,doc.weather)
+    NatureArt.project(c,o,t,doc.season||'原景',sunLevel,sky(),artPeriod(),doc.weather)
    }
-   NatureArt.draw(c,o,t,doc.season||'原景',doc.period,doc.weather);
+   NatureArt.draw(c,o,t,doc.season||'原景',artPeriod(),doc.weather);
    if(doc.lighting==='dawn'&&NatureArt.tree(o.k))leafLight(o,t)
   }
   return
