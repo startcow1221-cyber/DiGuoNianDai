@@ -642,7 +642,7 @@ function draw(o,t){
  c.save();c.translate(x,y);c.scale(s,s);c.rotate(r*pi/180);
 
  if(k==='洛邑'||k==='虎牢关')landmark(k);
- else if(k==='村落'){village(c,1,t,false,o.smoke);
+ else if(k==='村落'){village(c,1,t,false,o.smoke,doc.period);
  if(doc.season==='冬景')for(const [x,y,z] of [[5,-23,.84],[-53,18,1],[51,14,.78]]){
   c.save();c.translate(x,y);c.scale(z,z);
   shape([[-33,-26],[-21,-46],[18,-46],[34,-29],[23,-31],[14,-27],[4,-30],[-5,-25],[-19,-29]],'#e8eee5e8');

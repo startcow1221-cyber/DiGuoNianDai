@@ -314,9 +314,11 @@ function ruralSites(m){
  sites.reaches=[80,...bridges.map(v=>v+135)].map((lo,i)=>[lo,i<bridges.length?bridges[i]-135:m.L*.90]).filter(([lo,hi])=>hi-lo>130);
  ruralCache.set(m,sites);return sites
 }
-function village(c,i,t,light,smoke=true){
+function village(c,i,t,light,smoke=true,period){
  const {line,oval,poly,box}=brush(c);
- oval(0,0,103,50,'#b3975755');oval(-12,9,91,32,'#e3bd7766');
+ if(period==='dusk'){
+  oval(0,1,86,39,'#111b2d74');oval(-9,7,71,25,'#15284258')
+ }else{oval(0,0,103,50,'#b3975755');oval(-12,9,91,32,'#e3bd7766')}
  for(let j=0;j<12;j++){
   const x=10+j*7,y=42-9*Math.sin(j*.28);
   box(x,y-10,2,13,'#715032');box(x,y-6,8,2,'#a37c46')

@@ -60,7 +60,7 @@ let litBase,source;
 const sprites=new Map(),dawn=dawnPaint(91221);
 // Bake scenery in map space, leaving the original terrain model for picking,
 // navigation and habitat. Only a few foreground trees sway during playback.
-let glades=[],canopyFront=[],corridors='';
+let glades=[],canopyFront=[],corridors='',shoreTrees=[],shoreSignature='';
 function passageKey(){
  return JSON.stringify(doc.items.filter(o=>['道路','河流','湖泊'].includes(o.k)))
 }
@@ -328,42 +328,65 @@ function lightBase(g,w,h){
 function lamplight(g,t){
  if(doc.period!=='dusk')return;
  g.save();g.globalCompositeOperation='screen';
+ const visibility=doc.weather==='雷雨'?.57:doc.weather==='阵雨'?.68:doc.weather==='小雨'?.82:doc.weather==='薄雾'?.74:1;
  for(const [x,y,k] of [[5,-23,.84],[-53,18,1],[51,14,.78]]){
   g.save();g.translate(x,y);g.scale(k,k);
-  g.globalAlpha=.94+.05*Math.sin(t*3+x);
-  dawn.glow(g,0,2,64,24,'#ff78297a');
-  dawn.glow(g,-1,8,24,8,'#ffad45ba');
+  g.globalAlpha=visibility*(.9+.08*Math.sin(t*3+x));
+  dawn.glow(g,0,7,49,17,'#ff8325a8');
+  dawn.glow(g,0,5,24,7,'#ffbb48bf');
+  dawn.glow(g,0,-10,35,16,'#ff761b66');
   for(const u of [-17,13]){
-   dawn.glow(g,u,-12,17,12,'#ff7c19aa');
-   dawn.glow(g,u,-12,8,7,'#ffbf30ff');
-   g.fillStyle='#fff0ac';for(let i=-1;i<=1;i++)g.fillRect(u+i*3-1,-16,2.3,7)
+   dawn.glow(g,u,-12,14,10,'#ff8018db');
+   dawn.glow(g,u,-12,7,6,'#ffbd36ff');
+   g.fillStyle='#ffe89a';for(let i=-1;i<=1;i++)g.fillRect(u+i*3-1,-15,1.7,5.5)
   }
   g.restore()
  }
  g.restore()
 }
 function reflectedShore(g,o,t){
- const L=sky(),a=o.r*pi/180,cs=Math.cos(a),sn=Math.sin(a);
- g.save();g.beginPath();g.ellipse(0,0,105,62,0,0,2*pi);g.clip();
- for(const tree of shoreTrees){
-  const dx=(tree.x-o.x)/o.s,dy=(tree.y-o.y)/o.s;
-  const x=dx*cs+dy*sn,y=dy*cs-dx*sn;
-  if(Math.abs(x)>128||y>0||y<-120)continue;
-  const bank=-67*Math.sqrt(Math.max(0,1-(x/115)**2));
-  if(Math.abs(y-bank)>36)continue;
-  g.save();g.translate(x+Math.sin(t*1.3+x)*1.1,bank-4);g.scale(1/o.s,-.62/o.s);
-  g.globalAlpha=.3;NatureArt.draw(g,{...tree,x:0,y:0,r:tree.r-o.r},t,doc.season||'原景',doc.period);g.restore()
+ const L=sky();g.save();g.beginPath();g.ellipse(0,0,105,62,0,0,2*pi);g.clip();
+ const layer=dawnFX.reflection(o,shoreTrees,doc.season||'原景',doc.period);
+ if(layer){
+  const chop=doc.weather==='雷雨'?2.7:doc.weather==='阵雨'?1.95:doc.weather==='小雨'?1.3:doc.weather==='薄雾'?.48:.82;
+  for(let y=-88;y<88;y+=3.5){
+   const phase=t*1.45+y*.115+o.x*.012;
+   const offset=Math.sin(phase)*chop+Math.sin(phase*.53+1.3)*chop*.37;
+   g.globalAlpha=doc.period==='dusk'?.43:.49;
+   g.drawImage(layer.canvas,0,(y+88)*2,528,7,-132+offset,y,264,3.5)
+  }
  }
- g.globalAlpha=clarity();g.globalCompositeOperation='screen';
- dawn.glow(g,L.spot,-18,28,66,L.glint+'65');
- for(let j=0;j<110;j++){
-  const y=(j*37%111)-59,x=L.spot+Math.sin(j*61)*(.16*(y+61)+4)+Math.sin(t+j)*2;
-  g.globalAlpha=clarity()*(.42+.36*Math.sin(t*1.7+j));
-  dawn.glow(g,x,y,2+j%12,.37+j%4*.2,L.glint+'ec')
+ // Boat lanterns cast short, broken gold streaks into the water. Resolve
+ // each reflection in lake-local coordinates so both objects may transform.
+ if(doc.period==='dusk')for(const boat of doc.items){
+  if(boat.k!=='渔船')continue;
+  const dx=(boat.x-o.x)/o.s,dy=(boat.y-o.y)/o.s,cs=Math.cos(o.r*pi/180),sn=Math.sin(o.r*pi/180);
+  const a=(boat.r-o.r)*pi/180,scale=boat.s/(1.15*o.s);
+  const bx=dx*cs+dy*sn+(-9*Math.cos(a)-9*Math.sin(a))*scale;
+  const by=dy*cs-dx*sn+(-9*Math.sin(a)+9*Math.cos(a))*scale;
+  if(bx*bx/(105*105)+by*by/(62*62)>1)continue;
+  const lampScale=Math.max(.65,Math.min(1.7,boat.s/(1.15*o.s)));
+  g.save();g.globalCompositeOperation='screen';
+  for(let j=0;j<9;j++){
+   const y=by+4+j*2.1,phase=t*2.2+j*.91+boat.x*.04;
+   const spread=(j%4)*2.4+Math.abs(Math.sin(phase))*3,x=bx+Math.sin(phase*.57)*spread;
+   g.globalAlpha=(.56+.44*clarity())*(.56+.36*Math.max(0,Math.sin(phase)));
+   g.strokeStyle=j%3?'#ffc96a9e':'#fff0b6c8';g.lineWidth=(.45+j%3*.2)*lampScale;
+   g.beginPath();g.moveTo(x-2.4*lampScale,y);g.quadraticCurveTo(x,y+Math.sin(phase)*.55,x+2.4*lampScale,y);g.stroke()
+  }
+  dawn.glow(g,bx,by+10,8*lampScale,2.5*lampScale,'#ffb93f6e');g.restore()
+ }
+ g.globalCompositeOperation='screen';
+ for(let j=0;j<54;j++){
+  const y=(j*37%111)-59,x=L.spot+Math.sin(j*61)*(.16*(y+61)+4)+Math.sin(t*1.5+j)*2;
+  const len=2+(j%9)*1.32,phase=t*1.6+j*.73;
+  g.globalAlpha=clarity()*(.48+.4*Math.sin(phase));
+  g.strokeStyle=doc.period==='dusk'?'#b5c7f0bd':doc.period==='sunset'?'#ffd07bdc':'#edf4d5bd';
+  g.lineWidth=.38+j%3*.19;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+len*.42,y+Math.sin(phase)*.8,x+len,y+Math.sin(phase*.8)*.45);g.stroke();
+  if(j%7===0)dawn.glow(g,x,y,2,.48,L.glint+'84')
  }
  g.restore()
 }
-let shoreTrees=[];
 
 
 function sunlit(w,h){
@@ -469,7 +492,7 @@ function treeLayer(w,h){
 }
 // Object-local rendering: caches have bounded sizes even on large custom maps.
 const dawnFX=(()=>{
- let fishing,stream;
+ let fishing,stream,reflections=new WeakMap();
  const villages=new Map(),patterns=new WeakMap();
  // The reflected sail can extend beyond a narrow channel. Sample the
  // habitat in boat coordinates only when the boat or waterways change.
@@ -485,6 +508,33 @@ const dawnFX=(()=>{
    if(y>-10)path.rect(x,-10,6,Math.max(0,y+6))
   }
   masks.set(o,{key,habitat,path});return path
+ }
+ function reflection(o,trees,season,period){
+  const signature=[o.x,o.y,o.r,o.s,season,period,...trees.map(v=>[v.k,v.x,v.y,v.r,v.s,v.form].join(','))].join('|');
+  const old=reflections.get(o);if(old?.signature===signature)return old.layer;
+  const layer=treeLayer(264,176),g=layer;g.save();g.translate(132,88);g.beginPath();g.ellipse(0,0,105,62,0,0,2*pi);g.clip();
+  const cs=Math.cos(o.r*pi/180),sn=Math.sin(o.r*pi/180);
+  for(const tree of trees){
+   const dx=(tree.x-o.x)/o.s,dy=(tree.y-o.y)/o.s;
+   const x=dx*cs+dy*sn,y=dy*cs-dx*sn;
+   if(Math.abs(x)>128||y>0||y<-120)continue;
+   const bank=-67*Math.sqrt(Math.max(0,1-(x/115)**2));if(Math.abs(y-bank)>36)continue;
+   g.save();g.translate(x,bank-4);g.scale(1/o.s,-.62/o.s);g.globalAlpha=.57;
+   NatureArt.draw(g,{...tree,x:0,y:0,r:tree.r-o.r},0,season,period);g.restore()
+  }
+  g.restore();reflections.set(o,{signature,layer});return layer
+ }
+ function resetReflections(){reflections=new WeakMap()}
+ let rockShade;
+ function rockShadow(g){
+  const weather=doc.weather==='雷雨'?.5:doc.weather==='阵雨'?.64:doc.weather==='小雨'?.75:doc.weather==='薄雾'?.7:1;
+  if(!rockShade){
+   rockShade=treeLayer(196,50);const shade=rockShade.createRadialGradient(108,18,3,108,18,82);
+   shade.addColorStop(0,'#111a195d');shade.addColorStop(.4,'#17221e42');shade.addColorStop(1,'#17221e00');
+   rockShade.fillStyle=shade;rockShade.beginPath();rockShade.ellipse(108,18,84,17,.12,0,2*pi);rockShade.fill();
+   rockShade.fillStyle='#111a1949';rockShade.beginPath();rockShade.ellipse(97,13,54,10,.1,0,2*pi);rockShade.fill()
+  }
+  g.save();g.globalAlpha=weather;g.drawImage(rockShade.canvas,-98,-25,196,50);g.restore()
  }
  function boat(t,o){
   const boatLayer=sprites.get('litBoat')||treeLayer(172,164);
@@ -503,11 +553,11 @@ const dawnFX=(()=>{
   }
  }
  function village(g,t,smoke){
-  const season=doc.season||'原景';
-  if(!villages.has(season)){
+  const season=doc.season||'原景',baseKey=season+'/'+doc.period;
+  if(!villages.has(baseKey)){
    const ctx=treeLayer(248,168),v={x:0,y:0,s:1,r:0,k:'村落',smoke:false};
    ctx.translate(124,104);
-   mapBrush(ctx,{items:[v],season,weather:'晴朗',power:50}).draw(v,0);
+   mapBrush(ctx,{items:[v],season,period:doc.period,weather:'晴朗',power:50}).draw(v,0);
    const paint=dawnPaint(473);
    paint.houses(ctx,paint.rand);
    for(let j=0;j<13;j++){
@@ -519,11 +569,11 @@ const dawnFX=(()=>{
     ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.fillStyle='#f4faf0dc';
     ctx.fill(new Path2D('M-33 -26L-21 -46L18 -46L34 -29L23 -31L14 -27L4 -30L-5 -25L-19 -29Z'));ctx.restore()
    }
-   villages.set(season,ctx.canvas)
+   villages.set(baseKey,ctx.canvas)
   }
   const id='houses/'+season+'/'+doc.period;
   if(!villages.has(id)){
-   const v=treeLayer(248,168);v.drawImage(villages.get(season),0,0,248,168);
+   const v=treeLayer(248,168);v.drawImage(villages.get(baseKey),0,0,248,168);
    if(doc.period){v.globalCompositeOperation='source-atop';v.fillStyle=doc.period==='dusk'?'#102049a6':'#9c400529';v.fillRect(0,0,248,168)}
    villages.set(id,v.canvas)
   }
@@ -547,21 +597,24 @@ const dawnFX=(()=>{
   const R=dawnPaint(738).rand;
   g.save();g.translate(-132,-88);
   const depth=g.createLinearGradient(0,12,0,164);
-  const tint=doc.period==='dusk'?['#182837','#394762','#5e6e91','#203e65','#233940']:doc.period==='sunset'?['#2b3026','#634631','#ba895b','#344851','#263936']:null;
+  const tint=doc.period==='dusk'?['#111d30','#293852','#53647b','#1d3a59','#172d3d']:doc.period==='sunset'?['#162b2d','#26464e','#41646b','#1c4a61','#203b3b']:null;
   for(const [a,col] of [[0,'#293e3a'],[.21,'#586e74'],[.42,'#92b3c5'],[.77,'#35799e'],[1,'#427870']])depth.addColorStop(a,tint?tint.shift():col);
   g.fillStyle=depth;g.fillRect(0,0,264,176);
   for(let y=10;y<86;y+=.5){
    for(let x=0;x<264;x+=6){
     const u=x+Math.sin(y*2+x*.1)*3+R()*4;
-    g.globalAlpha=(1-y/86)*(.33+R()*.62);
-    g.fillStyle=Math.sin(u*.09+y*.04)>.31?'#273f37':'#bfaa77';
+    const band=Math.max(0,1-Math.abs(u-(132+sky().spot))/(8+y*.38));
+    g.globalAlpha=(1-y/86)*(.33+R()*.62)*(doc.period?(.42+.48*band):1);
+    if(doc.period==='sunset')g.fillStyle=band>.48?'#ffd080':band>.18?'#ad8e5d':Math.sin(u*.09+y*.04)>.31?'#284951':'#3b5d64';
+    else if(doc.period==='dusk')g.fillStyle=band>.48?'#dfb66b':band>.18?'#77859a':Math.sin(u*.09+y*.04)>.31?'#1b3144':'#38536b';
+    else g.fillStyle=Math.sin(u*.09+y*.04)>.31?'#273f37':'#bfaa77';
     g.fillRect(u,y,7+R()*4,.85)
    }
   }
   g.globalAlpha=1;wavelets(g,264,176,2150,R);
   for(let i=0;i<215;i++){
    const y=24+R()*70,x=132+sky().spot+(R()-R())*(y-8)*.51;
-   dawn.glow(g,x,y,2+R()*12,.45+R(),i%3?'#ffad498e':'#fffbdccc')
+   dawn.glow(g,x,y,2+R()*12,.45+R(),doc.period==='dusk'?(i%3?'#8fb7e596':'#ffd486d1'):doc.period==='sunset'?(i%3?'#d2b2629a':'#ffcc64e0'):(i%3?'#ffad498e':'#fffbdccc'))
   }
   g.restore()
  }
@@ -611,7 +664,7 @@ const dawnFX=(()=>{
    a[k]+=shade+5;a[k+1]+=shade*.94;a[k+2]+=shade*.8-4
   }
   ctx.putImageData(pixels,0,0);
-  if(doc.period){
+  if(doc.period&&kind!=='湖泊'){
    ctx.save();ctx.globalCompositeOperation='source-atop';
    ctx.fillStyle=doc.period==='dusk'?'#132c59a8':'#8937024f';ctx.fillRect(0,0,w,h);ctx.restore()
   }
@@ -673,7 +726,7 @@ const dawnFX=(()=>{
   g.drawImage(animal.canvas,-44,-65,90,82);g.restore();
   g.drawImage(animal.canvas,-44,-65,90,82);g.restore()
  }
- return {boat,village,lake,sparkle,river,relief,road,fauna}
+ return {boat,village,lake,sparkle,river,relief,road,fauna,reflection,resetReflections,rockShadow}
 })();
 
 // Season-specific furrows, new shoots and snow pockets. Local to an editor plot.
@@ -718,6 +771,23 @@ function seasonalField(o){
  c.save();c.translate(o.x,o.y);c.rotate(o.r*pi/180);c.scale(o.s,o.s);
  c.drawImage(sprites.get(key),-79,-52,158,104);c.restore()
 }
+// Reuse local masks. The crown and its light sample share wind and rotation.
+const lightTile=treeLayer(240,240);
+function maskTree(o,t){
+ const g=lightTile;g.clearRect(0,0,240,240);g.save();
+ g.translate(120,160);g.translate(-o.x/o.s,-o.y/o.s);
+ g.scale(1/o.s,1/o.s);
+ NatureArt.draw(g,o,t,doc.season||'原景',doc.period);g.restore();return g
+}
+function leafLight(o,t){
+ const g=maskTree(o,t),L=sky(),night=doc.period==='dusk';
+ g.save();g.globalCompositeOperation='source-in';
+ const grad=g.createLinearGradient(120-50*L.dx,42,120+24*L.dx,139);
+ grad.addColorStop(0,night?'#93caff':'#ffcf55');grad.addColorStop(.72,'#ffb33200');
+ g.fillStyle=grad;g.fillRect(0,0,240,240);g.restore();
+ c.save();c.globalCompositeOperation='screen';c.globalAlpha=clarity()*(night?.16:.34);
+ c.drawImage(g.canvas,o.x-120*o.s,o.y-160*o.s,240*o.s,240*o.s);c.restore()
+}
 function canopyLight(items,t){
  const sun=doc.weather==='晴朗'?1:Math.max(.15,1-doc.power*.009);
  const beam='shaft/'+doc.period;
@@ -735,7 +805,13 @@ function canopyLight(items,t){
   const phase=x*.019+y*.024;
   NatureArt.project(c,o,t,doc.season||'原景',sun,sky(),doc.period);
   c.save();c.globalCompositeOperation='screen';c.globalAlpha=sun*(doc.period==='dusk'?.21:.75+.23*Math.cos(phase));
-  c.drawImage(sprites.get(beam),x-(110+4*Math.sin(t*.45+phase))*s,y-144*s,210*s,146*s);c.restore()
+  const g=lightTile;g.clearRect(0,0,240,240);g.save();
+  const a=o.r*pi/180;
+  g.drawImage(sprites.get(beam),10+55*Math.sin(a)-4*Math.sin(t*.45+phase),71-55*Math.cos(a),210,146);
+  g.globalCompositeOperation='destination-out';
+  g.translate(120-x/s,160-y/s);g.scale(1/s,1/s);
+  NatureArt.draw(g,o,t,doc.season||'原景',doc.period);
+  g.restore();c.drawImage(g.canvas,x-120*s,y-160*s,240*s,240*s);c.restore()
  }
 }
 function draw(o,t){
@@ -744,7 +820,13 @@ function draw(o,t){
  if(o.form!==undefined){
   const pad=160*o.s*zoom;
   if(o.x*zoom+X+pad>=0&&o.y*zoom+Y+pad>=0&&o.x*zoom+X-pad<cv.width&&o.y*zoom+Y-pad<cv.height)
+  {
+   if(doc.lighting==='dawn'&&o.k==='山岩'){
+    c.save();c.translate(o.x,o.y);c.rotate(o.r*pi/180);c.scale(o.s,o.s);dawnFX.rockShadow(c);c.restore()
+   }
    NatureArt.draw(c,o,t,doc.season||'原景',doc.period);
+   if(doc.lighting==='dawn'&&NatureArt.tree(o.k))leafLight(o,t)
+  }
   return
  }
  if(o.decor){
@@ -764,6 +846,10 @@ function draw(o,t){
    else dawnFX.village(c,t+x*.015,o.smoke)
   }
   c.restore();return
+ }
+ if(doc.lighting==='dawn'&&o.k==='山岩'&&doc.period){
+  c.save();c.translate(o.x,o.y);c.rotate(o.r*pi/180);c.scale(o.s,o.s);
+  dawnFX.rockShadow(c);c.restore();brush.draw(o,t);return
  }
  if(doc.lighting!=='dawn'||!['红枫','阔叶','松树'].includes(o.k)){brush.draw(o,t);return}
  const {x,y,s,k}=o;
@@ -843,7 +929,10 @@ function paint(t,exporting=false){
  c.lineJoin=c.lineCap='round';
  if(doc.lighting==='dawn'){lightGaps(t);for(const o of canopyFront)draw(o,t)}
  const ordered=doc.items.slice().sort((a,b)=>priority(a)-priority(b)||a.y-b.y);
- shoreTrees=ordered.filter(o=>o.form!==undefined&&NatureArt.tree(o.k));
+ const nextShore=ordered.filter(o=>o.form!==undefined&&NatureArt.tree(o.k));
+ const nextSignature=nextShore.map(o=>[o.k,o.x,o.y,o.s,o.r,o.form].join(',')).join('|');
+ if(nextSignature!==shoreSignature){shoreSignature=nextSignature;dawnFX.resetReflections()}
+ shoreTrees=nextShore;
  for(const o of ordered)if(priority(o)<=3)draw(o,t);
  if(doc.lighting==='dawn')canopyLight(ordered,t);
  for(const o of ordered)if(priority(o)>3){
@@ -851,7 +940,9 @@ function paint(t,exporting=false){
   if(doc.lighting==='dawn'&&o.k==='山岩'&&o.form!==undefined&&
     Math.abs(o.x*zoom+X-cv.width/2)<cv.width/2+130*o.s*zoom&&
     Math.abs(o.y*zoom+Y-cv.height/2)<cv.height/2+155*o.s*zoom){
-   dawn.glow(c,o.x+Math.sin(t*.3+o.y)*7,o.y-11*o.s,115*o.s,23*o.s,sky().haze+'53')
+   c.save();c.translate(o.x,o.y);c.rotate(o.r*pi/180);c.scale(o.s,o.s);
+   c.globalAlpha=(doc.weather==='薄雾'?1:.46)*(.7+.3*Math.sin(t*.39+o.x));
+   dawn.glow(c,Math.sin(t*.3+o.y)*10,-19,107,21,sky().haze+'65');c.restore()
   }
  }
  if(doc.lighting!=='dawn')brush.wind(terrain.woods,t,{x:X,y:Y,zoom},cv.width,cv.height);
