@@ -15,7 +15,7 @@ const NatureArt=(()=>{
  const has=k=>Object.hasOwn(variants,k);
  const tree=k=>['松树','阔叶','红枫'].includes(k);
  const rock=k=>k==='山岩'||k==='碎石';
- function bake(k,v,season,period){
+ function bake(k,v,season,period,weather='晴朗'){
   const stamp=document.createElement('canvas'),big=tree(k)||k==='山岩';
   const W=big?176:94,H=big?174:84,bottom=big?26:19;
   const scale=big?2.5:3;
@@ -24,6 +24,7 @@ const NatureArt=(()=>{
   g.lineCap=g.lineJoin='round';
   const R=dawnPaint(9237+v*1147+Object.keys(variants).indexOf(k)*993).rand;
   const frost=season==='冬景',fall=season==='秋景',spring=season==='春景';
+  const wet=['小雨','阵雨','雷雨'].includes(weather),snowing=weather==='飘雪';
   function path(p,col,w=0){
    g.beginPath();for(const a of p)g.lineTo(...a);
    if(w){g.strokeStyle=col;g.lineWidth=w;g.stroke()}
@@ -320,13 +321,37 @@ const NatureArt=(()=>{
    g.fillStyle=grad(-direction*46,-102,direction*33,-12,night?['#a0c9f637','#19357766','#101a38ad']:late?['#ffcb4866','#cf52132c','#22153195']:['#fffad948','#ffb9320b','#10212446']);
    g.fillRect(-W/2,bottom-H,W,H);g.restore()
   }
-  if(tree(k)||k==='山岩'){
+  // Every independent asset gets a restrained, material-aware lit edge.
+  // Keep the same local mask for all five variants so the rim follows edits.
+  {
    // Extract sunward silhouette by subtracting a shifted copy of the alpha mask.
    const rim=document.createElement('canvas');rim.width=stamp.width;rim.height=stamp.height;
    const a=rim.getContext('2d');a.drawImage(stamp,0,0);a.globalCompositeOperation='destination-out';
    a.drawImage(stamp,period==='sunset'?-6:4,5);a.globalCompositeOperation='source-in';
    a.fillStyle=period==='dusk'?'#bfe0ff':period==='sunset'?'#ffbc39':'#fff6a9';a.fillRect(0,0,rim.width,rim.height);
-   g.save();g.globalCompositeOperation='screen';g.globalAlpha=period==='dusk'?.34:.53;g.drawImage(rim,-W/2,bottom-H,W,H);g.restore()
+   const rimAlpha=tree(k)||k==='山岩'?(period==='dusk'?.34:.53):.2;
+   g.save();g.globalCompositeOperation='screen';g.globalAlpha=rimAlpha;g.drawImage(rim,-W/2,bottom-H,W,H);g.restore()
+  }
+  // Rain and snow settle on the individual silhouette, rather than tinting
+  // the whole editor view. The marks are baked once per asset/season/weather.
+  if(wet||snowing){
+   const mark=dawnPaint(7741+v*79+Object.keys(variants).indexOf(k)*317).rand;
+   const count=tree(k)||k==='山岩'?42:18;
+   g.save();g.globalCompositeOperation='source-atop';
+   for(let n=0;n<count;n++){
+    const x=(mark()-.5)*W*.82,y=bottom-H*.16-mark()*H*.74;
+    if(wet){
+     const length=(tree(k)||k==='山岩'?1.1:1.5)+mark()*2.4;
+     g.save();g.translate(x,y);g.rotate(-.42+mark()*.25);
+     g.globalAlpha=.1+mark()*.2;
+     g.fillStyle=mark()>.35?'#e7f5ed':'#b9dff0';
+     g.beginPath();g.ellipse(0,0,length*.55,length,0,0,TAU);g.fill();g.restore()
+    }else if(n%2===0){
+     g.globalAlpha=.18+mark()*.2;g.fillStyle='#f5fbff';
+     g.beginPath();g.ellipse(x,y,.6+mark()*1.8,.35+mark()*.8,-.3,0,TAU);g.fill()
+    }
+   }
+   g.restore()
   }
   if(tree(k)){
    sc.globalCompositeOperation='destination-out';
@@ -335,18 +360,18 @@ const NatureArt=(()=>{
     sc.beginPath();sc.ellipse((W/2+R()*106-53)*scale,(H-bottom-118+R()*75)*scale,(1+R()*5)*scale,(2+R()*4)*scale,R()*3,0,TAU);sc.fill()
    }
   }
-  return {stamp,W,H,bottom,shade:tree(k)?shade:null}
+  return {stamp,W,H,bottom,shade}
  }
- function cached(o,season,period){
-  const key=[o.k,o.form,season,period].join('/');
+ function cached(o,season,period,weather){
+  const key=[o.k,o.form,season,period,weather].join('/');
   if(!cache.has(key)){
    if(cache.size>=56)cache.delete(cache.keys().next().value);
-   cache.set(key,bake(o.k,o.form,season,period))
+   cache.set(key,bake(o.k,o.form,season,period,weather))
   }
   return cache.get(key)
  }
- function project(c,o,t,season,sun,light,period){
-  const {shade,W,H,bottom}=cached(o,season,period);
+ function project(c,o,t,season,sun,light,period,weather='晴朗'){
+  const {shade,W,H,bottom}=cached(o,season,period,weather);
   const phase=t*1.58-o.x*.008;
   c.save();c.translate(o.x,o.y);c.scale(o.s,o.s);
   c.transform(.91,.04,-light.dx+.045*Math.sin(phase),-light.dy,0,0);
@@ -355,8 +380,8 @@ const NatureArt=(()=>{
   c.globalAlpha=.16*sun;c.drawImage(shade,-W/2+3,bottom-H+5,W,H);
   c.restore()
  }
- function draw(c,o,t,season,period){
-  const {stamp,W,H,bottom}=cached(o,season,period);
+ function draw(c,o,t,season,period,weather='晴朗'){
+  const {stamp,W,H,bottom}=cached(o,season,period,weather);
   c.save();c.translate(o.x,o.y);c.rotate(o.r*pi/180);c.scale(o.s,o.s);
   if(!rock(o.k)){
    const wind=Math.sin(t*1.6-o.x*.008)+.34*Math.sin(t*3.1+o.y*.02);

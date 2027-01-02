@@ -346,7 +346,7 @@ function lamplight(g,t){
 }
 function reflectedShore(g,o,t){
  const L=sky();g.save();g.beginPath();g.ellipse(0,0,105,62,0,0,2*pi);g.clip();
- const layer=dawnFX.reflection(o,shoreTrees,doc.season||'原景',doc.period);
+ const layer=dawnFX.reflection(o,shoreTrees,doc.season||'原景',doc.period,doc.weather);
  if(layer){
   const chop=doc.weather==='雷雨'?2.7:doc.weather==='阵雨'?1.95:doc.weather==='小雨'?1.3:doc.weather==='薄雾'?.48:.82;
   for(let y=-88;y<88;y+=3.5){
@@ -509,8 +509,8 @@ const dawnFX=(()=>{
   }
   masks.set(o,{key,habitat,path});return path
  }
- function reflection(o,trees,season,period){
-  const signature=[o.x,o.y,o.r,o.s,season,period,...trees.map(v=>[v.k,v.x,v.y,v.r,v.s,v.form].join(','))].join('|');
+ function reflection(o,trees,season,period,weather){
+  const signature=[o.x,o.y,o.r,o.s,season,period,weather,...trees.map(v=>[v.k,v.x,v.y,v.r,v.s,v.form].join(','))].join('|');
   const old=reflections.get(o);if(old?.signature===signature)return old.layer;
   const layer=treeLayer(264,176),g=layer;g.save();g.translate(132,88);g.beginPath();g.ellipse(0,0,105,62,0,0,2*pi);g.clip();
   const cs=Math.cos(o.r*pi/180),sn=Math.sin(o.r*pi/180);
@@ -520,7 +520,7 @@ const dawnFX=(()=>{
    if(Math.abs(x)>128||y>0||y<-120)continue;
    const bank=-67*Math.sqrt(Math.max(0,1-(x/115)**2));if(Math.abs(y-bank)>36)continue;
    g.save();g.translate(x,bank-4);g.scale(1/o.s,-.62/o.s);g.globalAlpha=.57;
-   NatureArt.draw(g,{...tree,x:0,y:0,r:tree.r-o.r},0,season,period);g.restore()
+   NatureArt.draw(g,{...tree,x:0,y:0,r:tree.r-o.r},0,season,period,weather);g.restore()
   }
   g.restore();reflections.set(o,{signature,layer});return layer
  }
@@ -777,7 +777,7 @@ function maskTree(o,t){
  const g=lightTile;g.clearRect(0,0,240,240);g.save();
  g.translate(120,160);g.translate(-o.x/o.s,-o.y/o.s);
  g.scale(1/o.s,1/o.s);
- NatureArt.draw(g,o,t,doc.season||'原景',doc.period);g.restore();return g
+ NatureArt.draw(g,o,t,doc.season||'原景',doc.period,doc.weather);g.restore();return g
 }
 function leafLight(o,t){
  const g=maskTree(o,t),L=sky(),night=doc.period==='dusk';
@@ -803,7 +803,6 @@ function canopyLight(items,t){
   const {x,y,s}=o,pad=205*s*zoom;
   if(x*zoom+X<-pad||x*zoom+X>cv.width+pad||y*zoom+Y<-pad||y*zoom+Y>cv.height+pad)continue;
   const phase=x*.019+y*.024;
-  NatureArt.project(c,o,t,doc.season||'原景',sun,sky(),doc.period);
   c.save();c.globalCompositeOperation='screen';c.globalAlpha=sun*(doc.period==='dusk'?.21:.75+.23*Math.cos(phase));
   const g=lightTile;g.clearRect(0,0,240,240);g.save();
   const a=o.r*pi/180;
@@ -811,7 +810,7 @@ function canopyLight(items,t){
   g.globalCompositeOperation='destination-out';
   g.translate(120-x/s,160-y/s);g.scale(1/s,1/s);
   for(const other of canopyOccluders.get(o)||[o])if(Math.abs(other.x-x)<120*(s+other.s)&&Math.abs(other.y-y)<150*(s+other.s))
-   NatureArt.draw(g,other,t,doc.season||'原景',doc.period);
+   NatureArt.draw(g,other,t,doc.season||'原景',doc.period,doc.weather);
   g.restore();c.drawImage(g.canvas,x-120*s,y-160*s,240*s,240*s);c.restore()
  }
 }
@@ -825,7 +824,11 @@ function draw(o,t){
    if(doc.lighting==='dawn'&&o.k==='山岩'){
     c.save();c.translate(o.x,o.y);c.rotate(o.r*pi/180);c.scale(o.s,o.s);dawnFX.rockShadow(c);c.restore()
    }
-   NatureArt.draw(c,o,t,doc.season||'原景',doc.period);
+   if(doc.lighting==='dawn'){
+    const sunLevel=doc.weather==='晴朗'?1:Math.max(.15,1-doc.power*.009);
+    NatureArt.project(c,o,t,doc.season||'原景',sunLevel,sky(),doc.period,doc.weather)
+   }
+   NatureArt.draw(c,o,t,doc.season||'原景',doc.period,doc.weather);
    if(doc.lighting==='dawn'&&NatureArt.tree(o.k))leafLight(o,t)
   }
   return
