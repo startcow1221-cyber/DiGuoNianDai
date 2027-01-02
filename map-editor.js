@@ -60,7 +60,7 @@ let litBase,source;
 const sprites=new Map(),dawn=dawnPaint(91221);
 // Bake scenery in map space, leaving the original terrain model for picking,
 // navigation and habitat. Only a few foreground trees sway during playback.
-let glades=[],canopyFront=[],corridors='',shoreTrees=[],shoreSignature='';
+let glades=[],canopyFront=[],corridors='',shoreTrees=[],shoreSignature='',canopyOccluders=new WeakMap();
 function passageKey(){
  return JSON.stringify(doc.items.filter(o=>['道路','河流','湖泊'].includes(o.k)))
 }
@@ -810,7 +810,8 @@ function canopyLight(items,t){
   g.drawImage(sprites.get(beam),10+55*Math.sin(a)-4*Math.sin(t*.45+phase),71-55*Math.cos(a),210,146);
   g.globalCompositeOperation='destination-out';
   g.translate(120-x/s,160-y/s);g.scale(1/s,1/s);
-  NatureArt.draw(g,o,t,doc.season||'原景',doc.period);
+  for(const other of canopyOccluders.get(o)||[o])if(Math.abs(other.x-x)<120*(s+other.s)&&Math.abs(other.y-y)<150*(s+other.s))
+   NatureArt.draw(g,other,t,doc.season||'原景',doc.period);
   g.restore();c.drawImage(g.canvas,x-120*s,y-160*s,240*s,240*s);c.restore()
  }
 }
@@ -931,7 +932,16 @@ function paint(t,exporting=false){
  const ordered=doc.items.slice().sort((a,b)=>priority(a)-priority(b)||a.y-b.y);
  const nextShore=ordered.filter(o=>o.form!==undefined&&NatureArt.tree(o.k));
  const nextSignature=nextShore.map(o=>[o.k,o.x,o.y,o.s,o.r,o.form].join(',')).join('|');
- if(nextSignature!==shoreSignature){shoreSignature=nextSignature;dawnFX.resetReflections()}
+ if(nextSignature!==shoreSignature){
+  shoreSignature=nextSignature;dawnFX.resetReflections();canopyOccluders=new WeakMap();
+  const size=320,cells=new Map(),key=(x,y)=>Math.floor(x/size)+','+Math.floor(y/size);
+  for(const tree of nextShore){const id=key(tree.x,tree.y);if(!cells.has(id))cells.set(id,[]);cells.get(id).push(tree)}
+  for(const tree of nextShore){
+   const cx=Math.floor(tree.x/size),cy=Math.floor(tree.y/size),near=[];
+   for(let oy=-2;oy<=2;oy++)for(let ox=-2;ox<=2;ox++)near.push(...(cells.get((cx+ox)+','+(cy+oy))||[]));
+   canopyOccluders.set(tree,near)
+  }
+ }
  shoreTrees=nextShore;
  for(const o of ordered)if(priority(o)<=3)draw(o,t);
  if(doc.lighting==='dawn')canopyLight(ordered,t);
